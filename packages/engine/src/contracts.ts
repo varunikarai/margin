@@ -1,0 +1,107 @@
+/**
+ * Shared contracts between the engine, the Forge app, the test vectors and
+ * the independent verifiers. Change these only with both authors agreeing.
+ */
+
+export type DataSource = "VENDOR" | "DATASHEET" | "ESTIMATE" | "USER";
+
+/** A serialisable measured value with its unit and where it came from. */
+export interface Measured {
+  value: number;
+  unit: string;
+  source: DataSource;
+  ref?: string;
+}
+
+export type EquipmentKind = "pump" | "exchanger" | "vessel" | "psv" | "transmitter" | "line";
+
+export interface ReliefBasis {
+  psvTag: string;
+  scenariosCovered: string[];
+}
+
+export interface Equipment {
+  tag: string;
+  kind: EquipmentKind;
+  name?: string;
+  design: Record<string, Measured>;
+  downstream?: string[];
+  reliefBasis?: ReliefBasis;
+}
+
+export interface Change {
+  id: string;
+  assetTag: string;
+  type: "permanent" | "temporary";
+  summary?: string;
+  oldSpec: Record<string, unknown>;
+  newSpec: Record<string, unknown>;
+  proposedSetpoints?: Record<string, Measured>;
+  expiry?: string;
+}
+
+export type Status = "PASS" | "BLOCK" | "NEEDS_MOC" | "NEEDS_DATA";
+
+/** Worst first. */
+export const STATUS_SEVERITY: Record<Status, number> = {
+  BLOCK: 3,
+  NEEDS_DATA: 2,
+  NEEDS_MOC: 1,
+  PASS: 0,
+};
+
+export interface ValueWithUnit {
+  value: number;
+  unit: string;
+}
+
+export interface CheckResult {
+  checkId: string;
+  status: Status;
+  inputs: Record<string, Measured>;
+  outputs: Record<string, ValueWithUnit>;
+  formula: string;
+  formulaVersion: string;
+  arithmetic: string[];
+  limitHit?: { name: string; limit: ValueWithUnit; value: ValueWithUnit };
+  estimate: boolean;
+  citations: string[];
+  notes: string[];
+}
+
+export interface Verdict {
+  changeId: string;
+  status: Status;
+  results: CheckResult[];
+  computedAt: string;
+  engineVersion: string;
+  signedBy?: string;
+}
+
+export interface EngineConfig {
+  /** Gravitational acceleration. Default: standard gravity 9.80665 m/s². */
+  g: Measured;
+  /**
+   * When a result rests on an estimate and lands within this fraction of the
+   * limit (gauge), the verdict is NEEDS_DATA instead of PASS. Site-configurable.
+   */
+  estimateBand: number;
+}
+
+export const DEFAULT_CONFIG: EngineConfig = {
+  g: { value: 9.80665, unit: "m/s2", source: "USER", ref: "standard gravity" },
+  estimateBand: 0.1,
+};
+
+export interface Check {
+  id: string;
+  version: string;
+  title: string;
+  appliesTo(change: Change, plant: Equipment[]): boolean;
+  run(change: Change, plant: Equipment[], config: EngineConfig): CheckResult;
+}
+
+/** Thrown for physically impossible input. Missing data is NEEDS_DATA, not an error. */
+export class EngineInputError extends Error {
+  override name = "EngineInputError";
+}
