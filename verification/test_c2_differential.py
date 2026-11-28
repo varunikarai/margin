@@ -22,7 +22,17 @@ from quantities import from_si, to_si
 N_CASES = 3000
 SEED = 20261129
 BRIDGE = Path(__file__).with_name("run_engine.mjs")
-NODE = shutil.which("node")
+def _node_with_type_stripping() -> str | None:
+    """Path to a Node that can import TypeScript directly (22.6+), else None."""
+    node = shutil.which("node")
+    if node is None:
+        return None
+    version = subprocess.run([node, "--version"], capture_output=True, text=True).stdout
+    major, minor = (int(x) for x in version.lstrip("v").split(".")[:2])
+    return node if (major, minor) >= (22, 6) else None
+
+
+NODE = _node_with_type_stripping()
 
 
 def _m(value, unit, source="DATASHEET"):
@@ -139,7 +149,7 @@ def mismatches(runs) -> list:
     return found
 
 
-needs_node = pytest.mark.skipif(NODE is None, reason="node not on PATH")
+needs_node = pytest.mark.skipif(NODE is None, reason="needs Node 22.6+ on PATH")
 
 
 @needs_node
