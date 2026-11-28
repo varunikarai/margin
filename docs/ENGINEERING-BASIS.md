@@ -1,0 +1,132 @@
+# Engineering basis
+
+Every check in the engine is written here first: the physics, every
+assumption, every limit, and its source. Code follows this document, never
+the other way round. Each section is signed off by both authors.
+
+Units: SI internally. Pressures are stored absolute; gauge values use the
+standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
+
+| Check | Status | Author | Verifier |
+|---|---|---|---|
+| [C1 Replacement in kind](#c1) | not written | Aeshvarya | Varunika |
+| [C2 Pump shutoff pressure](#c2) | written, engine done | Varunika | Aeshvarya |
+| [C3 Setpoint ordering](#c3) | not written | Varunika | Aeshvarya |
+| [C4 Temporary-change clock](#c4) | not written | Aeshvarya | Varunika |
+| [C5 Relief basis](#c5) | not written | Aeshvarya | Varunika |
+| [C6 Trapped-liquid thermal expansion](#c6) | not written | Varunika | Aeshvarya |
+
+---
+
+<a id="c2"></a>
+## C2: Pump shutoff pressure vs downstream design pressure
+
+**Version:** C2-1.0.0
+
+### Question
+After a change to a centrifugal pump (impeller, speed, suction conditions),
+can the pump push the equipment downstream above its design pressure if the
+outlet is blocked?
+
+### Derivation
+Steady energy balance across the pump between the suction (s) and discharge
+(d) flanges, incompressible liquid:
+
+$$
+H = \frac{p_d - p_s}{\rho g} + \frac{v_d^2 - v_s^2}{2g} + (z_d - z_s)
+$$
+
+At shutoff the flow is zero, so the velocity terms vanish, and the height
+difference between flanges is negligible:
+
+$$
+p_d = p_s + \rho g H_0
+$$
+
+Units: kg m⁻³ × m s⁻² × m = N m⁻² = Pa. The term ρgH₀ is a pressure
+**difference**, so it adds to an absolute or a gauge suction pressure alike.
+
+For a design check every input takes its worst credible value:
+
+| Input | Worst case |
+|---|---|
+| p_s | maximum suction pressure: upstream vessel at its relief set pressure plus liquid head at maximum level |
+| ρ | maximum density: coldest credible liquid, or the heaviest stream the pump can see |
+| H₀ | shutoff head of the impeller actually fitted, at maximum speed |
+
+### Shutoff head of a new impeller
+Use the vendor's curve for the impeller actually fitted. When it is not
+available, the engine estimates it.
+
+Euler's pump equation gives the ideal head H = u₂c_u2/g. At zero flow the
+liquid leaves at roughly the tip speed, so H₀ ≈ ψ₀u₂²/g with u₂ = πDN/60 and
+ψ₀ a shutoff coefficient fixed by the blade geometry. With ψ₀ unchanged:
+
+$$
+H_{0,\text{new}} = H_{0,\text{ref}} \left(\frac{D_\text{new}}{D_\text{ref}}\right)^2 \left(\frac{N_\text{new}}{N_\text{ref}}\right)^2
+$$
+
+**Limits of the estimate.** ψ₀ stays constant only for the same impeller
+pattern. Trim guidance is written for cutting an impeller down by small
+amounts; fitting a larger impeller can change ψ₀. So every result built on
+this estimate is flagged `estimate: true`, and the app asks for the vendor
+curve. Sensitivity for the reference case below: exponent 1.9 / 2.0 / 2.1
+gives 10.72 / 10.80 / 10.87 barg.
+
+### Verdict
+| Condition | Status |
+|---|---|
+| p_max ≥ design pressure of any downstream item | **BLOCK** |
+| p_max below, but H₀ is an estimate and p_max is within the site band (default 10% of the gauge limit) | **NEEDS_DATA** |
+| otherwise | **PASS** |
+| missing design data | **NEEDS_DATA** (never a guess) |
+| new impeller larger than the casing accepts, or non-physical input | rejected |
+
+A value within one part in 10⁹ of the limit counts as at the limit.
+
+### What a BLOCK means
+It means the pump can now exceed the downstream design pressure on a blocked
+outlet. It does **not** mean the equipment will fail: a relief valve sized for
+that scenario may protect it, and pressure-vessel codes allow limited
+accumulation above design pressure while a relief valve discharges. What
+changes is the relief basis: blocked outlet becomes a scenario that must be
+covered, which C5 checks. Wording in the app follows this.
+
+### Reference case (test vectors c2-001 and c2-002)
+ρ = 850 kg/m³, g = 9.81 m/s², p_s,max = 1.5 barg, H₀ = 95.0 m at 240 mm,
+downstream design pressure 10.0 barg.
+
+| | 240 mm | 260 mm |
+|---|---|---|
+| H₀ | 95.000 m | 95 × (260/240)² = 111.493 m |
+| ρgH₀ | 7.9216 bar | 9.2968 bar |
+| p_max | 9.4216 barg (PASS) | 10.7968 barg (BLOCK, estimate) |
+
+### Tests
+Shared vectors: `test-vectors/c2-shutoff.json`. Properties: monotonic in D, ρ,
+H₀ and p_s; ∂p_max/∂p_s = 1; identity for an unchanged impeller;
+H(kD) = k²H(D) and steps compose; speed enters squared; exactly-at-limit is
+BLOCK; verdict monotonic in the limit; impossible input rejected; missing data
+gives NEEDS_DATA.
+
+---
+
+<a id="c1"></a>
+## C1: Replacement in kind
+Not written yet.
+
+<a id="c3"></a>
+## C3: Setpoint ordering
+Not written yet.
+
+<a id="c4"></a>
+## C4: Temporary-change clock
+Not written yet.
+
+<a id="c5"></a>
+## C5: Relief basis
+Not written yet.
+
+<a id="c6"></a>
+## C6: Trapped-liquid thermal expansion
+Not written yet.
