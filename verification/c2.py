@@ -109,23 +109,30 @@ def verify(vector: dict[str, Any]) -> C2Result:
     p_abs = shutoff_pressure(p_s, rho, g, h0)
     p_barg = from_si(p_abs, "barg")
 
-    # The binding limit is the lowest design pressure downstream.
-    limits = []
+    # Known downstream limits, and whether any downstream item lacks one.
+    limits, missing = [], False
     for tag in pump.get("downstream", []):
         dp = plant.get(tag, {}).get("design", {}).get("designPressure")
         if dp is None:
-            return C2Result("NEEDS_DATA", estimate, h0, p_barg)
-        limits.append((si(dp), tag))
+            missing = True
+        else:
+            limits.append((si(dp), tag))
     if not limits:
         return C2Result("NEEDS_DATA", estimate, h0, p_barg)
+
+    # The binding limit is the lowest known design pressure. Compare in gauge
+    # terms, the way the basis states the band.
     limit_abs, limit_tag = min(limits)
     limit_barg = from_si(limit_abs, "barg")
-
-    # Compare in gauge terms, the way the basis states the band.
     limit_gauge = limit_abs - P_ATM
     p_gauge = p_abs - P_ATM
+
+    # A known limit exceeded blocks even if another item's data is missing;
+    # otherwise missing data means NEEDS_DATA, never a pass.
     if p_gauge >= limit_gauge * (1 - AT_LIMIT_REL):
         status = "BLOCK"
+    elif missing:
+        status = "NEEDS_DATA"
     elif estimate and p_gauge >= limit_gauge * (1 - band):
         status = "NEEDS_DATA"
     else:

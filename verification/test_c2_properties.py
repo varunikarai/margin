@@ -138,6 +138,26 @@ def test_missing_density_needs_data():
     assert verify(v).status == "NEEDS_DATA"
 
 
+def _add_downstream(v, tag, design_p):
+    item = {"tag": tag, "kind": "exchanger", "design": {}}
+    if design_p is not None:
+        item["design"]["designPressure"] = {"value": design_p, "unit": "barg", "source": "DATASHEET"}
+    v["plant"].append(item)
+    v["plant"][0]["downstream"].append(tag)
+
+
+def test_known_exceedance_blocks_despite_missing_data_elsewhere():
+    v = make_vector(vendor_h=111.0, design_p=10.0)   # 10.76 barg against 10.0
+    _add_downstream(v, "E-2", None)
+    assert verify(v).status == "BLOCK"
+
+
+def test_missing_data_on_one_item_never_passes():
+    v = make_vector(vendor_h=111.0, design_p=40.0)   # comfortably below 40
+    _add_downstream(v, "E-2", None)
+    assert verify(v).status == "NEEDS_DATA"
+
+
 def test_lowest_downstream_design_pressure_binds():
     v = make_vector(design_p=16.0)
     weak = copy.deepcopy(v["plant"][1])
