@@ -1,0 +1,19 @@
+# dependencies and builds
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.hypothesis/
+
+# secrets and local config
+.env
+.env.*
+*.pem
+.forge/
+.DS_Store
