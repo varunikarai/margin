@@ -1,0 +1,143 @@
+{
+  "plant": "Demo Plant",
+  "items": [
+    {
+      "tag": "P-101",
+      "kind": "pump",
+      "name": "Feed pump P-101",
+      "design": {
+        "suctionPressureMax": {
+          "value": 1.5,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "upstream vessel PSV set + max liquid level"
+        },
+        "densityMax": {
+          "value": 850,
+          "unit": "kg/m3",
+          "source": "DATASHEET",
+          "ref": "process datasheet, minimum operating temperature"
+        },
+        "shutoffHead": {
+          "value": 95.0,
+          "unit": "m",
+          "source": "VENDOR",
+          "ref": "vendor curve, 240 mm impeller"
+        },
+        "impellerDiameter": {
+          "value": 240,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "impellerDiameterMaxForCasing": {
+          "value": 270,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "speed": {
+          "value": 2950,
+          "unit": "rpm",
+          "source": "VENDOR"
+        }
+      },
+      "downstream": [
+        "E-101"
+      ]
+    },
+    {
+      "tag": "E-101",
+      "kind": "exchanger",
+      "name": "Exchanger E-101",
+      "design": {
+        "designPressure": {
+          "value": 10.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "nameplate"
+        }
+      },
+      "reliefBasis": {
+        "psvTag": "PSV-101",
+        "scenariosCovered": [
+          "fire",
+          "tube rupture"
+        ]
+      }
+    },
+    {
+      "tag": "PSV-101",
+      "kind": "psv",
+      "design": {
+        "setPressure": {
+          "value": 10.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet"
+        }
+      }
+    },
+    {
+      "tag": "P-102",
+      "kind": "pump",
+      "name": "Feed pump P-102",
+      "design": {
+        "suctionPressureMax": {
+          "value": 1.5,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "upstream vessel PSV set + max liquid level"
+        },
+        "densityMax": {
+          "value": 850,
+          "unit": "kg/m3",
+          "source": "DATASHEET",
+          "ref": "process datasheet, minimum operating temperature"
+        },
+        "shutoffHead": {
+          "value": 95.0,
+          "unit": "m",
+          "source": "VENDOR",
+          "ref": "vendor curve, 240 mm impeller"
+        },
+        "impellerDiameter": {
+          "value": 240,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "impellerDiameterMaxForCasing": {
+          "value": 270,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "speed": {
+          "value": 2950,
+          "unit": "rpm",
+          "source": "VENDOR"
+        }
+      },
+      "downstream": [
+        "E-102"
+      ]
+    },
+    {
+      "tag": "E-102",
+      "kind": "exchanger",
+      "name": "Exchanger E-102",
+      "design": {
+        "designPressure": {
+          "value": 16.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "nameplate"
+        }
+      },
+      "reliefBasis": {
+        "psvTag": "PSV-102",
+        "scenariosCovered": [
+          "fire",
+          "tube rupture"
+        ]
+      }
+    }
+  ]
+}
