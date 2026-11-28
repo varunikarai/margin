@@ -1,0 +1,157 @@
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import {
+  type Change,
+  type Equipment,
+  C2,
+  DEFAULT_CONFIG,
+  EngineInputError,
+  estimateShutoffHead,
+  evaluate,
+  shutoffDischarge,
+} from "../src/index.ts";
+import { q } from "../src/units.ts";
+
+const g = q(9.81, "m/s2");
+
+// Physically sensible ranges for process pumps.
+const suctionBarg = fc.double({ min: 0, max: 50, noNaN: true });
+const density = fc.double({ min: 500, max: 1800, noNaN: true });
+const head = fc.double({ min: 1, max: 1000, noNaN: true });
+const diameterMm = fc.double({ min: 50, max: 800, noNaN: true });
+
+const pMax = (ps: number, rho: number, h: number) =>
+  shutoffDischarge({ suctionMax: q(ps, "barg"), density: q(rho, "kg/m3"), g, shutoffHead: q(h, "m") }).si;
+
+describe("C2 physics properties", () => {
+  it("shutoff pressure rises with impeller diameter", () => {
+    fc.assert(
+      fc.property(suctionBarg, density, head, diameterMm, fc.double({ min: 1.001, max: 1.5, noNaN: true }), (ps, rho, h0, d, k) => {
+        const hSmall = estimateShutoffHead(q(h0, "m"), q(d, "mm"), q(d, "mm"));
+        const hBig = estimateShutoffHead(q(h0, "m"), q(d, "mm"), q(d * k, "mm"));
+        return pMax(ps, rho, hBig.si) > pMax(ps, rho, hSmall.si);
+      }),
+    );
+  });
+
+  it("shutoff pressure rises with density and with head", () => {
+    fc.assert(
+      fc.property(suctionBarg, density, head, fc.double({ min: 1, max: 100, noNaN: true }), (ps, rho, h, dx) => {
+        return pMax(ps, rho + dx, h) > pMax(ps, rho, h) && pMax(ps, rho, h + dx) > pMax(ps, rho, h);
+      }),
+    );
+  });
+
+  it("raises one-for-one with suction pressure (dp/dps = 1)", () => {
+    fc.assert(
+      fc.property(suctionBarg, density, head, fc.double({ min: 0.01, max: 10, noNaN: true }), (ps, rho, h, dps) => {
+        const diff = pMax(ps + dps, rho, h) - pMax(ps, rho, h);
+        return Math.abs(diff - dps * 1e5) <= 1e-6 * Math.max(1, dps * 1e5);
+      }),
+    );
+  });
+
+  it("identity: the same impeller gives the same head", () => {
+    fc.assert(
+      fc.property(head, diameterMm, (h0, d) => {
+        return estimateShutoffHead(q(h0, "m"), q(d, "mm"), q(d, "mm")).si === q(h0, "m").si;
+      }),
+    );
+  });
+
+  it("scaling: H(kD) = k^2 H(D), and steps compose", () => {
+    fc.assert(
+      fc.property(head, diameterMm, fc.double({ min: 0.5, max: 1.5, noNaN: true }), fc.double({ min: 0.5, max: 1.5, noNaN: true }), (h0, d, a, b) => {
+        const direct = estimateShutoffHead(q(h0, "m"), q(d, "mm"), q(d * a * b, "mm")).si;
+        const mid = estimateShutoffHead(q(h0, "m"), q(d, "mm"), q(d * a, "mm"));
+        const stepped = estimateShutoffHead(mid, q(d * a, "mm"), q(d * a * b, "mm")).si;
+        const expected = q(h0, "m").si * (a * b) ** 2;
+        return Math.abs(direct - expected) / expected < 1e-12 && Math.abs(stepped - direct) / direct < 1e-12;
+      }),
+    );
+  });
+
+  it("speed enters squared", () => {
+    const h = estimateShutoffHead(q(100, "m"), q(240, "mm"), q(240, "mm"), q(1475, "rpm"), q(2950, "rpm"));
+    expect(h.si).toBeCloseTo(400, 9);
+  });
+
+  it("rejects physically impossible input", () => {
+    expect(() => shutoffDischarge({ suctionMax: q(1, "barg"), density: q(0, "kg/m3"), g, shutoffHead: q(10, "m") })).toThrow(EngineInputError);
+    expect(() => shutoffDischarge({ suctionMax: q(1, "barg"), density: q(800, "kg/m3"), g, shutoffHead: q(-1, "m") })).toThrow(EngineInputError);
+    expect(() => estimateShutoffHead(q(10, "m"), q(0, "mm"), q(240, "mm"))).toThrow(EngineInputError);
+    expect(() => shutoffDischarge({ suctionMax: q(1, "m"), density: q(800, "kg/m3"), g, shutoffHead: q(10, "m") })).toThrow(EngineInputError);
+  });
+});
+
+function plantWithLimit(limitBarg: number, impellerMaxMm = 270): Equipment[] {
+  return [
+    {
+      tag: "P-1",
+      kind: "pump",
+      design: {
+        suctionPressureMax: { value: 1.5, unit: "barg", source: "DATASHEET" },
+        densityMax: { value: 850, unit: "kg/m3", source: "DATASHEET" },
+        shutoffHead: { value: 95, unit: "m", source: "VENDOR" },
+        impellerDiameter: { value: 240, unit: "mm", source: "VENDOR" },
+        impellerDiameterMaxForCasing: { value: impellerMaxMm, unit: "mm", source: "VENDOR" },
+      },
+      downstream: ["E-1"],
+    },
+    { tag: "E-1", kind: "exchanger", design: { designPressure: { value: limitBarg, unit: "barg", source: "DATASHEET" } } },
+  ];
+}
+
+const swap = (mm: number, extra: Record<string, unknown> = {}): Change => ({
+  id: "T",
+  assetTag: "P-1",
+  type: "permanent",
+  oldSpec: {},
+  newSpec: { impellerDiameter: { value: mm, unit: "mm", source: "USER" }, ...extra },
+});
+
+const cfg = { ...DEFAULT_CONFIG, g: { value: 9.81, unit: "m/s2", source: "USER" as const } };
+
+describe("C2 verdict rules", () => {
+  it("a result exactly at the limit is BLOCK", () => {
+    // vendor head chosen so p_max lands exactly on 9.421575 barg
+    const r = C2.run(swap(240), plantWithLimit(9.421575), cfg);
+    expect(r.outputs["shutoffDischargePressure"]!.value).toBeCloseTo(9.421575, 9);
+    expect(r.status).toBe("BLOCK");
+  });
+
+  it("a firm result just below the limit passes", () => {
+    const r = C2.run(swap(240), plantWithLimit(9.4216), cfg);
+    expect(r.status).toBe("PASS");
+  });
+
+  it("verdict is monotonic in the limit: anything passing at L passes at L' > L", () => {
+    fc.assert(
+      fc.property(fc.double({ min: 200, max: 270, noNaN: true }), fc.double({ min: 2, max: 30, noNaN: true }), fc.double({ min: 0.01, max: 20, noNaN: true }), (mm, limit, extra) => {
+        const a = C2.run(swap(mm), plantWithLimit(limit), cfg).status;
+        const b = C2.run(swap(mm), plantWithLimit(limit + extra), cfg).status;
+        const sev = { PASS: 0, NEEDS_MOC: 1, NEEDS_DATA: 2, BLOCK: 3 } as const;
+        return sev[b] <= sev[a];
+      }),
+    );
+  });
+
+  it("refuses an impeller larger than the casing accepts", () => {
+    expect(() => C2.run(swap(280), plantWithLimit(10), cfg)).toThrow(EngineInputError);
+  });
+
+  it("missing design data gives NEEDS_DATA, not a guess", () => {
+    const plant = plantWithLimit(10);
+    delete plant[0]!.design["densityMax"];
+    const r = C2.run(swap(260), plant, cfg);
+    expect(r.status).toBe("NEEDS_DATA");
+    expect(r.arithmetic.join(" ")).toContain("densityMax");
+  });
+
+  it("evaluate() aggregates the worst status", () => {
+    const v = evaluate(swap(260), plantWithLimit(10), cfg, undefined, new Date("2026-12-01T00:00:00Z"));
+    expect(v.status).toBe("BLOCK");
+    expect(v.results.map((r) => r.checkId)).toEqual(["C2"]);
+    expect(v.computedAt).toBe("2026-12-01T00:00:00.000Z");
+  });
+});
