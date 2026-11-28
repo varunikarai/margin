@@ -1,0 +1,278 @@
+/**
+ * C2: centrifugal pump shutoff (deadhead) pressure against downstream design pressure.
+ *
+ *   p_max = p_s,max + rho_max * g * H0
+ *
+ * H0 is the shutoff head of the impeller actually fitted. If the vendor curve
+ * for the new impeller gives H0, that value is used. Otherwise H0 is estimated
+ * from the reference impeller with the affinity law at shutoff,
+ *
+ *   H0_new = H0_ref * (D_new / D_ref)^2 * (N_new / N_ref)^2
+ *
+ * and every result that depends on it is flagged as an estimate.
+ * Derivation and limits: docs/ENGINEERING-BASIS.md#c2.
+ */
+
+import {
+  type Change,
+  type Check,
+  type CheckResult,
+  type EngineConfig,
+  type Equipment,
+  type Measured,
+  type Status,
+  EngineInputError,
+  STATUS_SEVERITY,
+} from "../contracts.ts";
+import {
+  type Quantity,
+  ATM_PA,
+  DIM,
+  add,
+  compare,
+  fmt,
+  fmtDelta,
+  mul,
+  q,
+  ratio,
+  sameDim,
+  scale,
+  to,
+} from "../units.ts";
+
+export const C2_ID = "C2";
+export const C2_VERSION = "C2-1.0.0";
+export const C2_FORMULA =
+  "p_max = p_s,max + rho_max * g * H0;  H0_new = H0_ref * (D_new/D_ref)^2 * (N_new/N_ref)^2 when no vendor value";
+
+export interface ShutoffInputs {
+  suctionMax: Quantity;
+  density: Quantity;
+  g: Quantity;
+  shutoffHead: Quantity;
+}
+
+/** Absolute discharge pressure at shutoff. */
+export function shutoffDischarge(i: ShutoffInputs): Quantity {
+  if (!sameDim(i.suctionMax.dim, DIM.pressure)) throw new EngineInputError("suction must be a pressure");
+  if (i.density.si <= 0) throw new EngineInputError("density must be positive");
+  if (i.g.si <= 0) throw new EngineInputError("g must be positive");
+  if (i.shutoffHead.si < 0) throw new EngineInputError("shutoff head cannot be negative");
+  return add(i.suctionMax, mul(mul(i.density, i.g), i.shutoffHead));
+}
+
+/** Affinity-law estimate of shutoff head for a new diameter and speed. */
+export function estimateShutoffHead(
+  h0Ref: Quantity,
+  dRef: Quantity,
+  dNew: Quantity,
+  nRef?: Quantity,
+  nNew?: Quantity,
+): Quantity {
+  if (dRef.si <= 0 || dNew.si <= 0) throw new EngineInputError("impeller diameter must be positive");
+  if (h0Ref.si < 0) throw new EngineInputError("shutoff head cannot be negative");
+  let k = ratio(dNew, dRef) ** 2;
+  if (nRef && nNew) {
+    if (nRef.si <= 0 || nNew.si <= 0) throw new EngineInputError("speed must be positive");
+    k *= ratio(nNew, nRef) ** 2;
+  }
+  return scale(h0Ref, k);
+}
+
+function isMeasured(x: unknown): x is Measured {
+  return (
+    typeof x === "object" &&
+    x !== null &&
+    typeof (x as Measured).value === "number" &&
+    typeof (x as Measured).unit === "string"
+  );
+}
+
+function measured(x: unknown, fallbackSource: Measured["source"] = "USER"): Measured | undefined {
+  if (!isMeasured(x)) return undefined;
+  return { ...x, source: (x as Partial<Measured>).source ?? fallbackSource };
+}
+
+const toQ = (m: Measured): Quantity => q(m.value, m.unit);
+
+/**
+ * Values within one part in 10^9 of the limit count as AT the limit, which is
+ * a BLOCK. This removes floating-point noise and always errs conservative.
+ */
+export const LIMIT_REL_TOL = 1e-9;
+
+function atOrAbove(value: Quantity, limit: Quantity): boolean {
+  compare(value, limit); // dimension guard
+  return value.si >= limit.si * (1 - LIMIT_REL_TOL);
+}
+
+function needsData(change: Change, missing: string[], inputs: Record<string, Measured>): CheckResult {
+  return {
+    checkId: C2_ID,
+    status: "NEEDS_DATA",
+    inputs,
+    outputs: {},
+    formula: C2_FORMULA,
+    formulaVersion: C2_VERSION,
+    arithmetic: [`Cannot evaluate ${change.assetTag}: missing ${missing.join(", ")}.`],
+    estimate: false,
+    citations: [],
+    notes: ["Add the missing design data (datasheet or vendor curve) and re-run."],
+  };
+}
+
+export const C2: Check = {
+  id: C2_ID,
+  version: C2_VERSION,
+  title: "Pump shutoff pressure vs downstream design pressure",
+
+  appliesTo(change, plant) {
+    const pump = plant.find((e) => e.tag === change.assetTag);
+    if (!pump || pump.kind !== "pump") return false;
+    const n = change.newSpec;
+    return "impellerDiameter" in n || "speed" in n || "shutoffHead" in n || "suctionPressureMax" in n;
+  },
+
+  run(change: Change, plant: Equipment[], config: EngineConfig): CheckResult {
+    const pump = plant.find((e) => e.tag === change.assetTag);
+    if (!pump) throw new EngineInputError(`Unknown equipment ${change.assetTag}`);
+
+    const d = pump.design;
+    const inputs: Record<string, Measured> = {};
+    const missing: string[] = [];
+    const need = (key: string): Measured | undefined => {
+      const m = d[key];
+      if (m) inputs[key] = m;
+      else missing.push(`${pump.tag}.${key}`);
+      return m;
+    };
+
+    const suction = measured(change.newSpec["suctionPressureMax"]) ?? need("suctionPressureMax");
+    if (change.newSpec["suctionPressureMax"] && suction) inputs["suctionPressureMax"] = suction;
+    const density = need("densityMax");
+    const h0Ref = need("shutoffHead");
+    const dRef = need("impellerDiameter");
+    if (!suction || !density || !h0Ref || !dRef) return needsData(change, missing, inputs);
+
+    const dNew = measured(change.newSpec["impellerDiameter"]) ?? dRef;
+    const nRef = d["speed"];
+    const nNew = measured(change.newSpec["speed"]) ?? nRef;
+    const vendorH0 = measured(change.newSpec["shutoffHead"], "VENDOR");
+    inputs["impellerDiameter.new"] = dNew;
+    if (nRef) inputs["speed"] = nRef;
+    if (nNew && nNew !== nRef) inputs["speed.new"] = nNew;
+    inputs["g"] = config.g;
+
+    const casingMax = d["impellerDiameterMaxForCasing"];
+    if (casingMax && compare(toQ(dNew), toQ(casingMax)) > 0) {
+      throw new EngineInputError(
+        `${pump.tag}: new impeller ${dNew.value} ${dNew.unit} exceeds casing maximum ${casingMax.value} ${casingMax.unit}`,
+      );
+    }
+
+    const arithmetic: string[] = [];
+    let h0: Quantity;
+    let estimate: boolean;
+    const sameImpeller = toQ(dNew).si === toQ(dRef).si && (!nRef || !nNew || toQ(nNew).si === toQ(nRef).si);
+
+    if (vendorH0) {
+      h0 = toQ(vendorH0);
+      inputs["shutoffHead.new"] = vendorH0;
+      estimate = vendorH0.source === "ESTIMATE";
+      arithmetic.push(`H0 = ${fmt(h0, "m", 3)} (vendor curve for ${dNew.value} ${dNew.unit})`);
+    } else if (sameImpeller) {
+      h0 = toQ(h0Ref);
+      estimate = h0Ref.source === "ESTIMATE";
+      arithmetic.push(`H0 = ${fmt(h0, "m", 3)} (${h0Ref.source.toLowerCase()} value for ${dRef.value} ${dRef.unit})`);
+    } else {
+      const useSpeed = nRef && nNew ? ([toQ(nRef), toQ(nNew)] as const) : undefined;
+      h0 = estimateShutoffHead(toQ(h0Ref), toQ(dRef), toQ(dNew), useSpeed?.[0], useSpeed?.[1]);
+      estimate = true;
+      const speedPart =
+        useSpeed && toQ(nNew!).si !== toQ(nRef!).si
+          ? ` × (${nNew!.value} ${nNew!.unit} / ${nRef!.value} ${nRef!.unit})^2`
+          : "";
+      arithmetic.push(
+        `H0 = ${fmt(toQ(h0Ref), "m", 3)} × (${dNew.value} ${dNew.unit} / ${dRef.value} ${dRef.unit})^2${speedPart} = ${fmt(h0, "m", 3)}` +
+          "  [ESTIMATE: affinity law at shutoff, confirm with the vendor curve]",
+      );
+    }
+
+    const rho = toQ(density);
+    const g = toQ(config.g);
+    const rise = mul(mul(rho, g), h0);
+    const pMax = shutoffDischarge({ suctionMax: toQ(suction), density: rho, g, shutoffHead: h0 });
+
+    arithmetic.push(
+      `rho·g·H0 = ${density.value} kg/m3 × ${to(g, "m/s2")} m/s2 × ${fmt(h0, "m", 3)} = ${fmtDelta(rise, "bar")}`,
+      `p_max = ${fmt(toQ(suction), "barg")} + ${fmtDelta(rise, "bar")} = ${fmt(pMax, "barg")}`,
+    );
+
+    const downstream = (pump.downstream ?? [])
+      .map((tag) => plant.find((e) => e.tag === tag))
+      .filter((e): e is Equipment => !!e && !!e.design["designPressure"]);
+
+    if (downstream.length === 0) {
+      return needsData(change, [`design pressure of equipment downstream of ${pump.tag}`], inputs);
+    }
+
+    let worst: { status: Status; eq: Equipment; limit: Quantity } | undefined;
+    for (const eq of downstream) {
+      const limitM = eq.design["designPressure"]!;
+      inputs[`${eq.tag}.designPressure`] = limitM;
+      const limit = toQ(limitM);
+      let status: Status;
+      if (atOrAbove(pMax, limit)) {
+        status = "BLOCK";
+        arithmetic.push(`${eq.tag} design pressure ${fmt(limit, "barg")}: ${fmt(pMax, "barg")} ≥ limit → EXCEEDED`);
+      } else {
+        const limitGauge = limit.si - ATM_PA;
+        const threshold = ATM_PA + limitGauge * (1 - config.estimateBand);
+        if (estimate && pMax.si >= threshold) {
+          status = "NEEDS_DATA";
+          arithmetic.push(
+            `${eq.tag} design pressure ${fmt(limit, "barg")}: ${fmt(pMax, "barg")} is below the limit but within ${(config.estimateBand * 100).toFixed(0)}% on an estimate → vendor curve required`,
+          );
+        } else {
+          status = "PASS";
+          arithmetic.push(`${eq.tag} design pressure ${fmt(limit, "barg")}: ${fmt(pMax, "barg")} < limit → OK`);
+        }
+      }
+      if (!worst || STATUS_SEVERITY[status] > STATUS_SEVERITY[worst.status]) worst = { status, eq, limit };
+    }
+
+    const notes: string[] = [];
+    if (estimate) notes.push("Shutoff head is an affinity-law estimate. Enter the vendor curve value for a firm verdict.");
+    if (worst!.status === "BLOCK") {
+      notes.push(
+        `${worst!.eq.tag} can now see more than its design pressure on a blocked outlet. Check its relief basis (C5).`,
+      );
+    }
+
+    return {
+      checkId: C2_ID,
+      status: worst!.status,
+      inputs,
+      outputs: {
+        shutoffHead: { value: to(h0, "m"), unit: "m" },
+        pressureRise: { value: to(rise, "bar"), unit: "bar" },
+        shutoffDischargePressure: { value: to(pMax, "barg"), unit: "barg" },
+      },
+      formula: C2_FORMULA,
+      formulaVersion: C2_VERSION,
+      arithmetic,
+      ...(worst!.status === "BLOCK"
+        ? {
+            limitHit: {
+              name: `${worst!.eq.tag} design pressure`,
+              limit: { value: to(worst!.limit, "barg"), unit: "barg" },
+              value: { value: to(pMax, "barg"), unit: "barg" },
+            },
+          }
+        : {}),
+      estimate,
+      citations: ["Energy balance across the pump at zero flow", "Pump affinity law at constant geometry"],
+      notes,
+    };
+  },
+};
