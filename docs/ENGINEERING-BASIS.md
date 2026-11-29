@@ -9,7 +9,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 
 | Check | Status | Author | Verifier |
 |---|---|---|---|
-| [C1 Replacement in kind](#c1) | not written | Aeshvarya | Varunika |
+| [C1 Replacement in kind](#c1) | draft, awaiting verifier | Aeshvarya | Varunika |
 | [C2 Pump shutoff pressure](#c2) | written, engine done | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | not written | Varunika | Aeshvarya |
 | [C4 Temporary-change clock](#c4) | not written | Aeshvarya | Varunika |
@@ -113,7 +113,55 @@ gives NEEDS_DATA.
 
 <a id="c1"></a>
 ## C1: Replacement in kind
-Not written yet.
+
+**Version:** C1-1.0.0 (draft, awaiting verifier sign-off)
+
+### Question
+Is this change a *replacement in kind*, which process safety management lets
+a site make without a management-of-change review, or is it a change that
+needs one?
+
+### Rule
+OSHA 29 CFR 1910.119(b) defines it: "Replacement in kind means a replacement
+which satisfies the design specification." Paragraph (l)(1) requires written
+MOC procedures for changes to process chemicals, technology, equipment and
+procedures, "except for replacements in kind". India's OISD-GDN-178 (Guidelines
+on Management of Change) follows the same idea. [verify both against the
+current eCFR text and the OISD document before the video]
+
+The requester's label ("like-for-like", "same as before") is **never an
+input**. Only the specification decides.
+
+A field is **design-relevant** unless the site has listed it as
+administrative (for example supplier name or purchase order number). This is
+default-deny on purpose: a field nobody classified is treated as part of the
+design specification.
+
+### Verdict
+| Condition | Status |
+|---|---|
+| Change type is `temporary` | **NEEDS_MOC** (a temporary change is still a change; C4 tracks its clock) |
+| Any design-relevant field in `newSpec` differs from its old value | **NEEDS_MOC**, listing every differing field with old → new |
+| A design-relevant field in `newSpec` has no old value (not in `oldSpec`, not in the equipment's design data) | **NEEDS_DATA**: we cannot show it satisfies the design specification |
+| Every field in `newSpec` matches its old value, or differs only in administrative fields | **PASS**, reported as "replacement in kind" |
+
+Old values come from `oldSpec` first, then from the equipment's design data.
+Numbers compare after conversion to SI, equal within one part in 10⁹; text
+compares exactly after trimming whitespace.
+
+### What a NEEDS_MOC means
+It does not mean the change is unsafe. It means the change needs the MOC
+review the regulation requires, and the other checks (C2, C5, …) say what
+that review has to look at.
+
+### Reference cases
+| Change | Expected |
+|---|---|
+| P-101 impeller 240 → 260 mm, logged as "like-for-like" | NEEDS_MOC (impellerDiameter 240 → 260 mm) |
+| P-103 mechanical seal, identical part number, same material | PASS, replacement in kind |
+| P-103 seal, same part number, new supplier only (administrative) | PASS, replacement in kind |
+| P-103 seal, new part number, no old part number on record | NEEDS_DATA |
+| V-201 temporary bypass | NEEDS_MOC |
 
 <a id="c3"></a>
 ## C3: Setpoint ordering
