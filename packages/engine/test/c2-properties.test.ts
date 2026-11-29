@@ -151,7 +151,7 @@ describe("C2 verdict rules", () => {
   it("evaluate() aggregates the worst status", () => {
     const v = evaluate(swap(260), plantWithLimit(10), cfg, undefined, new Date("2026-12-01T00:00:00Z"));
     expect(v.status).toBe("BLOCK");
-    expect(v.results.map((r) => r.checkId)).toEqual(["C2"]);
+    expect(v.results.map((r) => r.checkId)).toEqual(["C1", "C2"]);
     expect(v.computedAt).toBe("2026-12-01T00:00:00.000Z");
   });
 });

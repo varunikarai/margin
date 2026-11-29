@@ -8,16 +8,18 @@ import {
   DEFAULT_CONFIG,
   STATUS_SEVERITY,
 } from "./contracts.ts";
+import { C1 } from "./checks/c1-rik.ts";
 import { C2 } from "./checks/c2-shutoff.ts";
 
 export * from "./contracts.ts";
 export * as units from "./units.ts";
+export { C1, classify as classifyReplacement } from "./checks/c1-rik.ts";
 export { C2, shutoffDischarge, estimateShutoffHead } from "./checks/c2-shutoff.ts";
 
 export const ENGINE_VERSION = "0.1.0";
 
-/** Registered checks. C1, C3, C4, C5, C6 join here as they land. */
-export const CHECKS: readonly Check[] = [C2];
+/** Registered checks. C3, C4, C5, C6 join here as they land. */
+export const CHECKS: readonly Check[] = [C1, C2];
 
 /** The engine: a pure function. No I/O, no clock beyond the timestamp, no LLM. */
 export function evaluate(
