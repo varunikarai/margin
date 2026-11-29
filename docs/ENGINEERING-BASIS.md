@@ -12,7 +12,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | [C1 Replacement in kind](#c1) | draft, awaiting verifier | Aeshvarya | Varunika |
 | [C2 Pump shutoff pressure](#c2) | written, engine done | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | not written | Varunika | Aeshvarya |
-| [C4 Temporary-change clock](#c4) | not written | Aeshvarya | Varunika |
+| [C4 Temporary-change clock](#c4) | draft, awaiting verifier; needs `now` in EngineConfig | Aeshvarya | Varunika |
 | [C5 Relief basis](#c5) | not written | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | not written | Varunika | Aeshvarya |
 
@@ -169,7 +169,49 @@ Not written yet.
 
 <a id="c4"></a>
 ## C4: Temporary-change clock
-Not written yet.
+
+**Version:** C4-1.0.0 (draft, awaiting verifier sign-off)
+
+### Question
+Is a temporary change (a bypass, a temporary hose, a jumper on a trip) still
+inside the time it was approved for?
+
+### Why it matters
+Temporary changes that quietly become permanent are a classic MOC failure:
+Flixborough (1974) began with a temporary bypass pipe [verify the account
+against the IChemE incident summary]. OSHA 29 CFR 1910.119(l)(2)(iv) lists
+"necessary time period for the change" among the things an MOC procedure must
+address [verify against the eCFR text].
+
+### Rule
+A dead-man clock: the change carries an approved end date, and the engine
+compares it with the evaluation time.
+
+| Condition | Status |
+|---|---|
+| `type` is `temporary` and there is no `expiry` | **NEEDS_DATA**: a temporary change must state when it ends |
+| Evaluation time is at or after `expiry` | **BLOCK**: overdue. Remove the change, or extend it through a new MOC review. Blocks the start-up transition |
+| Expiry is within the site's warning window (default 7 days) | **PASS**, with a note giving the days left |
+| Otherwise | **PASS** |
+| `type` is `permanent` | check does not apply |
+
+Times are ISO 8601. An expiry given as a date only (`2026-12-10`) means the
+end of that day in the site's time zone (default UTC).
+
+### Contract change needed (both authors must agree)
+The engine is a pure function, so the check cannot read a clock. Proposal:
+add `now?: string` (ISO 8601) to `EngineConfig`, and have `evaluate()` pass
+its `now` argument into the config it gives every check. Without `now`, C4
+returns NEEDS_DATA rather than guessing the time.
+
+### Reference cases
+| Change | Evaluation time | Expected |
+|---|---|---|
+| V-201 bypass, expiry 2026-12-01 | 2026-12-05 | BLOCK, 4 days overdue |
+| V-201 bypass, expiry 2026-12-10 | 2026-12-05 | PASS, note: 5 days left |
+| V-201 bypass, expiry 2026-12-31 | 2026-12-05 | PASS |
+| V-201 bypass, no expiry | any | NEEDS_DATA |
+| V-201 bypass, expiry exactly now | 2026-12-10T23:59:59.999 (site tz) | BLOCK |
 
 <a id="c5"></a>
 ## C5: Relief basis
