@@ -13,7 +13,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | [C2 Pump shutoff pressure](#c2) | written, engine done | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | not written | Varunika | Aeshvarya |
 | [C4 Temporary-change clock](#c4) | draft, awaiting verifier; needs `now` in EngineConfig | Aeshvarya | Varunika |
-| [C5 Relief basis](#c5) | not written | Aeshvarya | Varunika |
+| [C5 Relief basis](#c5) | draft, awaiting verifier | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | not written | Varunika | Aeshvarya |
 
 ---
@@ -215,7 +215,73 @@ returns NEEDS_DATA rather than guessing the time.
 
 <a id="c5"></a>
 ## C5: Relief basis
-Not written yet.
+
+**Version:** C5-1.0.0 (draft, awaiting verifier sign-off)
+
+### Question
+After a change, can every downstream item still be overpressured by a
+scenario its relief device was never designed for?
+
+### Background
+Every pressure relief valve is sized for a written list of scenarios (fire,
+tube rupture, blocked outlet, …): its *relief basis*. API Standard 521 is the
+usual guide to the scenarios [verify the edition cited]. A scenario can be
+left off the list on purpose when the design makes it impossible. The common
+example is **protection by design**: if a pump's shutoff pressure is below the
+downstream design pressure, a blocked outlet cannot overpressure the
+equipment, so "blocked outlet" is not a credible case and nobody sizes for it.
+
+A change that raises the shutoff pressure above the design pressure silently
+removes that protection. The relief valve may still be there, but it was
+never checked against this flow. That is the unmanaged change C5 catches.
+
+Codes allow pressure to rise a little above design pressure while a single
+relief valve discharges (for an ASME Section VIII Division 1 vessel, 10 % or
+3 psi, whichever is greater; more for multiple valves or fire) [verify the
+paragraph in the edition used: relief rules moved to Section XIII in recent
+editions]. So C5 never says "the exchanger will burst". It says **the relief
+basis no longer covers a credible scenario**.
+
+### Inputs
+- From C2, for the changed pump: shutoff discharge pressure p_max and whether
+  it is an estimate.
+- For each downstream item: design pressure, `reliefBasis.psvTag`,
+  `reliefBasis.scenariosCovered`.
+- For the PSV: set pressure; optionally rated relieving capacity.
+- For the pump, optionally: flow at the PSV's relieving pressure (from the
+  vendor curve).
+
+A scenario entry matches this pump if it reads `blocked outlet: <pump tag>`
+(case and spacing ignored). A bare `blocked outlet` does not match: a valve
+sized for one pump's blocked outlet says nothing about a different pump.
+
+### Verdict, per downstream item
+| Condition | Status |
+|---|---|
+| C2 shutoff p_max below the item's design pressure | **PASS** (protection by design still holds) |
+| p_max at or above design pressure and the item has no relief device | **BLOCK**: credible overpressure with no relief |
+| PSV set pressure above the item's design pressure | **BLOCK**: set pressure must not exceed design pressure (single valve) |
+| p_max at or above design pressure and `blocked outlet: <pump>` is not in the relief basis | **BLOCK**: new relief scenario, relief basis invalidated, relief review required |
+| Scenario covered, but the rated capacity or the pump flow at relieving pressure is missing | **NEEDS_DATA** |
+| Scenario covered and pump flow at relieving pressure > PSV rated capacity | **BLOCK**: relief valve undersized for this scenario |
+| Scenario covered and capacity sufficient | **PASS** |
+| Missing design pressure or missing C2 result | **NEEDS_DATA** |
+
+The worst item decides the check. When p_max is an estimate, the result
+carries `estimate: true` and the arithmetic says so.
+
+Capacity is compared in the same volumetric units after SI conversion; C5
+does **not** size relief valves. Sizing stays with the relief engineer and
+their calculation.
+
+### Reference cases (demo plant)
+| Change | Expected |
+|---|---|
+| P-101 impeller 240 → 260 mm; E-101 design 10.0 barg; PSV-101 set 10.0 barg covers fire and tube rupture only | BLOCK: shutoff 10.80 barg (estimate) ≥ 10.0 barg; blocked outlet from P-101 not in the relief basis |
+| P-102 same swap; E-102 design 16.0 barg | PASS: shutoff 10.80 barg < 16.0 barg, protection by design holds |
+| P-101 swap, but the basis lists `blocked outlet: P-101`, PSV rated 30 m³/h, pump flow at relieving pressure 22 m³/h | PASS |
+| Same, but pump flow 36 m³/h | BLOCK: undersized for this scenario |
+| Same, but no rated capacity on record | NEEDS_DATA |
 
 <a id="c6"></a>
 ## C6: Trapped-liquid thermal expansion
