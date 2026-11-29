@@ -10,4 +10,5 @@ its verifier before it is merged.
 
 | File | Check | Vectors |
 |---|---|---|
+| `c1-rik.json` | C1 replacement in kind | 7 |
 | `c2-shutoff.json` | C2 pump shutoff pressure | 6 |

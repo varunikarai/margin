@@ -1,0 +1,312 @@
+{
+  "check": "C1",
+  "formulaVersion": "C1-1.0.0",
+  "tolerance": {
+    "relative": 1e-09
+  },
+  "notes": "Expected statuses follow docs/ENGINEERING-BASIS.md#c1. The requester's summary is never an input.",
+  "vectors": [
+    {
+      "id": "c1-001",
+      "description": "P-101 impeller 240 -> 260 mm logged as like-for-like",
+      "plant": [
+        {
+          "tag": "P-101",
+          "kind": "pump",
+          "name": "Feed pump P-101",
+          "design": {
+            "impellerDiameter": {
+              "value": 240,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "shutoffHead": {
+              "value": 95.0,
+              "unit": "m",
+              "source": "VENDOR"
+            }
+          },
+          "downstream": [
+            "E-101"
+          ]
+        }
+      ],
+      "change": {
+        "id": "CHG-1",
+        "assetTag": "P-101",
+        "type": "permanent",
+        "summary": "like-for-like impeller replacement",
+        "oldSpec": {
+          "impellerDiameter": {
+            "value": 240,
+            "unit": "mm",
+            "source": "VENDOR"
+          }
+        },
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 260,
+            "unit": "mm",
+            "source": "USER"
+          }
+        }
+      },
+      "expected": {
+        "status": "NEEDS_MOC"
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      }
+    },
+    {
+      "id": "c1-002",
+      "description": "P-103 seal, identical part number and material",
+      "plant": [
+        {
+          "tag": "P-103",
+          "kind": "pump",
+          "name": "Transfer pump P-103",
+          "design": {
+            "sealPartNumber": "JC-5610-A",
+            "sealMaterial": "SiC/SiC"
+          },
+          "downstream": []
+        }
+      ],
+      "change": {
+        "id": "CHG-4",
+        "assetTag": "P-103",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "sealPartNumber": "JC-5610-A",
+          "sealMaterial": "SiC/SiC"
+        }
+      },
+      "expected": {
+        "status": "PASS"
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      }
+    },
+    {
+      "id": "c1-003",
+      "description": "P-103 seal, same part number, new supplier only",
+      "plant": [
+        {
+          "tag": "P-103",
+          "kind": "pump",
+          "name": "Transfer pump P-103",
+          "design": {
+            "sealPartNumber": "JC-5610-A",
+            "sealMaterial": "SiC/SiC"
+          },
+          "downstream": []
+        }
+      ],
+      "change": {
+        "id": "CHG-4b",
+        "assetTag": "P-103",
+        "type": "permanent",
+        "oldSpec": {
+          "supplier": "Acme Seals"
+        },
+        "newSpec": {
+          "sealPartNumber": "JC-5610-A",
+          "supplier": "Bharat Seals"
+        }
+      },
+      "expected": {
+        "status": "PASS"
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      }
+    },
+    {
+      "id": "c1-004",
+      "description": "P-103 seal, new part number but no old part number on record",
+      "plant": [
+        {
+          "tag": "P-103",
+          "kind": "pump",
+          "name": "Transfer pump P-103",
+          "design": {},
+          "downstream": []
+        }
+      ],
+      "change": {
+        "id": "CHG-4c",
+        "assetTag": "P-103",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "sealPartNumber": "JC-7720-B"
+        }
+      },
+      "expected": {
+        "status": "NEEDS_DATA"
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      }
+    },
+    {
+      "id": "c1-005",
+      "description": "V-201 temporary bypass",
+      "plant": [
+        {
+          "tag": "V-201",
+          "kind": "vessel",
+          "name": "Reflux drum V-201",
+          "design": {
+            "designPressure": {
+              "value": 6.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-5",
+        "assetTag": "V-201",
+        "type": "temporary",
+        "expiry": "2026-12-10",
+        "oldSpec": {},
+        "newSpec": {
+          "bypassInstalled": true
+        }
+      },
+      "expected": {
+        "status": "NEEDS_MOC"
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      }
+    },
+    {
+      "id": "c1-006",
+      "description": "Same impeller in different units (0.24 m vs 240 mm) is in kind",
+      "plant": [
+        {
+          "tag": "P-101",
+          "kind": "pump",
+          "name": "Feed pump P-101",
+          "design": {
+            "impellerDiameter": {
+              "value": 240,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "shutoffHead": {
+              "value": 95.0,
+              "unit": "m",
+              "source": "VENDOR"
+            }
+          },
+          "downstream": [
+            "E-101"
+          ]
+        }
+      ],
+      "change": {
+        "id": "CHG-6",
+        "assetTag": "P-101",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 0.24,
+            "unit": "m",
+            "source": "USER"
+          }
+        }
+      },
+      "expected": {
+        "status": "PASS"
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      }
+    },
+    {
+      "id": "c1-007",
+      "description": "Seal material changed, same part number",
+      "plant": [
+        {
+          "tag": "P-103",
+          "kind": "pump",
+          "name": "Transfer pump P-103",
+          "design": {
+            "sealPartNumber": "JC-5610-A",
+            "sealMaterial": "SiC/SiC"
+          },
+          "downstream": []
+        }
+      ],
+      "change": {
+        "id": "CHG-7",
+        "assetTag": "P-103",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "sealPartNumber": "JC-5610-A",
+          "sealMaterial": "carbon/SiC"
+        }
+      },
+      "expected": {
+        "status": "NEEDS_MOC"
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      }
+    }
+  ]
+}
