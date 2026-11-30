@@ -220,6 +220,16 @@ describe("C2 verdict rules", () => {
     expect(c2.outputs["shutoffDischargePressure"]!.value).toBeCloseTo(10.796848, 6);
   });
 
+  it("an unknown asset tag is never a PASS", () => {
+    for (const tag of ["P-1O", " P-1", "p-1", ""]) {
+      const v = evaluate({ ...swap(240), assetTag: tag }, plantWithLimit(16), cfg);
+      expect(v.status, JSON.stringify(tag)).toBe("NEEDS_DATA");
+      expect(v.results.map((r) => r.checkId)).toEqual(["INPUT"]);
+    }
+    const near = evaluate({ ...swap(240), assetTag: " p-1" }, plantWithLimit(16), cfg);
+    expect(near.results[0]!.notes.join(" ")).toContain("Did you mean P-1");
+  });
+
   it("evaluate() aggregates the worst status", () => {
     const v = evaluate(swap(260), plantWithLimit(10), cfg, undefined, new Date("2026-12-01T00:00:00Z"));
     expect(v.status).toBe("BLOCK");

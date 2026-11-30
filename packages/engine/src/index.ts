@@ -1,6 +1,7 @@
 import {
   type Change,
   type Check,
+  type CheckResult,
   type EngineConfig,
   type Equipment,
   type Status,
@@ -30,6 +31,9 @@ export function evaluate(
   now: Date = new Date(),
 ): Verdict {
   const results = checks.filter((c) => c.appliesTo(change, plant)).map((c) => c.run(change, plant, config));
+  // A verdict with no check run is never a PASS: the asset is unknown (or
+  // nothing applies), so the change cannot be shown to be within its limits.
+  if (results.length === 0) results.push(nothingChecked(change, plant));
   const status = results.reduce<Status>(
     (worst, r) => (STATUS_SEVERITY[r.status] > STATUS_SEVERITY[worst] ? r.status : worst),
     "PASS",
@@ -40,5 +44,29 @@ export function evaluate(
     results,
     computedAt: now.toISOString(),
     engineVersion: ENGINE_VERSION,
+  };
+}
+
+export const NO_CHECK_ID = "INPUT";
+
+function nothingChecked(change: Change, plant: Equipment[]): CheckResult {
+  const known = plant.some((e) => e.tag === change.assetTag);
+  const norm = (t: string) => t.trim().toUpperCase();
+  const near = plant.filter((e) => norm(e.tag) === norm(change.assetTag)).map((e) => e.tag);
+  const arithmetic = known
+    ? [`No check applies to this change on ${change.assetTag}, so nothing was verified.`]
+    : [`${JSON.stringify(change.assetTag)} is not in the plant model, so no check could run.`];
+  const notes = near.length > 0 ? [`Did you mean ${near.join(" or ")}? Tags must match exactly.`] : [];
+  return {
+    checkId: NO_CHECK_ID,
+    status: "NEEDS_DATA",
+    inputs: {},
+    outputs: {},
+    formula: "",
+    formulaVersion: ENGINE_VERSION,
+    arithmetic,
+    estimate: false,
+    citations: [],
+    notes,
   };
 }
