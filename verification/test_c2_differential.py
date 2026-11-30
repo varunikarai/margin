@@ -161,14 +161,6 @@ def test_engine_and_verifier_agree_when_all_data_is_present(runs):
 
 
 @needs_node
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Open: with a downstream design pressure missing, the engine can return PASS "
-        "(basis: missing data is NEEDS_DATA) and reports estimate=false without computing. "
-        "Remove this marker once the engine and the basis agree."
-    ),
-)
 def test_engine_and_verifier_agree_when_a_limit_is_missing(runs):
     partial = [r for r in runs if has_missing_limit(r[0])]
     assert partial, "generator produced no missing-limit cases"
