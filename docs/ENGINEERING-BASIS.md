@@ -77,13 +77,26 @@ gives 10.72 / 10.80 / 10.87 barg.
 | Condition | Status |
 |---|---|
 | p_max ≥ design pressure of any downstream item | **BLOCK** |
-| p_max below, but H₀ is an estimate and p_max is within the site band (default 10% of the gauge limit) | **NEEDS_DATA** |
+| p_max below, but the result is an estimate (see below) and p_max is within the site band (default 10% of the gauge limit) | **NEEDS_DATA** |
 | otherwise | **PASS** |
 | missing design data | **NEEDS_DATA** (never a guess) |
 | a downstream item has no design pressure on record, or is not in the plant model, and no known limit is exceeded | **NEEDS_DATA**: the item is never skipped |
 | new impeller larger than the casing accepts, or non-physical input | rejected |
 
 A value within one part in 10⁹ of the limit counts as at the limit.
+
+### When a result is an estimate (agreed 2026-11-30)
+- **E1.** Whenever p_max can be computed, the result reports it with every
+  arithmetic step, even when the verdict is NEEDS_DATA because no downstream
+  design pressure is on record.
+- **E2.** `estimate: true` when H₀ comes from the affinity law, or when any
+  input the verdict rests on is marked ESTIMATE: worst-case suction, density,
+  the H₀ actually used (plus the diameters and speeds when it is scaled), and
+  the downstream design pressures it is compared with. A value on record that
+  the verdict does not use (the reference H₀ when a vendor value is given)
+  does not count.
+- **E3.** When p_max cannot be computed because pump data is missing, nothing
+  was estimated: `estimate: false` and no outputs.
 
 ### What a BLOCK means
 It means the pump can now exceed the downstream design pressure on a blocked
