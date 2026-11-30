@@ -80,6 +80,7 @@ gives 10.72 / 10.80 / 10.87 barg.
 | p_max below, but H₀ is an estimate and p_max is within the site band (default 10% of the gauge limit) | **NEEDS_DATA** |
 | otherwise | **PASS** |
 | missing design data | **NEEDS_DATA** (never a guess) |
+| a downstream item has no design pressure on record, or is not in the plant model, and no known limit is exceeded | **NEEDS_DATA**: the item is never skipped |
 | new impeller larger than the casing accepts, or non-physical input | rejected |
 
 A value within one part in 10⁹ of the limit counts as at the limit.
