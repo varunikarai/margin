@@ -106,6 +106,10 @@ function atOrAbove(value: Quantity, limit: Quantity): boolean {
   return value.si >= limit.si * (1 - LIMIT_REL_TOL);
 }
 
+/**
+ * E3: p_max could not be computed (pump data missing), so nothing was
+ * estimated: estimate is false and there are no outputs.
+ */
 function needsData(change: Change, missing: string[], inputs: Record<string, Measured>): CheckResult {
   return {
     checkId: C2_ID,
@@ -173,6 +177,7 @@ export const C2: Check = {
     const arithmetic: string[] = [];
     let h0: Quantity;
     let estimate: boolean;
+    let affinity = false;
     const sameImpeller = toQ(dNew).si === toQ(dRef).si && (!nRef || !nNew || toQ(nNew).si === toQ(nRef).si);
 
     if (vendorH0) {
@@ -188,6 +193,7 @@ export const C2: Check = {
       const useSpeed = nRef && nNew ? ([toQ(nRef), toQ(nNew)] as const) : undefined;
       h0 = estimateShutoffHead(toQ(h0Ref), toQ(dRef), toQ(dNew), useSpeed?.[0], useSpeed?.[1]);
       estimate = true;
+      affinity = true;
       const speedPart =
         useSpeed && toQ(nNew!).si !== toQ(nRef!).si
           ? ` × (${nNew!.value} ${nNew!.unit} / ${nRef!.value} ${nRef!.unit})^2`
@@ -219,9 +225,25 @@ export const C2: Check = {
       else noLimit.push(eq ? tag : `${tag} (not in the plant model)`);
     }
 
-    if (downstream.length === 0) {
-      return needsData(change, [`design pressure of equipment downstream of ${pump.tag}`], inputs);
+    // E2: the result is an estimate if H0 comes from the affinity law or if any
+    // input the verdict rests on is marked ESTIMATE: worst-case suction, density,
+    // the H0 actually used (and the diameters and speeds when it is scaled), and
+    // the downstream design pressures it is compared with.
+    const used: [string, Measured][] = [
+      ["suctionPressureMax", suction],
+      ["densityMax", density],
+    ];
+    if (vendorH0) used.push(["shutoffHead.new", vendorH0]);
+    else {
+      used.push(["shutoffHead", h0Ref]);
+      if (affinity) {
+        used.push(["impellerDiameter", dRef], ["impellerDiameter.new", dNew]);
+        if (nRef && nNew) used.push(["speed", nRef], ["speed.new", nNew]);
+      }
     }
+    for (const eq of downstream) used.push([`${eq.tag}.designPressure`, eq.design["designPressure"]!]);
+    const estimatedInputs = used.filter(([, m]) => m.source === "ESTIMATE").map(([k]) => k);
+    if (estimatedInputs.length > 0) estimate = true;
 
     let worst: { status: Status; eq: Equipment; limit: Quantity } | undefined;
     for (const eq of downstream) {
@@ -250,7 +272,12 @@ export const C2: Check = {
 
     // A known limit exceeded still blocks. Otherwise an item with no design
     // pressure on record means the check cannot pass.
-    let status: Status = worst!.status;
+    // E1: with no known limit the verdict is NEEDS_DATA, but p_max and its
+    // arithmetic are still returned.
+    let status: Status = worst ? worst.status : "NEEDS_DATA";
+    if (!worst && noLimit.length === 0) {
+      arithmetic.push(`${pump.tag} has no downstream equipment on record → nothing to compare ${fmt(pMax, "barg")} with`);
+    }
     if (noLimit.length > 0 && status !== "BLOCK") {
       status = "NEEDS_DATA";
       arithmetic.push(
@@ -259,9 +286,15 @@ export const C2: Check = {
     }
 
     const notes: string[] = [];
-    if (estimate) notes.push("Shutoff head is an affinity-law estimate. Enter the vendor curve value for a firm verdict.");
+    if (affinity) notes.push("Shutoff head is an affinity-law estimate. Enter the vendor curve value for a firm verdict.");
+    if (estimatedInputs.length > 0) {
+      notes.push(`Inputs marked ESTIMATE: ${estimatedInputs.join(", ")}. Confirm them for a firm verdict.`);
+    }
     if (status === "NEEDS_DATA" && noLimit.length > 0) {
       notes.push(`Add the design pressure of ${noLimit.join(", ")} (datasheet or nameplate) and re-run.`);
+    }
+    if (!worst && noLimit.length === 0) {
+      notes.push(`Add the equipment downstream of ${pump.tag} and its design pressure, then re-run.`);
     }
     if (status === "BLOCK") {
       notes.push(

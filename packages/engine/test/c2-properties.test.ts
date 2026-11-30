@@ -162,6 +162,58 @@ describe("C2 verdict rules", () => {
     );
   });
 
+  it("E1: with no known downstream limit, p_max is still returned with its arithmetic", () => {
+    const plant = plantWithLimit(10);
+    delete plant[1]!.design["designPressure"];
+    const r = C2.run(swap(260), plant, cfg);
+    expect(r.status).toBe("NEEDS_DATA");
+    expect(r.estimate).toBe(true); // affinity-law H0
+    expect(r.outputs["shutoffDischargePressure"]!.value).toBeCloseTo(10.796848, 6);
+    expect(r.arithmetic.join(" ")).toContain("E-1: no design pressure on record");
+
+    const alone = plantWithLimit(10);
+    alone[0]!.downstream = [];
+    const r2 = C2.run(swap(260), alone, cfg);
+    expect(r2.status).toBe("NEEDS_DATA");
+    expect(r2.outputs["shutoffDischargePressure"]).toBeDefined();
+  });
+
+  it("E2: an ESTIMATE input other than H0 makes the result an estimate", () => {
+    // Same impeller, vendor head: p_max = 9.4216 barg against 10.0 barg, inside the 10% band.
+    const firm = C2.run(swap(240), plantWithLimit(10), cfg);
+    expect(firm.status).toBe("PASS");
+    expect(firm.estimate).toBe(false);
+
+    const rho = plantWithLimit(10);
+    rho[0]!.design["densityMax"] = { value: 850, unit: "kg/m3", source: "ESTIMATE" };
+    const r = C2.run(swap(240), rho, cfg);
+    expect(r.estimate).toBe(true);
+    expect(r.status).toBe("NEEDS_DATA");
+    expect(r.notes.join(" ")).toContain("densityMax");
+
+    const lim = plantWithLimit(10);
+    lim[1]!.design["designPressure"] = { value: 10, unit: "barg", source: "ESTIMATE" };
+    expect(C2.run(swap(240), lim, cfg).estimate).toBe(true);
+  });
+
+  it("E2: an ESTIMATE value the verdict does not use leaves the result firm", () => {
+    // Vendor head supplied for the new impeller, so the reference head is not used.
+    const plant = plantWithLimit(16);
+    plant[0]!.design["shutoffHead"] = { value: 95, unit: "m", source: "ESTIMATE" };
+    const r = C2.run(swap(260, { shutoffHead: { value: 111, unit: "m", source: "VENDOR" } }), plant, cfg);
+    expect(r.estimate).toBe(false);
+    expect(r.status).toBe("PASS");
+  });
+
+  it("E3: when p_max cannot be computed, nothing is estimated and there are no outputs", () => {
+    const plant = plantWithLimit(10);
+    delete plant[0]!.design["densityMax"];
+    const r = C2.run(swap(260), plant, cfg);
+    expect(r.status).toBe("NEEDS_DATA");
+    expect(r.estimate).toBe(false);
+    expect(r.outputs).toEqual({});
+  });
+
   it("evaluate() aggregates the worst status", () => {
     const v = evaluate(swap(260), plantWithLimit(10), cfg, undefined, new Date("2026-12-01T00:00:00Z"));
     expect(v.status).toBe("BLOCK");
