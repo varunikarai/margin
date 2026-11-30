@@ -9,11 +9,11 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 
 | Check | Status | Author | Verifier |
 |---|---|---|---|
-| [C1 Replacement in kind](#c1) | not written | Aeshvarya | Varunika |
+| [C1 Replacement in kind](#c1) | draft, awaiting verifier | Aeshvarya | Varunika |
 | [C2 Pump shutoff pressure](#c2) | written, engine done | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | not written | Varunika | Aeshvarya |
-| [C4 Temporary-change clock](#c4) | not written | Aeshvarya | Varunika |
-| [C5 Relief basis](#c5) | not written | Aeshvarya | Varunika |
+| [C4 Temporary-change clock](#c4) | draft, awaiting verifier; needs `now` in EngineConfig | Aeshvarya | Varunika |
+| [C5 Relief basis](#c5) | draft, awaiting verifier | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | not written | Varunika | Aeshvarya |
 
 ---
@@ -113,7 +113,55 @@ gives NEEDS_DATA.
 
 <a id="c1"></a>
 ## C1: Replacement in kind
-Not written yet.
+
+**Version:** C1-1.0.0 (draft, awaiting verifier sign-off)
+
+### Question
+Is this change a *replacement in kind*, which process safety management lets
+a site make without a management-of-change review, or is it a change that
+needs one?
+
+### Rule
+OSHA 29 CFR 1910.119(b) defines it: "Replacement in kind means a replacement
+which satisfies the design specification." Paragraph (l)(1) requires written
+MOC procedures for changes to process chemicals, technology, equipment and
+procedures, "except for replacements in kind". India's OISD-GDN-178 (Guidelines
+on Management of Change) follows the same idea. [verify both against the
+current eCFR text and the OISD document before the video]
+
+The requester's label ("like-for-like", "same as before") is **never an
+input**. Only the specification decides.
+
+A field is **design-relevant** unless the site has listed it as
+administrative (for example supplier name or purchase order number). This is
+default-deny on purpose: a field nobody classified is treated as part of the
+design specification.
+
+### Verdict
+| Condition | Status |
+|---|---|
+| Change type is `temporary` | **NEEDS_MOC** (a temporary change is still a change; C4 tracks its clock) |
+| Any design-relevant field in `newSpec` differs from its old value | **NEEDS_MOC**, listing every differing field with old → new |
+| A design-relevant field in `newSpec` has no old value (not in `oldSpec`, not in the equipment's design data) | **NEEDS_DATA**: we cannot show it satisfies the design specification |
+| Every field in `newSpec` matches its old value, or differs only in administrative fields | **PASS**, reported as "replacement in kind" |
+
+Old values come from `oldSpec` first, then from the equipment's design data.
+Numbers compare after conversion to SI, equal within one part in 10⁹; text
+compares exactly after trimming whitespace.
+
+### What a NEEDS_MOC means
+It does not mean the change is unsafe. It means the change needs the MOC
+review the regulation requires, and the other checks (C2, C5, …) say what
+that review has to look at.
+
+### Reference cases
+| Change | Expected |
+|---|---|
+| P-101 impeller 240 → 260 mm, logged as "like-for-like" | NEEDS_MOC (impellerDiameter 240 → 260 mm) |
+| P-103 mechanical seal, identical part number, same material | PASS, replacement in kind |
+| P-103 seal, same part number, new supplier only (administrative) | PASS, replacement in kind |
+| P-103 seal, new part number, no old part number on record | NEEDS_DATA |
+| V-201 temporary bypass | NEEDS_MOC |
 
 <a id="c3"></a>
 ## C3: Setpoint ordering
@@ -121,11 +169,119 @@ Not written yet.
 
 <a id="c4"></a>
 ## C4: Temporary-change clock
-Not written yet.
+
+**Version:** C4-1.0.0 (draft, awaiting verifier sign-off)
+
+### Question
+Is a temporary change (a bypass, a temporary hose, a jumper on a trip) still
+inside the time it was approved for?
+
+### Why it matters
+Temporary changes that quietly become permanent are a classic MOC failure:
+Flixborough (1974) began with a temporary bypass pipe [verify the account
+against the IChemE incident summary]. OSHA 29 CFR 1910.119(l)(2)(iv) lists
+"necessary time period for the change" among the things an MOC procedure must
+address [verify against the eCFR text].
+
+### Rule
+A dead-man clock: the change carries an approved end date, and the engine
+compares it with the evaluation time.
+
+| Condition | Status |
+|---|---|
+| `type` is `temporary` and there is no `expiry` | **NEEDS_DATA**: a temporary change must state when it ends |
+| Evaluation time is at or after `expiry` | **BLOCK**: overdue. Remove the change, or extend it through a new MOC review. Blocks the start-up transition |
+| Expiry is within the site's warning window (default 7 days) | **PASS**, with a note giving the days left |
+| Otherwise | **PASS** |
+| `type` is `permanent` | check does not apply |
+
+Times are ISO 8601. An expiry given as a date only (`2026-12-10`) means the
+end of that day in the site's time zone (default UTC).
+
+### Contract change needed (both authors must agree)
+The engine is a pure function, so the check cannot read a clock. Proposal:
+add `now?: string` (ISO 8601) to `EngineConfig`, and have `evaluate()` pass
+its `now` argument into the config it gives every check. Without `now`, C4
+returns NEEDS_DATA rather than guessing the time.
+
+### Reference cases
+| Change | Evaluation time | Expected |
+|---|---|---|
+| V-201 bypass, expiry 2026-12-01 | 2026-12-05 | BLOCK, 4 days overdue |
+| V-201 bypass, expiry 2026-12-10 | 2026-12-05 | PASS, note: 5 days left |
+| V-201 bypass, expiry 2026-12-31 | 2026-12-05 | PASS |
+| V-201 bypass, no expiry | any | NEEDS_DATA |
+| V-201 bypass, expiry exactly now | 2026-12-10T23:59:59.999 (site tz) | BLOCK |
 
 <a id="c5"></a>
 ## C5: Relief basis
-Not written yet.
+
+**Version:** C5-1.0.0 (draft, awaiting verifier sign-off)
+
+### Question
+After a change, can every downstream item still be overpressured by a
+scenario its relief device was never designed for?
+
+### Background
+Every pressure relief valve is sized for a written list of scenarios (fire,
+tube rupture, blocked outlet, …): its *relief basis*. API Standard 521 is the
+usual guide to the scenarios [verify the edition cited]. A scenario can be
+left off the list on purpose when the design makes it impossible. The common
+example is **protection by design**: if a pump's shutoff pressure is below the
+downstream design pressure, a blocked outlet cannot overpressure the
+equipment, so "blocked outlet" is not a credible case and nobody sizes for it.
+
+A change that raises the shutoff pressure above the design pressure silently
+removes that protection. The relief valve may still be there, but it was
+never checked against this flow. That is the unmanaged change C5 catches.
+
+Codes allow pressure to rise a little above design pressure while a single
+relief valve discharges (for an ASME Section VIII Division 1 vessel, 10 % or
+3 psi, whichever is greater; more for multiple valves or fire) [verify the
+paragraph in the edition used: relief rules moved to Section XIII in recent
+editions]. So C5 never says "the exchanger will burst". It says **the relief
+basis no longer covers a credible scenario**.
+
+### Inputs
+- From C2, for the changed pump: shutoff discharge pressure p_max and whether
+  it is an estimate.
+- For each downstream item: design pressure, `reliefBasis.psvTag`,
+  `reliefBasis.scenariosCovered`.
+- For the PSV: set pressure; optionally rated relieving capacity.
+- For the pump, optionally: flow at the PSV's relieving pressure (from the
+  vendor curve).
+
+A scenario entry matches this pump if it reads `blocked outlet: <pump tag>`
+(case and spacing ignored). A bare `blocked outlet` does not match: a valve
+sized for one pump's blocked outlet says nothing about a different pump.
+
+### Verdict, per downstream item
+| Condition | Status |
+|---|---|
+| C2 shutoff p_max below the item's design pressure | **PASS** (protection by design still holds) |
+| p_max at or above design pressure and the item has no relief device | **BLOCK**: credible overpressure with no relief |
+| PSV set pressure above the item's design pressure | **BLOCK**: set pressure must not exceed design pressure (single valve) |
+| p_max at or above design pressure and `blocked outlet: <pump>` is not in the relief basis | **BLOCK**: new relief scenario, relief basis invalidated, relief review required |
+| Scenario covered, but the rated capacity or the pump flow at relieving pressure is missing | **NEEDS_DATA** |
+| Scenario covered and pump flow at relieving pressure > PSV rated capacity | **BLOCK**: relief valve undersized for this scenario |
+| Scenario covered and capacity sufficient | **PASS** |
+| Missing design pressure or missing C2 result | **NEEDS_DATA** |
+
+The worst item decides the check. When p_max is an estimate, the result
+carries `estimate: true` and the arithmetic says so.
+
+Capacity is compared in the same volumetric units after SI conversion; C5
+does **not** size relief valves. Sizing stays with the relief engineer and
+their calculation.
+
+### Reference cases (demo plant)
+| Change | Expected |
+|---|---|
+| P-101 impeller 240 → 260 mm; E-101 design 10.0 barg; PSV-101 set 10.0 barg covers fire and tube rupture only | BLOCK: shutoff 10.80 barg (estimate) ≥ 10.0 barg; blocked outlet from P-101 not in the relief basis |
+| P-102 same swap; E-102 design 16.0 barg | PASS: shutoff 10.80 barg < 16.0 barg, protection by design holds |
+| P-101 swap, but the basis lists `blocked outlet: P-101`, PSV rated 30 m³/h, pump flow at relieving pressure 22 m³/h | PASS |
+| Same, but pump flow 36 m³/h | BLOCK: undersized for this scenario |
+| Same, but no rated capacity on record | NEEDS_DATA |
 
 <a id="c6"></a>
 ## C6: Trapped-liquid thermal expansion
