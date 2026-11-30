@@ -81,7 +81,13 @@ gives 10.72 / 10.80 / 10.87 barg.
 | otherwise | **PASS** |
 | missing design data | **NEEDS_DATA** (never a guess) |
 | a downstream item has no design pressure on record, or is not in the plant model, and no known limit is exceeded | **NEEDS_DATA**: the item is never skipped |
+| a new speed with no reference speed on record, and no vendor head for the new conditions | **NEEDS_DATA** |
 | new impeller larger than the casing accepts, or non-physical input | rejected |
+| a value the change sets is not a finite number with a known unit of the right kind | rejected (never replaced by the old value) |
+| site estimate band not strictly between 0 and 1 | rejected |
+
+A worst-case suction pressure or density set by the change replaces the value
+on record, and a change to either one alone is checked.
 
 A value within one part in 10⁹ of the limit counts as at the limit.
 
@@ -107,7 +113,7 @@ changes is the relief basis: blocked outlet becomes a scenario that must be
 covered, which C5 checks. Wording in the app follows this.
 
 ### Reference case (test vectors c2-001 and c2-002)
-ρ = 850 kg/m³, g = 9.81 m/s², p_s,max = 1.5 barg, H₀ = 95.0 m at 240 mm,
+ρ = 850 kg/m³, g = 9.81 m/s² (the engine default, used on every surface), p_s,max = 1.5 barg, H₀ = 95.0 m at 240 mm,
 downstream design pressure 10.0 barg.
 
 | | 240 mm | 260 mm |
