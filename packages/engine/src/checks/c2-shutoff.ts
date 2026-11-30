@@ -208,9 +208,16 @@ export const C2: Check = {
       `p_max = ${fmt(toQ(suction), "barg")} + ${fmtDelta(rise, "bar")} = ${fmt(pMax, "barg")}`,
     );
 
-    const downstream = (pump.downstream ?? [])
-      .map((tag) => plant.find((e) => e.tag === tag))
-      .filter((e): e is Equipment => !!e && !!e.design["designPressure"]);
+    // Split downstream items into those with a design pressure on record and
+    // those without one (including tags that are not in the plant model).
+    // An item without a limit is never skipped: missing data is NEEDS_DATA.
+    const downstream: Equipment[] = [];
+    const noLimit: string[] = [];
+    for (const tag of pump.downstream ?? []) {
+      const eq = plant.find((e) => e.tag === tag);
+      if (eq && eq.design["designPressure"]) downstream.push(eq);
+      else noLimit.push(eq ? tag : `${tag} (not in the plant model)`);
+    }
 
     if (downstream.length === 0) {
       return needsData(change, [`design pressure of equipment downstream of ${pump.tag}`], inputs);
@@ -241,9 +248,22 @@ export const C2: Check = {
       if (!worst || STATUS_SEVERITY[status] > STATUS_SEVERITY[worst.status]) worst = { status, eq, limit };
     }
 
+    // A known limit exceeded still blocks. Otherwise an item with no design
+    // pressure on record means the check cannot pass.
+    let status: Status = worst!.status;
+    if (noLimit.length > 0 && status !== "BLOCK") {
+      status = "NEEDS_DATA";
+      arithmetic.push(
+        `${noLimit.join(", ")}: no design pressure on record → cannot confirm ${fmt(pMax, "barg")} stays below it`,
+      );
+    }
+
     const notes: string[] = [];
     if (estimate) notes.push("Shutoff head is an affinity-law estimate. Enter the vendor curve value for a firm verdict.");
-    if (worst!.status === "BLOCK") {
+    if (status === "NEEDS_DATA" && noLimit.length > 0) {
+      notes.push(`Add the design pressure of ${noLimit.join(", ")} (datasheet or nameplate) and re-run.`);
+    }
+    if (status === "BLOCK") {
       notes.push(
         `${worst!.eq.tag} can now see more than its design pressure on a blocked outlet. Check its relief basis (C5).`,
       );
@@ -251,7 +271,7 @@ export const C2: Check = {
 
     return {
       checkId: C2_ID,
-      status: worst!.status,
+      status,
       inputs,
       outputs: {
         shutoffHead: { value: to(h0, "m"), unit: "m" },
@@ -261,7 +281,7 @@ export const C2: Check = {
       formula: C2_FORMULA,
       formulaVersion: C2_VERSION,
       arithmetic,
-      ...(worst!.status === "BLOCK"
+      ...(status === "BLOCK"
         ? {
             limitHit: {
               name: `${worst!.eq.tag} design pressure`,

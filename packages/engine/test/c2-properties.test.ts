@@ -148,6 +148,20 @@ describe("C2 verdict rules", () => {
     expect(r.arithmetic.join(" ")).toContain("densityMax");
   });
 
+  it("a downstream item with no design pressure never lets C2 pass", () => {
+    fc.assert(
+      fc.property(fc.double({ min: 200, max: 270, noNaN: true }), fc.double({ min: 2, max: 60, noNaN: true }), fc.boolean(), (mm, limit, inModel) => {
+        const plant = plantWithLimit(limit);
+        plant[0]!.downstream = ["E-1", "E-2"];
+        if (inModel) plant.push({ tag: "E-2", kind: "exchanger", design: {} });
+        const r = C2.run(swap(mm), plant, cfg);
+        const known = C2.run(swap(mm), plantWithLimit(limit), cfg);
+        // a known limit exceeded still blocks; anything else becomes NEEDS_DATA
+        return known.status === "BLOCK" ? r.status === "BLOCK" : r.status === "NEEDS_DATA";
+      }),
+    );
+  });
+
   it("evaluate() aggregates the worst status", () => {
     const v = evaluate(swap(260), plantWithLimit(10), cfg, undefined, new Date("2026-12-01T00:00:00Z"));
     expect(v.status).toBe("BLOCK");
