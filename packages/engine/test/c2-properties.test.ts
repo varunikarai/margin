@@ -220,6 +220,48 @@ describe("C2 verdict rules", () => {
     expect(c2.outputs["shutoffDischargePressure"]!.value).toBeCloseTo(10.796848, 6);
   });
 
+  it("a worst-case density set by the change is used, and a density-only change is checked", () => {
+    const r = C2.run(swap(240, { densityMax: { value: 1100, unit: "kg/m3", source: "USER" } }), plantWithLimit(10), cfg);
+    expect(r.outputs["shutoffDischargePressure"]!.value).toBeCloseTo(11.751450, 6);
+    expect(r.status).toBe("BLOCK");
+
+    const onlyDensity: Change = { ...swap(240), newSpec: { densityMax: { value: 1100, unit: "kg/m3", source: "USER" } } };
+    expect(C2.appliesTo(onlyDensity, plantWithLimit(10))).toBe(true);
+    expect(C2.run(onlyDensity, plantWithLimit(10), cfg).status).toBe("BLOCK");
+  });
+
+  it("a malformed new value is rejected, never replaced by the old one", () => {
+    const bad: unknown[] = [
+      { value: "260", unit: "mm" },
+      260,
+      "260 mm",
+      { value: 260 },
+      null,
+      { value: Number.NaN, unit: "mm" },
+      { value: 260, unit: "MM" },
+      { value: 260, unit: "bar" },
+    ];
+    for (const b of bad) {
+      expect(() => C2.run({ ...swap(240), newSpec: { impellerDiameter: b } }, plantWithLimit(16), cfg), JSON.stringify(b)).toThrow(EngineInputError);
+    }
+  });
+
+  it("a new speed with no reference speed needs data unless a vendor head is given", () => {
+    const fast: Change = { ...swap(240), newSpec: { speed: { value: 3550, unit: "rpm", source: "USER" } } };
+    const r = C2.run(fast, plantWithLimit(16), cfg);
+    expect(r.status).toBe("NEEDS_DATA");
+    expect(r.arithmetic.join(" ")).toContain("P-1.speed");
+
+    const withVendor: Change = { ...fast, newSpec: { ...fast.newSpec, shutoffHead: { value: 138, unit: "m", source: "VENDOR" } } };
+    expect(C2.run(withVendor, plantWithLimit(16), cfg).status).toBe("PASS");
+  });
+
+  it("an estimate band outside (0, 1) is rejected instead of switching the band off", () => {
+    for (const band of [Number.NaN, 0, -0.1, 1, 1.5, undefined as unknown as number]) {
+      expect(() => C2.run(swap(260), plantWithLimit(11.5), { ...cfg, estimateBand: band }), String(band)).toThrow(EngineInputError);
+    }
+  });
+
   it("an unknown asset tag is never a PASS", () => {
     for (const tag of ["P-1O", " P-1", "p-1", ""]) {
       const v = evaluate({ ...swap(240), assetTag: tag }, plantWithLimit(16), cfg);

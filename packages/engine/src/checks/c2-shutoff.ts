@@ -25,6 +25,7 @@ import {
   STATUS_SEVERITY,
 } from "../contracts.ts";
 import {
+  type Dim,
   type Quantity,
   ATM_PA,
   DIM,
@@ -134,12 +135,18 @@ export const C2: Check = {
     const pump = plant.find((e) => e.tag === change.assetTag);
     if (!pump || pump.kind !== "pump") return false;
     const n = change.newSpec;
-    return "impellerDiameter" in n || "speed" in n || "shutoffHead" in n || "suctionPressureMax" in n;
+    return (
+      "impellerDiameter" in n || "speed" in n || "shutoffHead" in n || "suctionPressureMax" in n || "densityMax" in n
+    );
   },
 
   run(change: Change, plant: Equipment[], config: EngineConfig): CheckResult {
     const pump = plant.find((e) => e.tag === change.assetTag);
     if (!pump) throw new EngineInputError(`Unknown equipment ${change.assetTag}`);
+    const band = config.estimateBand;
+    if (!Number.isFinite(band) || band <= 0 || band >= 1) {
+      throw new EngineInputError(`estimateBand must be a fraction above 0 and below 1, got ${band}`);
+    }
 
     const d = pump.design;
     const inputs: Record<string, Measured> = {};
@@ -151,17 +158,42 @@ export const C2: Check = {
       return m;
     };
 
-    const suction = measured(change.newSpec["suctionPressureMax"]) ?? need("suctionPressureMax");
-    if (change.newSpec["suctionPressureMax"] && suction) inputs["suctionPressureMax"] = suction;
-    const density = need("densityMax");
+    // A field the change sets must be a finite number with a known unit of the
+    // right kind. A malformed value is rejected, never replaced by the old one.
+    const spec = (key: string, dim: Dim, fallbackSource: Measured["source"] = "USER"): Measured | undefined => {
+      if (!(key in change.newSpec)) return undefined;
+      const raw = change.newSpec[key];
+      const m = measured(raw, fallbackSource);
+      if (!m) throw new EngineInputError(`${pump.tag}: new ${key} must be a number with a unit, got ${JSON.stringify(raw)}`);
+      let value: Quantity;
+      try {
+        value = toQ(m);
+      } catch (e) {
+        throw new EngineInputError(`${pump.tag}: new ${key}: ${(e as Error).message}`);
+      }
+      if (!sameDim(value.dim, dim)) throw new EngineInputError(`${pump.tag}: new ${key} has the wrong kind of unit (${m.unit})`);
+      return m;
+    };
+    const suctionNew = spec("suctionPressureMax", DIM.pressure);
+    const densityNew = spec("densityMax", DIM.density);
+    const dNewSpec = spec("impellerDiameter", DIM.length);
+    const nNewSpec = spec("speed", DIM.frequency);
+    const vendorH0 = spec("shutoffHead", DIM.length, "VENDOR");
+
+    const suction = suctionNew ?? need("suctionPressureMax");
+    if (suctionNew) inputs["suctionPressureMax"] = suctionNew;
+    const density = densityNew ?? need("densityMax");
+    if (densityNew) inputs["densityMax"] = densityNew;
     const h0Ref = need("shutoffHead");
     const dRef = need("impellerDiameter");
-    if (!suction || !density || !h0Ref || !dRef) return needsData(change, missing, inputs);
-
-    const dNew = measured(change.newSpec["impellerDiameter"]) ?? dRef;
     const nRef = d["speed"];
-    const nNew = measured(change.newSpec["speed"]) ?? nRef;
-    const vendorH0 = measured(change.newSpec["shutoffHead"], "VENDOR");
+    // A new speed can only be scaled from a reference speed. Without a vendor
+    // head for the new conditions, that reference is required.
+    if (nNewSpec && !nRef && !vendorH0) missing.push(`${pump.tag}.speed (reference for the new ${nNewSpec.value} ${nNewSpec.unit})`);
+    if (!suction || !density || !h0Ref || !dRef || missing.length > 0) return needsData(change, missing, inputs);
+
+    const dNew = dNewSpec ?? dRef;
+    const nNew = nNewSpec ?? nRef;
     inputs["impellerDiameter.new"] = dNew;
     if (nRef) inputs["speed"] = nRef;
     if (nNew && nNew !== nRef) inputs["speed.new"] = nNew;
