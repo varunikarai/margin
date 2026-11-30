@@ -214,6 +214,12 @@ describe("C2 verdict rules", () => {
     expect(r.outputs).toEqual({});
   });
 
+  it("the default g is the basis value, so the default config gives the basis number", () => {
+    const v = evaluate(swap(260), plantWithLimit(10));
+    const c2 = v.results.find((r) => r.checkId === "C2")!;
+    expect(c2.outputs["shutoffDischargePressure"]!.value).toBeCloseTo(10.796848, 6);
+  });
+
   it("evaluate() aggregates the worst status", () => {
     const v = evaluate(swap(260), plantWithLimit(10), cfg, undefined, new Date("2026-12-01T00:00:00Z"));
     expect(v.status).toBe("BLOCK");

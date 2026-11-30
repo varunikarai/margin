@@ -79,7 +79,12 @@ export interface Verdict {
 }
 
 export interface EngineConfig {
-  /** Gravitational acceleration. Default: standard gravity 9.80665 m/s². */
+  /**
+   * Gravitational acceleration. Default 9.81 m/s², the value the engineering
+   * basis and the shared vectors use, so the panel, the agent, the MCP tools and
+   * the docs show the same number. Standard gravity (9.80665) would lower p_max
+   * by about 0.03%.
+   */
   g: Measured;
   /**
    * When a result rests on an estimate and lands within this fraction of the
@@ -89,7 +94,7 @@ export interface EngineConfig {
 }
 
 export const DEFAULT_CONFIG: EngineConfig = {
-  g: { value: 9.80665, unit: "m/s2", source: "USER", ref: "standard gravity" },
+  g: { value: 9.81, unit: "m/s2", source: "USER", ref: "engineering basis value" },
   estimateBand: 0.1,
 };
 
