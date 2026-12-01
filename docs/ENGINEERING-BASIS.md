@@ -12,7 +12,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | [C1 Replacement in kind](#c1) | draft, awaiting verifier | Aeshvarya | Varunika |
 | [C2 Pump shutoff pressure](#c2) | written, engine done | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | not written | Varunika | Aeshvarya |
-| [C4 Temporary-change clock](#c4) | draft, awaiting verifier; needs `now` in EngineConfig | Aeshvarya | Varunika |
+| [C4 Temporary-change clock](#c4) | draft, awaiting verifier; `now` in EngineConfig agreed and in the engine | Aeshvarya | Varunika |
 | [C5 Relief basis](#c5) | draft, awaiting verifier | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | not written | Varunika | Aeshvarya |
 
@@ -218,11 +218,13 @@ compares it with the evaluation time.
 Times are ISO 8601. An expiry given as a date only (`2026-12-10`) means the
 end of that day in the site's time zone (default UTC).
 
-### Contract change needed (both authors must agree)
-The engine is a pure function, so the check cannot read a clock. Proposal:
-add `now?: string` (ISO 8601) to `EngineConfig`, and have `evaluate()` pass
-its `now` argument into the config it gives every check. Without `now`, C4
-returns NEEDS_DATA rather than guessing the time.
+### Contract: the evaluation time (agreed by both authors, 2026-12-01)
+The engine is a pure function, so the check cannot read a clock.
+`EngineConfig` carries `now?: string` (ISO 8601), and `evaluate()` passes its
+`now` argument into the config it gives every check, so all checks and the
+verdict's `computedAt` share one instant. If a caller sets `config.now` and
+passes no `now`, that time is the clock. Without `now`, C4 returns NEEDS_DATA
+rather than guessing the time.
 
 ### Reference cases
 | Change | Evaluation time | Expected |
