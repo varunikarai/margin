@@ -200,11 +200,14 @@ Is a temporary change (a bypass, a temporary hose, a jumper on a trip) still
 inside the time it was approved for?
 
 ### Why it matters
-Temporary changes that quietly become permanent are a classic MOC failure:
-Flixborough (1974) began with a temporary bypass pipe [verify the account
-against the IChemE incident summary]. OSHA 29 CFR 1910.119(l)(2)(iv) lists
-"necessary time period for the change" among the things an MOC procedure must
-address [verify against the eCFR text].
+A temporary change is still a change. At Flixborough (1974) a temporary pipe
+bypassing reactor 5, fitted after the reactor was taken out of service in late
+March, was built with no drawing and only limited calculations; it ruptured on
+1 June 1974 and the explosion killed 28 people (HSE case summary). Temporary
+changes need the same review as permanent ones, and they must also end on
+time: OSHA 29 CFR 1910.119(l)(2)(iv) lists "necessary time period for the
+change" among the things an MOC procedure must address (osha.gov text, read
+2026-11-30). C4 enforces the second part.
 
 ### Rule
 A dead-man clock: the change carries an approved end date, and the engine
