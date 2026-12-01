@@ -7,6 +7,7 @@ import {
   type Status,
   type Verdict,
   DEFAULT_CONFIG,
+  EngineInputError,
   STATUS_SEVERITY,
 } from "./contracts.ts";
 import { C1 } from "./checks/c1-rik.ts";
@@ -28,9 +29,12 @@ export function evaluate(
   plant: Equipment[],
   config: EngineConfig = DEFAULT_CONFIG,
   checks: readonly Check[] = CHECKS,
-  now: Date = new Date(),
+  now: Date = config.now !== undefined ? new Date(config.now) : new Date(),
 ): Verdict {
-  const results = checks.filter((c) => c.appliesTo(change, plant)).map((c) => c.run(change, plant, config));
+  if (Number.isNaN(now.getTime())) throw new EngineInputError(`now is not a valid time: ${String(config.now)}`);
+  // One clock for the whole verdict: every check gets the same instant.
+  const cfg: EngineConfig = { ...config, now: now.toISOString() };
+  const results = checks.filter((c) => c.appliesTo(change, plant)).map((c) => c.run(change, plant, cfg));
   // A verdict with no check run is never a PASS: the asset is unknown (or
   // nothing applies), so the change cannot be shown to be within its limits.
   if (results.length === 0) results.push(nothingChecked(change, plant));

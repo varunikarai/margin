@@ -91,6 +91,12 @@ export interface EngineConfig {
    * limit (gauge), the verdict is NEEDS_DATA instead of PASS. Site-configurable.
    */
   estimateBand: number;
+  /**
+   * The time the verdict is computed for, ISO 8601. evaluate() sets it from its
+   * own clock argument, so every check (C4's expiry test in particular) reads
+   * the same instant and stays a pure function of its inputs.
+   */
+  now?: string;
 }
 
 export const DEFAULT_CONFIG: EngineConfig = {
