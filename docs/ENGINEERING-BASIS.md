@@ -252,8 +252,8 @@ scenario its relief device was never designed for?
 
 ### Background
 Every pressure relief valve is sized for a written list of scenarios (fire,
-tube rupture, blocked outlet, …): its *relief basis*. API Standard 521 is the
-usual guide to the scenarios [verify the edition cited]. A scenario can be
+tube rupture, blocked outlet, …): its *relief basis*. API Standard 521
+(7th edition, 2020) is the usual guide to the scenarios. A scenario can be
 left off the list on purpose when the design makes it impossible. The common
 example is **protection by design**: if a pump's shutoff pressure is below the
 downstream design pressure, a blocked outlet cannot overpressure the
@@ -263,12 +263,17 @@ A change that raises the shutoff pressure above the design pressure silently
 removes that protection. The relief valve may still be there, but it was
 never checked against this flow. That is the unmanaged change C5 catches.
 
-Codes allow pressure to rise a little above design pressure while a single
-relief valve discharges (for an ASME Section VIII Division 1 vessel, 10 % or
-3 psi, whichever is greater; more for multiple valves or fire) [verify the
-paragraph in the edition used: relief rules moved to Section XIII in recent
-editions]. So C5 never says "the exchanger will burst". It says **the relief
-basis no longer covers a credible scenario**.
+Codes allow pressure to rise a little above the maximum allowable working
+pressure (MAWP) while a relief valve discharges. For an ASME Section VIII
+Division 1 vessel the limits are 10 % or 3 psi above MAWP, whichever is
+greater, with one valve; 16 % or 4 psi with several; 21 % for fire. Since the
+2021 edition the device rules sit in Section XIII. These allowances only hold
+for a scenario the valve was sized for. So C5 never says "the exchanger will
+burst". It says **the relief basis no longer covers a credible scenario**.
+
+The set-pressure test uses MAWP when it is on record and the design pressure
+otherwise; design pressure is never above MAWP, so the fallback is
+conservative.
 
 ### Inputs
 - From C2, for the changed pump: shutoff discharge pressure p_max and whether
@@ -288,7 +293,7 @@ sized for one pump's blocked outlet says nothing about a different pump.
 |---|---|
 | C2 shutoff p_max below the item's design pressure | **PASS** (protection by design still holds) |
 | p_max at or above design pressure and the item has no relief device | **BLOCK**: credible overpressure with no relief |
-| PSV set pressure above the item's design pressure | **BLOCK**: set pressure must not exceed design pressure (single valve) |
+| PSV set pressure above the item's MAWP (one valve, or the first of several); above 105 % of MAWP for an additional valve; above 110 % for a supplementary fire valve | **BLOCK**: set pressure above the code limit |
 | p_max at or above design pressure and `blocked outlet: <pump>` is not in the relief basis | **BLOCK**: new relief scenario, relief basis invalidated, relief review required |
 | Scenario covered, but the rated capacity or the pump flow at relieving pressure is missing | **NEEDS_DATA** |
 | Scenario covered and pump flow at relieving pressure > PSV rated capacity | **BLOCK**: relief valve undersized for this scenario |
