@@ -108,7 +108,11 @@ A value within one part in 10⁹ of the limit counts as at the limit.
 It means the pump can now exceed the downstream design pressure on a blocked
 outlet. It does **not** mean the equipment will fail: a relief valve sized for
 that scenario may protect it, and pressure-vessel codes allow limited
-accumulation above design pressure while a relief valve discharges. What
+accumulation above the maximum allowable working pressure (MAWP, never lower
+than the design pressure) while a relief valve sized for that scenario
+discharges. That allowance does not apply to a scenario the valve was never
+sized for, which is why 10.8 barg against a 10.0 barg exchanger matters even
+though it is under 110% of MAWP. What
 changes is the relief basis: blocked outlet becomes a scenario that must be
 covered, which C5 checks. Wording in the app follows this.
 
