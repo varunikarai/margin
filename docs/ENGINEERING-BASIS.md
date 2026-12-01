@@ -148,10 +148,9 @@ needs one?
 ### Rule
 OSHA 29 CFR 1910.119(b) defines it: "Replacement in kind means a replacement
 which satisfies the design specification." Paragraph (l)(1) requires written
-MOC procedures for changes to process chemicals, technology, equipment and
-procedures, "except for replacements in kind". India's OISD-GDN-178 (Guidelines
-on Management of Change) follows the same idea. [verify both against the
-current eCFR text and the OISD document before the video]
+procedures to manage changes to process chemicals, technology, equipment and
+procedures, and changes to facilities that affect a covered process, with one
+exception: "replacements in kind" (osha.gov text, read 2026-11-30).
 
 The requester's label ("like-for-like", "same as before") is **never an
 input**. Only the specification decides.
