@@ -11,8 +11,9 @@ design limit is exceeded, showing the arithmetic.
 | `jira:workflowValidator` | `margin-change-validator` | Runs the engine before the approval transition. `BLOCK` and `NEEDS_DATA` are refused with the arithmetic; `PASS` and `NEEDS_MOC` may proceed. Fails closed if the check cannot run. |
 | `jira:issuePanel` | `margin-verdict-panel` | Shows the verdict, the value against the limit and the arithmetic for the change on the work item. |
 | `action` | `check_change` | The same check for Rovo and MCP clients: by work item key, or by equipment tag plus the new values. |
+| `action` | `explain_verdict` | Plain-language explanation of a work item's result from a fixed template (no language model), next to the same verdict fields. |
 | `rovo:skill` | `review-plant-change` | Procedure for an agent: call `check_change`, relay the verdict and arithmetic exactly. |
-| `rovo:mcp` | `margin-mcp` | Exposes `check_change` to external MCP clients. |
+| `rovo:mcp` | `margin-mcp` | Exposes `check_change` and `explain_verdict` to external MCP clients. |
 | `trigger` (install, upgrade) | `margin-setup` | Seeds the two demo changes in project `MOC` and attaches the validator to every transition into a Done status. |
 
 No language model computes a verdict. No web triggers (they make the app

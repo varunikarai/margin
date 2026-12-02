@@ -7,4 +7,5 @@ description: Checks a proposed plant equipment change against the recorded desig
 2. Otherwise ask for the equipment tag and the new values, then call check_change with assetTag and those values (impellerDiameterMm, speedRpm, shutoffHeadM, suctionPressureMaxBarg, densityMaxKgM3).
 3. Report the verdict first, then the headline, then every arithmetic line exactly as returned. Do not recompute, round or reword the numbers.
 4. If the verdict is NEEDS_DATA, list the notes so the user knows which data to add.
-5. Never change the verdict. If the tool returns an error, say the check could not run and show the error.
+5. If the user asks why, call explain_verdict with the work item key and give its explanation lines as returned.
+6. Never change the verdict. If the tool returns an error, say the check could not run and show the error.
