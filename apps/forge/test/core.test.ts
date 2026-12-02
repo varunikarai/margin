@@ -54,7 +54,7 @@ describe("assess on the demo plant", () => {
     expect(a.limits[0]).toMatchObject({ checkId: "C2", name: "E-101 design pressure", limit: 10, unit: "barg", exceeded: true });
     expect(a.limits[0]!.value).toBeCloseTo(10.7968, 4);
     expect(a.headline).toBe("P-101: C2 10.80 barg ≥ E-101 design pressure 10.00 barg.");
-    expect(a.checks.map((c) => [c.checkId, c.status])).toEqual([["C1", "NEEDS_MOC"], ["C2", "BLOCK"]]);
+    expect(a.checks.map((c) => [c.checkId, c.status])).toEqual([["C1", "NEEDS_MOC"], ["C2", "BLOCK"], ["C5", "BLOCK"]]);
     expect(a.computedAt).toBe(now.toISOString());
   });
 

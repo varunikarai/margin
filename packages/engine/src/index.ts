@@ -13,17 +13,19 @@ import {
 import { C1 } from "./checks/c1-rik.ts";
 import { C2 } from "./checks/c2-shutoff.ts";
 import { C4 } from "./checks/c4-clock.ts";
+import { C5 } from "./checks/c5-relief.ts";
 
 export * from "./contracts.ts";
 export * as units from "./units.ts";
 export { C1, classify as classifyReplacement } from "./checks/c1-rik.ts";
 export { C2, shutoffDischarge, estimateShutoffHead } from "./checks/c2-shutoff.ts";
 export { C4, C4_WARNING_DAYS, parseExpiry } from "./checks/c4-clock.ts";
+export { C5, coversBlockedOutlet } from "./checks/c5-relief.ts";
 
 export const ENGINE_VERSION = "0.1.0";
 
 /** Registered checks, in report order. C3 and C6 join here as they land. */
-export const CHECKS: readonly Check[] = [C1, C2, C4];
+export const CHECKS: readonly Check[] = [C1, C2, C4, C5];
 
 /** The engine: a pure function. No I/O, no clock beyond the timestamp, no LLM. */
 export function evaluate(
