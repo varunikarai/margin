@@ -7,8 +7,9 @@
     "build": "node scripts/build-backend.mjs",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.check.json",
-    "lint": "npm run build && forge lint",
-    "deploy": "npm run build && forge deploy --non-interactive -e development"
+    "lint": "npm run build && npm run check:manifest && forge lint",
+    "deploy": "npm run build && forge deploy --non-interactive -e development",
+    "check:manifest": "node scripts/check-manifest.mjs"
   },
   "dependencies": {
     "@forge/api": "^8.5.1",
@@ -24,6 +25,7 @@
     "@types/react": "^18.3.0",
     "typescript": "^5.9.3",
     "vitest": "^3.2.7",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "@forge/manifest": "^13.9.1"
   }
 }
