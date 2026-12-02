@@ -1,0 +1,262 @@
+{
+ "check": "C4",
+ "formulaVersion": "C4-1.0.0",
+ "tolerance": {
+  "relative": 1e-09
+ },
+ "notes": "Expected statuses follow docs/ENGINEERING-BASIS.md#c4. A date-only expiry means the end of that day, UTC. Each vector sets config.now.",
+ "vectors": [
+  {
+   "id": "c4-001",
+   "description": "V-201 bypass, expiry 2026-12-01, evaluated 2026-12-05",
+   "plant": [
+    {
+     "tag": "V-201",
+     "kind": "vessel",
+     "name": "Separator V-201",
+     "design": {
+      "designPressure": {
+       "value": 12.0,
+       "unit": "barg",
+       "source": "DATASHEET"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-c4-001",
+    "assetTag": "V-201",
+    "type": "temporary",
+    "summary": "temporary bypass on V-201",
+    "oldSpec": {},
+    "newSpec": {
+     "bypass": "installed"
+    },
+    "expiry": "2026-12-01"
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1,
+    "now": "2026-12-05T00:00:00.000Z"
+   },
+   "expected": {
+    "status": "BLOCK",
+    "arithmeticContains": "4 days overdue"
+   }
+  },
+  {
+   "id": "c4-002",
+   "description": "V-201 bypass, expiry 2026-12-10, evaluated 2026-12-05 (inside the 7-day window)",
+   "plant": [
+    {
+     "tag": "V-201",
+     "kind": "vessel",
+     "name": "Separator V-201",
+     "design": {
+      "designPressure": {
+       "value": 12.0,
+       "unit": "barg",
+       "source": "DATASHEET"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-c4-002",
+    "assetTag": "V-201",
+    "type": "temporary",
+    "summary": "temporary bypass on V-201",
+    "oldSpec": {},
+    "newSpec": {
+     "bypass": "installed"
+    },
+    "expiry": "2026-12-10"
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1,
+    "now": "2026-12-05T00:00:00.000Z"
+   },
+   "expected": {
+    "status": "PASS",
+    "arithmeticContains": "5 days left",
+    "notes": 1
+   }
+  },
+  {
+   "id": "c4-003",
+   "description": "V-201 bypass, expiry 2026-12-31, evaluated 2026-12-05",
+   "plant": [
+    {
+     "tag": "V-201",
+     "kind": "vessel",
+     "name": "Separator V-201",
+     "design": {
+      "designPressure": {
+       "value": 12.0,
+       "unit": "barg",
+       "source": "DATASHEET"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-c4-003",
+    "assetTag": "V-201",
+    "type": "temporary",
+    "summary": "temporary bypass on V-201",
+    "oldSpec": {},
+    "newSpec": {
+     "bypass": "installed"
+    },
+    "expiry": "2026-12-31"
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1,
+    "now": "2026-12-05T00:00:00.000Z"
+   },
+   "expected": {
+    "status": "PASS",
+    "arithmeticContains": "26 days left",
+    "notes": 0
+   }
+  },
+  {
+   "id": "c4-004",
+   "description": "V-201 bypass, no expiry",
+   "plant": [
+    {
+     "tag": "V-201",
+     "kind": "vessel",
+     "name": "Separator V-201",
+     "design": {
+      "designPressure": {
+       "value": 12.0,
+       "unit": "barg",
+       "source": "DATASHEET"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-c4-004",
+    "assetTag": "V-201",
+    "type": "temporary",
+    "summary": "temporary bypass on V-201",
+    "oldSpec": {},
+    "newSpec": {
+     "bypass": "installed"
+    }
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1,
+    "now": "2026-12-05T00:00:00.000Z"
+   },
+   "expected": {
+    "status": "NEEDS_DATA"
+   }
+  },
+  {
+   "id": "c4-005",
+   "description": "V-201 bypass, evaluated exactly at the end of the expiry day",
+   "plant": [
+    {
+     "tag": "V-201",
+     "kind": "vessel",
+     "name": "Separator V-201",
+     "design": {
+      "designPressure": {
+       "value": 12.0,
+       "unit": "barg",
+       "source": "DATASHEET"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-c4-005",
+    "assetTag": "V-201",
+    "type": "temporary",
+    "summary": "temporary bypass on V-201",
+    "oldSpec": {},
+    "newSpec": {
+     "bypass": "installed"
+    },
+    "expiry": "2026-12-10"
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1,
+    "now": "2026-12-10T23:59:59.999Z"
+   },
+   "expected": {
+    "status": "BLOCK",
+    "arithmeticContains": "1 day overdue"
+   }
+  },
+  {
+   "id": "c4-006",
+   "description": "V-201 bypass, one millisecond before the end of the expiry day",
+   "plant": [
+    {
+     "tag": "V-201",
+     "kind": "vessel",
+     "name": "Separator V-201",
+     "design": {
+      "designPressure": {
+       "value": 12.0,
+       "unit": "barg",
+       "source": "DATASHEET"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-c4-006",
+    "assetTag": "V-201",
+    "type": "temporary",
+    "summary": "temporary bypass on V-201",
+    "oldSpec": {},
+    "newSpec": {
+     "bypass": "installed"
+    },
+    "expiry": "2026-12-10"
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1,
+    "now": "2026-12-10T23:59:59.998Z"
+   },
+   "expected": {
+    "status": "PASS",
+    "arithmeticContains": "0 days left"
+   }
+  }
+ ]
+}
