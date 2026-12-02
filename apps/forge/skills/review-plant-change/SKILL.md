@@ -1,0 +1,10 @@
+---
+name: review-plant-change
+description: Checks a proposed plant equipment change against the recorded design data and reports the result. Use when a user asks whether a change on a work item or a piece of equipment can go ahead.
+---
+
+1. If the user names a work item (for example MOC-3), call the check_change action with issueKey set to that key.
+2. Otherwise ask for the equipment tag and the new values, then call check_change with assetTag and those values (impellerDiameterMm, speedRpm, shutoffHeadM, suctionPressureMaxBarg, densityMaxKgM3).
+3. Report the verdict first, then the headline, then every arithmetic line exactly as returned. Do not recompute, round or reword the numbers.
+4. If the verdict is NEEDS_DATA, list the notes so the user knows which data to add.
+5. Never change the verdict. If the tool returns an error, say the check could not run and show the error.

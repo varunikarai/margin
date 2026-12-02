@@ -19,6 +19,32 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+  forge:
+    name: Forge app (build + manifest + lint)
+    runs-on: ubuntu-latest
+    env:
+      # forge lint needs a Forge login. Set these two repo secrets to enable it;
+      # without them the job still builds and runs the offline manifest check.
+      FORGE_EMAIL: ${{ secrets.FORGE_EMAIL }}
+      FORGE_API_TOKEN: ${{ secrets.FORGE_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Forge CLI 16 needs Node 24.22.1 or newer (or 22.23.4+).
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npm run build --workspace @margin/forge
+      - run: npm run check:manifest --workspace @margin/forge
+      - name: forge lint
+        if: env.FORGE_API_TOKEN != ''
+        working-directory: apps/forge
+        run: |
+          npm install -g @forge/cli@16
+          forge settings set usage-analytics false
+          forge lint
+
   verification:
     name: Independent verification (Python)
     runs-on: ubuntu-latest

@@ -1,0 +1,95 @@
+/**
+ * The proposed plant change, as stored on a Jira work item.
+ *
+ * A change lives in the issue entity property `margin.change` as JSON:
+ *
+ *   {
+ *     "assetTag": "P-101",
+ *     "type": "permanent",
+ *     "newSpec": { "impellerDiameter": { "value": 260, "unit": "mm" } },
+ *     "oldSpec": {}                       // optional, defaults to the plant record
+ *   }
+ *
+ * This module turns that untrusted JSON into an engine `Change`. It never
+ * guesses: anything malformed is a ChangeDataError, which the callers turn into
+ * a refusal (validator) or a NEEDS_DATA answer (panel, action).
+ */
+
+import type { Change, Measured } from "@margin/engine";
+
+export const CHANGE_PROPERTY = "margin.change";
+
+export class ChangeDataError extends Error {
+  override name = "ChangeDataError";
+}
+
+const SOURCES = new Set(["VENDOR", "DATASHEET", "ESTIMATE", "USER"]);
+
+function isPlainObject(x: unknown): x is Record<string, unknown> {
+  return typeof x === "object" && x !== null && !Array.isArray(x);
+}
+
+/** A spec value is either a measured quantity or a plain string/number/boolean. */
+function specValue(field: string, raw: unknown): unknown {
+  if (typeof raw === "string" || typeof raw === "boolean") return raw;
+  if (typeof raw === "number") {
+    if (!Number.isFinite(raw)) throw new ChangeDataError(`${field} must be a finite number`);
+    return raw;
+  }
+  if (isPlainObject(raw) && "value" in raw) {
+    const { value, unit, source, ref } = raw;
+    if (typeof value !== "number" || !Number.isFinite(value)) {
+      throw new ChangeDataError(`${field}.value must be a finite number, got ${JSON.stringify(value)}`);
+    }
+    if (typeof unit !== "string" || unit.trim() === "") {
+      throw new ChangeDataError(`${field}.unit must be a non-empty string`);
+    }
+    const m: Measured = { value, unit: unit.trim(), source: "USER" };
+    if (source !== undefined) {
+      if (typeof source !== "string" || !SOURCES.has(source)) {
+        throw new ChangeDataError(`${field}.source must be one of ${[...SOURCES].join(", ")}`);
+      }
+      m.source = source as Measured["source"];
+    }
+    if (typeof ref === "string") m.ref = ref;
+    return m;
+  }
+  throw new ChangeDataError(`${field} must be a number, a string or {value, unit}, got ${JSON.stringify(raw)}`);
+}
+
+function spec(name: string, raw: unknown): Record<string, unknown> {
+  if (raw === undefined) return {};
+  if (!isPlainObject(raw)) throw new ChangeDataError(`${name} must be an object of field → value`);
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(raw)) out[k] = specValue(`${name}.${k}`, v);
+  return out;
+}
+
+/**
+ * Parse the stored property into an engine Change. `id` is the work item key,
+ * so the verdict names the item it was computed for.
+ */
+export function parseChange(id: string, raw: unknown): Change {
+  if (raw === undefined || raw === null) {
+    throw new ChangeDataError(`${id} has no proposed change recorded (property ${CHANGE_PROPERTY} is missing)`);
+  }
+  if (!isPlainObject(raw)) throw new ChangeDataError(`${CHANGE_PROPERTY} must be a JSON object`);
+  const { assetTag, type, summary } = raw;
+  if (typeof assetTag !== "string" || assetTag.trim() === "") {
+    throw new ChangeDataError("assetTag must name the equipment, e.g. \"P-101\"");
+  }
+  const t = type ?? "permanent";
+  if (t !== "permanent" && t !== "temporary") throw new ChangeDataError(`type must be "permanent" or "temporary"`);
+  const newSpec = spec("newSpec", raw["newSpec"]);
+  if (Object.keys(newSpec).length === 0) throw new ChangeDataError("newSpec is empty: the change sets nothing");
+  const change: Change = {
+    id,
+    assetTag: assetTag.trim(),
+    type: t,
+    oldSpec: spec("oldSpec", raw["oldSpec"]),
+    newSpec,
+  };
+  if (typeof summary === "string") change.summary = summary;
+  if (typeof raw["expiry"] === "string") change.expiry = raw["expiry"];
+  return change;
+}

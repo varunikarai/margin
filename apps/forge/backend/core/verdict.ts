@@ -1,0 +1,176 @@
+/**
+ * Everything between "a proposed change" and "what Jira, Rovo and the panel
+ * say about it". Pure functions only: no Forge APIs, so all of it is unit tested.
+ *
+ * The engine decides. This module only runs it and words its answer.
+ */
+
+import {
+  type Change,
+  type CheckResult,
+  type Equipment,
+  type Status,
+  type Verdict,
+  DEFAULT_CONFIG,
+  EngineInputError,
+  evaluate,
+} from "@margin/engine";
+import { ChangeDataError } from "./change.ts";
+
+/** One line per check for the panel, the action and the refusal message. */
+export interface CheckLine {
+  checkId: string;
+  status: Status;
+  arithmetic: string[];
+  notes: string[];
+  estimate: boolean;
+  formulaVersion: string;
+}
+
+/** The headline comparison when a check compared a value against a limit. */
+export interface LimitLine {
+  checkId: string;
+  name: string;
+  value: number;
+  limit: number;
+  unit: string;
+  exceeded: boolean;
+}
+
+export interface Assessment {
+  changeId: string;
+  assetTag: string;
+  status: Status;
+  /** True when the gated transition may go ahead. */
+  allowed: boolean;
+  headline: string;
+  limits: LimitLine[];
+  checks: CheckLine[];
+  engineVersion: string;
+  computedAt: string;
+}
+
+/**
+ * Which verdicts the MOC approval transition lets through.
+ *
+ * - PASS: within every limit checked.
+ * - NEEDS_MOC: the change is not a replacement in kind, so it needs MOC
+ *   review. The work item being approved *is* that review, so the approval
+ *   may proceed (with the result on record in the panel).
+ * - NEEDS_DATA: refused. A limit could not be confirmed, and missing data
+ *   never passes.
+ * - BLOCK: refused. A design limit is exceeded.
+ */
+export const ALLOWED_ON_APPROVAL: ReadonlySet<Status> = new Set<Status>(["PASS", "NEEDS_MOC"]);
+
+const STATUS_WORDS: Record<Status, string> = {
+  PASS: "within the limits checked",
+  NEEDS_MOC: "not a replacement in kind; MOC review required",
+  NEEDS_DATA: "cannot be confirmed with the data on record",
+  BLOCK: "exceeds a design limit",
+};
+
+function round(x: number, dp = 2): string {
+  return x.toFixed(dp);
+}
+
+/** Pull the "value vs limit" comparison out of a check result, if it made one. */
+function limitLine(r: CheckResult, plant: Equipment[]): LimitLine | undefined {
+  if (r.limitHit) {
+    return {
+      checkId: r.checkId,
+      name: r.limitHit.name,
+      value: r.limitHit.value.value,
+      limit: r.limitHit.limit.value,
+      unit: r.limitHit.limit.unit,
+      exceeded: true,
+    };
+  }
+  // C2 below the limit: report p_max against the tightest downstream limit it used.
+  const p = r.outputs["shutoffDischargePressure"];
+  if (!p) return undefined;
+  let best: LimitLine | undefined;
+  for (const [key, m] of Object.entries(r.inputs)) {
+    if (!key.endsWith(".designPressure") || m.unit !== p.unit) continue;
+    const tag = key.slice(0, -".designPressure".length);
+    if (!plant.some((e) => e.tag === tag)) continue;
+    if (!best || m.value < best.limit) {
+      best = { checkId: r.checkId, name: `${tag} design pressure`, value: p.value, limit: m.value, unit: p.unit, exceeded: false };
+    }
+  }
+  return best;
+}
+
+function headlineFor(change: Change, v: Verdict, limits: LimitLine[]): string {
+  const hit = limits.find((l) => l.exceeded);
+  if (v.status === "BLOCK" && hit) {
+    return `${change.assetTag}: ${hit.checkId} ${round(hit.value)} ${hit.unit} ≥ ${hit.name} ${round(hit.limit)} ${hit.unit}.`;
+  }
+  const first = limits[0];
+  const cmp = first ? ` ${first.checkId} ${round(first.value)} ${first.unit} < ${first.name} ${round(first.limit)} ${first.unit}.` : "";
+  return `${change.assetTag}: ${STATUS_WORDS[v.status]}.${cmp}`;
+}
+
+/** Run the engine on a parsed change and summarise the verdict. */
+export function assess(change: Change, plant: Equipment[], now?: Date): Assessment {
+  const v = evaluate(change, plant, DEFAULT_CONFIG, undefined, now);
+  const limits = v.results.map((r) => limitLine(r, plant)).filter((l): l is LimitLine => l !== undefined);
+  return {
+    changeId: change.id,
+    assetTag: change.assetTag,
+    status: v.status,
+    allowed: ALLOWED_ON_APPROVAL.has(v.status),
+    headline: headlineFor(change, v, limits),
+    limits,
+    checks: v.results.map((r) => ({
+      checkId: r.checkId,
+      status: r.status,
+      arithmetic: r.arithmetic,
+      notes: r.notes,
+      estimate: r.estimate,
+      formulaVersion: r.formulaVersion,
+    })),
+    engineVersion: v.engineVersion,
+    computedAt: v.computedAt,
+  };
+}
+
+/**
+ * The answer when the input itself is unusable (no change recorded, malformed
+ * JSON, a physically impossible value). Never a pass.
+ */
+export function inputProblem(changeId: string, assetTag: string, err: unknown): Assessment {
+  const msg = err instanceof Error ? err.message : String(err);
+  return {
+    changeId,
+    assetTag,
+    status: "NEEDS_DATA",
+    allowed: false,
+    headline: `${changeId}: ${msg}.`,
+    limits: [],
+    checks: [{ checkId: "INPUT", status: "NEEDS_DATA", arithmetic: [msg], notes: [], estimate: false, formulaVersion: "" }],
+    engineVersion: "",
+    computedAt: new Date().toISOString(),
+  };
+}
+
+/** True for errors that describe bad input rather than a bug or an outage. */
+export function isInputError(err: unknown): boolean {
+  return err instanceof ChangeDataError || err instanceof EngineInputError;
+}
+
+/** Jira shows the validator message in a small dialog: keep it to the decisive lines. */
+export const MAX_MESSAGE_LENGTH = 1000;
+
+/** The text Jira shows when it refuses the transition. */
+export function refusalMessage(a: Assessment): string {
+  const lines = [`Margin: ${a.status}. ${a.headline}`];
+  for (const c of a.checks) {
+    if (c.status === "PASS") continue;
+    lines.push(`${c.checkId} ${c.status}${c.estimate ? " (estimate)" : ""}:`);
+    for (const step of c.arithmetic) lines.push(`  ${step}`);
+  }
+  if (a.engineVersion) lines.push(`Engine ${a.engineVersion}. Open the Margin panel for the full trace.`);
+  const text = lines.join("\n");
+  return text.length <= MAX_MESSAGE_LENGTH ? text : `${text.slice(0, MAX_MESSAGE_LENGTH - 1)}…`;
+}
