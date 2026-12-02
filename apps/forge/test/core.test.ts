@@ -1,0 +1,119 @@
+import { describe, expect, it } from "vitest";
+import { ChangeDataError, parseChange } from "../backend/core/change.ts";
+import { DEMO_CHANGES } from "../backend/core/demo.ts";
+import { loadPlant } from "../backend/core/plant.ts";
+import { MAX_MESSAGE_LENGTH, assess, inputProblem, refusalMessage } from "../backend/core/verdict.ts";
+
+const demo = (slot: string) => DEMO_CHANGES.find((d) => d.slot === slot)!.change;
+
+describe("parseChange", () => {
+  it("parses the demo change", () => {
+    const c = parseChange("MOC-3", demo("change-1"));
+    expect(c).toMatchObject({ id: "MOC-3", assetTag: "P-101", type: "permanent" });
+    expect(c.newSpec["impellerDiameter"]).toEqual({ value: 260, unit: "mm", source: "USER" });
+    expect(c.oldSpec).toEqual({});
+  });
+
+  it("defaults the type to permanent and keeps a given source", () => {
+    const c = parseChange("X", { assetTag: "P-101", newSpec: { shutoffHead: { value: 120, unit: "m", source: "VENDOR" } } });
+    expect(c.type).toBe("permanent");
+    expect(c.newSpec["shutoffHead"]).toMatchObject({ source: "VENDOR" });
+  });
+
+  it.each([
+    [undefined, /no proposed change/],
+    [null, /no proposed change/],
+    ["P-101", /JSON object/],
+    [[], /JSON object/],
+    [{ newSpec: { a: 1 } }, /assetTag/],
+    [{ assetTag: " ", newSpec: { a: 1 } }, /assetTag/],
+    [{ assetTag: "P-101", type: "forever", newSpec: { a: 1 } }, /type/],
+    [{ assetTag: "P-101" }, /newSpec is empty/],
+    [{ assetTag: "P-101", newSpec: {} }, /newSpec is empty/],
+    [{ assetTag: "P-101", newSpec: [] }, /newSpec must be an object/],
+    [{ assetTag: "P-101", newSpec: { d: { value: "260", unit: "mm" } } }, /finite number/],
+    [{ assetTag: "P-101", newSpec: { d: { value: Number.NaN, unit: "mm" } } }, /finite number/],
+    [{ assetTag: "P-101", newSpec: { d: { value: 260 } } }, /unit/],
+    [{ assetTag: "P-101", newSpec: { d: { value: 260, unit: "mm", source: "GUESS" } } }, /source/],
+    [{ assetTag: "P-101", newSpec: { d: null } }, /must be a number/],
+    [{ assetTag: "P-101", newSpec: { d: Number.POSITIVE_INFINITY } }, /finite/],
+  ])("rejects %j", (raw, msg) => {
+    expect(() => parseChange("X", raw)).toThrow(ChangeDataError);
+    expect(() => parseChange("X", raw)).toThrow(msg);
+  });
+});
+
+describe("assess on the demo plant", () => {
+  const plant = loadPlant();
+  const now = new Date("2026-12-04T00:00:00Z");
+
+  it("change #1 (P-101 → 260 mm) is BLOCK and refused, with the shutoff against E-101", () => {
+    const a = assess(parseChange("MOC-3", demo("change-1")), plant, now);
+    expect(a.status).toBe("BLOCK");
+    expect(a.allowed).toBe(false);
+    expect(a.limits[0]).toMatchObject({ checkId: "C2", name: "E-101 design pressure", limit: 10, unit: "barg", exceeded: true });
+    expect(a.limits[0]!.value).toBeCloseTo(10.7968, 4);
+    expect(a.headline).toBe("P-101: C2 10.80 barg ≥ E-101 design pressure 10.00 barg.");
+    expect(a.checks.map((c) => [c.checkId, c.status])).toEqual([["C1", "NEEDS_MOC"], ["C2", "BLOCK"]]);
+    expect(a.computedAt).toBe(now.toISOString());
+  });
+
+  it("change #2 (P-102 → 260 mm) is NEEDS_MOC and may be approved", () => {
+    const a = assess(parseChange("MOC-4", demo("change-2")), plant, now);
+    expect(a.status).toBe("NEEDS_MOC");
+    expect(a.allowed).toBe(true);
+    expect(a.limits[0]).toMatchObject({ name: "E-102 design pressure", limit: 16, exceeded: false });
+    expect(a.headline).toContain("10.80 barg < E-102 design pressure 16.00 barg");
+  });
+
+  it("a replacement in kind passes", () => {
+    const a = assess(parseChange("X", { assetTag: "P-102", newSpec: { impellerDiameter: { value: 240, unit: "mm" } } }), plant, now);
+    expect(a.status).toBe("PASS");
+    expect(a.allowed).toBe(true);
+  });
+
+  it("an unknown tag is NEEDS_DATA and refused", () => {
+    const a = assess(parseChange("X", { assetTag: "p-101", newSpec: { impellerDiameter: { value: 260, unit: "mm" } } }), plant, now);
+    expect(a.status).toBe("NEEDS_DATA");
+    expect(a.allowed).toBe(false);
+  });
+
+  it("an impeller beyond the casing maximum is an input error, not a verdict", () => {
+    expect(() => assess(parseChange("X", { assetTag: "P-101", newSpec: { impellerDiameter: { value: 280, unit: "mm" } } }), plant, now)).toThrow(
+      /casing maximum/,
+    );
+  });
+});
+
+describe("refusalMessage", () => {
+  const plant = loadPlant();
+
+  it("carries the verdict, the failing checks' arithmetic and the engine version", () => {
+    const msg = refusalMessage(assess(parseChange("MOC-3", demo("change-1")), plant));
+    expect(msg.startsWith("Margin: BLOCK. P-101: C2 10.80 barg ≥ E-101 design pressure 10.00 barg.")).toBe(true);
+    expect(msg).toContain("p_max = 1.5000 barg + 9.2968 bar = 10.7968 barg");
+    expect(msg).toContain("C2 BLOCK (estimate):");
+    expect(msg).toMatch(/Engine \d+\.\d+\.\d+/);
+    expect(msg.length).toBeLessThanOrEqual(MAX_MESSAGE_LENGTH);
+  });
+
+  it("never uses the forbidden failure words", () => {
+    for (const d of DEMO_CHANGES) {
+      const msg = refusalMessage(assess(parseChange(d.slot, d.change), plant));
+      expect(msg).not.toMatch(/burst|rupture|explo/i);
+    }
+  });
+
+  it("is capped at the maximum length", () => {
+    const a = inputProblem("X", "P-101", new Error("x".repeat(5000)));
+    const msg = refusalMessage(a);
+    expect(msg.length).toBe(MAX_MESSAGE_LENGTH);
+    expect(msg.endsWith("…")).toBe(true);
+  });
+
+  it("an input problem is NEEDS_DATA and refused", () => {
+    const a = inputProblem("MOC-9", "?", new ChangeDataError("MOC-9 has no proposed change recorded"));
+    expect(a).toMatchObject({ status: "NEEDS_DATA", allowed: false });
+    expect(refusalMessage(a)).toContain("MOC-9 has no proposed change recorded");
+  });
+});
