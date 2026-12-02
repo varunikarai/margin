@@ -1,0 +1,94 @@
+modules:
+  jira:workflowValidator:
+    - key: margin-change-validator
+      name: Margin design-limit check
+      description: Refuses the transition when the engine finds the proposed change
+        exceeds a design limit or cannot be confirmed with the data on record.
+        Shows the arithmetic.
+      function: validate-fn
+  jira:issuePanel:
+    - key: margin-verdict-panel
+      title: Margin
+      resource: panel
+      resolver:
+        function: panel-resolver-fn
+      render: native
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  action:
+    - key: check_change
+      name: Check a plant change
+      function: check-change-fn
+      actionVerb: GET
+      description: Checks a proposed equipment change against recorded design data with a deterministic engine. Give issueKey, or assetTag plus new values. Returns the verdict (PASS, NEEDS_MOC, NEEDS_DATA, BLOCK) and the arithmetic.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: Key of a work item that records the change, for example MOC-3
+        assetTag:
+          title: Equipment tag
+          type: string
+          required: false
+          description: Tag of the equipment being changed, for example P-101
+        changeType:
+          title: Change type
+          type: string
+          required: false
+          description: permanent (default) or temporary
+        impellerDiameterMm:
+          title: New impeller diameter (mm)
+          type: number
+          required: false
+          description: New impeller diameter in millimetres
+        speedRpm:
+          title: New speed (rpm)
+          type: number
+          required: false
+          description: New pump speed in revolutions per minute
+        shutoffHeadM:
+          title: Vendor shutoff head (m)
+          type: number
+          required: false
+          description: Shutoff head from the vendor curve for the new impeller, in metres
+        suctionPressureMaxBarg:
+          title: New maximum suction pressure (barg)
+          type: number
+          required: false
+          description: New maximum suction pressure in barg
+        densityMaxKgM3:
+          title: New maximum density (kg/m3)
+          type: number
+          required: false
+          description: New maximum liquid density in kg/m3
+  rovo:skill:
+    - key: review-plant-change
+      source:
+        dir: skills/review-plant-change
+      dependencies:
+        tools:
+          - check_change
+  rovo:mcp:
+    - key: margin-mcp
+      name: Margin
+      tools:
+        - check_change
+  function:
+    - key: validate-fn
+      handler: index.validate
+    - key: check-change-fn
+      handler: index.checkChange
+    - key: panel-resolver-fn
+      handler: index.panelResolver
+resources:
+  - key: panel
+    path: src/frontend/panel.tsx
+permissions:
+  scopes:
+    - read:jira-work
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/36fdee43-6895-4bb2-a518-7bd076fcc4b7
