@@ -37,6 +37,7 @@ export const DIM = {
   perKelvin: [0, 0, 0, -1],
   perPascal: [-1, 1, 2, 0],
   pressurePerKelvin: [1, -1, -2, -1],
+  volumeFlow: [0, 3, -1, 0],
 } as const satisfies Record<string, Dim>;
 
 interface UnitDef {
@@ -71,6 +72,9 @@ const UNITS: Record<string, UnitDef> = {
   "kg/m3": { dim: DIM.density, factor: 1, offset: 0 },
   // acceleration
   "m/s2": { dim: DIM.acceleration, factor: 1, offset: 0 },
+  // volumetric flow
+  "m3/s": { dim: DIM.volumeFlow, factor: 1, offset: 0 },
+  "m3/h": { dim: DIM.volumeFlow, factor: 1 / 3600, offset: 0 },
   // rotational speed
   rpm: { dim: DIM.frequency, factor: 1 / 60, offset: 0 },
   "1/s": { dim: DIM.frequency, factor: 1, offset: 0 },

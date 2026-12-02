@@ -1,0 +1,42 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import { type Change, type Check, type EngineConfig, type Equipment, C4, C5 } from "../src/index.ts";
+
+interface Vector {
+  id: string;
+  description: string;
+  config: EngineConfig;
+  plant: Equipment[];
+  change: Change;
+  expected: { status: string; estimate?: boolean; arithmeticContains?: string; notes?: number };
+}
+
+function load(name: string) {
+  const file = fileURLToPath(new URL(`../../../test-vectors/${name}`, import.meta.url));
+  return JSON.parse(readFileSync(file, "utf8")) as { formulaVersion: string; vectors: Vector[] };
+}
+
+function suite(title: string, file: string, check: Check) {
+  const doc = load(file);
+  describe(title, () => {
+    it("targets the current formula version", () => {
+      expect(doc.formulaVersion).toBe(check.version);
+    });
+    for (const v of doc.vectors) {
+      it(`${v.id}: ${v.description}`, () => {
+        expect(check.appliesTo(v.change, v.plant)).toBe(true);
+        const r = check.run(v.change, v.plant, v.config);
+        expect(r.status).toBe(v.expected.status);
+        if (v.expected.estimate !== undefined) expect(r.estimate).toBe(v.expected.estimate);
+        if (v.expected.arithmeticContains) expect(r.arithmetic.join("\n")).toContain(v.expected.arithmeticContains);
+        if (v.expected.notes !== undefined) expect(r.notes).toHaveLength(v.expected.notes);
+        expect(r.arithmetic.length).toBeGreaterThan(0);
+        expect(r.arithmetic.join(" ") + r.notes.join(" ")).not.toMatch(/burst|rupture|explo/i);
+      });
+    }
+  });
+}
+
+suite("C4 shared test vectors", "c4-clock.json", C4);
+suite("C5 shared test vectors", "c5-relief.json", C5);
