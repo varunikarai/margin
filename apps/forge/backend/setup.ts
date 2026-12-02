@@ -13,7 +13,6 @@
  */
 
 import { getAppContext, route } from "@forge/api";
-import { kvs } from "@forge/kvs";
 import { DEMO_CHANGES } from "./core/demo.ts";
 import { type ForgeRule, type StatusRead, type WfRead, findOurRule, withValidator } from "./core/workflow.ts";
 import { JiraError, jiraJson, writeChangeProperty } from "./jira.ts";
@@ -54,10 +53,24 @@ async function issueExists(key: string): Promise<boolean> {
   }
 }
 
+export const DEMO_PROPERTY = "margin.demo";
+
+async function readDemoKeys(projectKey: string): Promise<Record<string, string>> {
+  try {
+    const r = await jiraJson<{ value?: Record<string, string> }>(route`/rest/api/3/project/${projectKey}/properties/${DEMO_PROPERTY}`);
+    return r.body.value ?? {};
+  } catch (e) {
+    if (e instanceof JiraError && e.status === 404) return {};
+    throw e;
+  }
+}
+
 /** Create (or find) the demo work items. Returns slot → issue key. */
 export async function seedDemoChanges(project: Project): Promise<Record<string, string>> {
-  const storeKey = `demo-issues:${project.key}`;
-  const known = ((await kvs.get(storeKey)) as Record<string, string> | undefined) ?? {};
+  // The keys live in a project property, not app storage: app storage is
+  // wiped on uninstall, a project property is not, so a reinstall reuses the
+  // same demo items instead of creating new ones.
+  const known = await readDemoKeys(project.key);
   const type = project.issueTypes.find((t) => !t.subtask && /task/i.test(t.name)) ?? project.issueTypes.find((t) => !t.subtask);
   if (!type) throw new Error(`project ${project.key} has no standard work type`);
 
@@ -83,7 +96,7 @@ export async function seedDemoChanges(project: Project): Promise<Record<string, 
     await writeChangeProperty(key, demo.change, "app");
     out[demo.slot] = key;
   }
-  await kvs.set(storeKey, out);
+  await jiraJson(route`/rest/api/3/project/${project.key}/properties/${DEMO_PROPERTY}`, { method: "PUT", body: out });
   return out;
 }
 
