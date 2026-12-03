@@ -5,6 +5,8 @@
  *    who installed or upgraded the app) on a site that has none.
  * 1. Seeds the two demo changes as work items in the MOC project, each with
  *    its proposed change in the `margin.change` property.
+ * 1b. Seeds the plant records around them (backend/records.ts): incident
+ *    work items, links, and a datasheet page per equipment in Confluence.
  * 2. Attaches the Margin validator to every transition into a DONE status in
  *    that project's workflows, through Jira's workflow API.
  * 3. In a development install with MARGIN_SELFTEST=on, tries the approval on
@@ -19,6 +21,7 @@ import { getAppContext, route } from "@forge/api";
 import { DEMO_CHANGES } from "./core/demo.ts";
 import { type ForgeRule, type StatusRead, type WfRead, findOurRule, withValidator } from "./core/workflow.ts";
 import { JiraError, jiraJson, writeChangeProperty } from "./jira.ts";
+import { seedRecords } from "./records.ts";
 
 export const VALIDATOR_MODULE_KEY = "margin-change-validator";
 
@@ -253,10 +256,26 @@ export async function findOrCreateProject(key: string, event: LifecycleEvent): P
   );
 }
 
-export async function run(event: unknown): Promise<void> {
+/** The handler's second argument: which installation (Jira or Confluence site) the event is for. */
+interface TriggerContext {
+  installContext?: string;
+}
+
+export function isConfluenceInstall(context: TriggerContext | undefined): boolean {
+  return /^ari:cloud:confluence:/.test(context?.installContext ?? "");
+}
+
+export async function run(event: unknown, context?: TriggerContext): Promise<void> {
   const key = projectKey();
   const ev = (event ?? {}) as LifecycleEvent;
-  console.log(`setup: ${JSON.stringify(ev.eventType ?? "lifecycle")} for project ${key}`);
+  console.log(`setup: ${JSON.stringify(ev.eventType ?? "lifecycle")} for project ${key} (${context?.installContext ?? "no install context"})`);
+  // The app is also installed in Confluence (for the datasheets). That install
+  // fires this trigger too, at the same moment as the Jira one on an upgrade;
+  // one run per site is enough, and two at once could seed twice.
+  if (isConfluenceInstall(context)) {
+    console.log("setup: Confluence installation; the Jira installation does the setup");
+    return;
+  }
   let project: Project;
   try {
     project = await findOrCreateProject(key, ev);
@@ -272,6 +291,8 @@ export async function run(event: unknown): Promise<void> {
   } catch (e) {
     console.error(`setup: seeding failed: ${e instanceof Error ? e.message : String(e)}`);
   }
+
+  if (Object.keys(keys).length > 0) await seedRecords(project, keys);
 
   try {
     for (const line of await wireValidator(project)) console.log(`setup: ${line}`);
