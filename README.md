@@ -59,7 +59,7 @@ Every check has an author and an independent verifier. The verifier re-derives
 the formula and writes a separate implementation in Python. Both run the same
 vectors in [`test-vectors/`](test-vectors/), and a differential test feeds both
 thousands of random changes. Today C1, C2, C4 and C5 each have their Python
-verifier; the open questions with each check's author are listed in
+verifier and C3's is next; the open questions with each check's author are listed in
 [verification/](verification/).
 
 ## Repository
