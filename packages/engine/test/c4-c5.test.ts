@@ -38,7 +38,16 @@ describe("parseExpiry", () => {
   it("keeps a full timestamp", () => {
     expect(parseExpiry("2026-12-10T08:00:00+05:30").toISOString()).toBe("2026-12-10T02:30:00.000Z");
   });
-  it.each(["soon", "2026-13-01", "2026-02-30", ""])("rejects %j", (s) => {
+  it("reads a time with no offset as UTC, not the server's time zone", () => {
+    expect(parseExpiry("2026-12-10T10:00").toISOString()).toBe("2026-12-10T10:00:00.000Z");
+    expect(parseExpiry("2026-12-10 10:00:30").toISOString()).toBe("2026-12-10T10:00:30.000Z");
+  });
+  it.each(["soon", "2026-13-01", "2026-02-30", "", "2026-02-30T10:00Z", "2026-12-10T25:00"])("rejects %j", (s) => {
+    expect(() => parseExpiry(s)).toThrow(EngineInputError);
+  });
+  // JavaScript's Date parser accepts these; read US-style, "12/10/2026" meant
+  // as 12 October would pass on 5 December while 54 days overdue.
+  it.each(["12/10/2026", "10/12/2026", "Dec 10 2026", "2026/12/10", "20261210"])("rejects the non-ISO date %j", (s) => {
     expect(() => parseExpiry(s)).toThrow(EngineInputError);
   });
 });

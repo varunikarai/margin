@@ -22,6 +22,8 @@ export const C4_WARNING_DAYS = 7;
 
 const DAY_MS = 86_400_000;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
+/** ISO 8601 extended format with a time (the RFC 3339 profile); the offset is optional. */
+const DATE_TIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
 
 const CITATIONS = [
   "OSHA 29 CFR 1910.119(l)(2)(iv) necessary time period for the change",
@@ -30,15 +32,32 @@ const CITATIONS = [
 
 /**
  * Parse an expiry. A date without a time means the end of that day (UTC, the
- * default site time zone): 2026-12-10 → 2026-12-10T23:59:59.999Z.
+ * default site time zone): 2026-12-10 → 2026-12-10T23:59:59.999Z. A time with
+ * no offset is read in UTC too, never in the server's own time zone.
+ *
+ * Only ISO 8601 (extended format) is accepted. JavaScript's Date parser would
+ * also take "12/10/2026" and read it US-style as 10 December, at the start of
+ * the day in the server's time zone: a change meant to end on 12 October would
+ * then pass while overdue.
  */
 export function parseExpiry(expiry: string): Date {
   const s = expiry.trim();
-  const d = DATE_ONLY.test(s) ? new Date(`${s}T23:59:59.999Z`) : new Date(s);
-  if (Number.isNaN(d.getTime())) throw new EngineInputError(`expiry is not a valid ISO 8601 time: ${JSON.stringify(expiry)}`);
-  if (DATE_ONLY.test(s) && d.toISOString().slice(0, 10) !== s) {
-    throw new EngineInputError(`expiry is not a real calendar date: ${JSON.stringify(expiry)}`);
+  const fail = (why: string) => new EngineInputError(`expiry is not ${why}: ${JSON.stringify(expiry)}`);
+  let day: string;
+  let d: Date;
+  if (DATE_ONLY.test(s)) {
+    day = s;
+    d = new Date(`${s}T23:59:59.999Z`);
+  } else {
+    const m = DATE_TIME.exec(s);
+    if (!m) throw fail("a valid ISO 8601 time");
+    day = m[1]!;
+    const [hh, mm, ss] = [Number(m[2]), Number(m[3]), Number(m[4] ?? 0)];
+    if (hh > 23 || mm > 59 || ss > 59) throw fail("a valid ISO 8601 time");
+    d = new Date(m[5] ? s.replace(" ", "T") : `${s.replace(" ", "T")}Z`);
   }
+  if (Number.isNaN(d.getTime())) throw fail("a valid ISO 8601 time");
+  if (new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) !== day) throw fail("a real calendar date");
   return d;
 }
 
