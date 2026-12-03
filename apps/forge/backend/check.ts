@@ -1,27 +1,52 @@
 /**
  * One entry point for every surface (validator, panel, Rovo action, MCP tool):
- * read the change, run the engine, return an Assessment. Bad input becomes a
- * NEEDS_DATA assessment; a Jira outage or a bug is rethrown so each caller can
- * fail closed in its own way.
+ * read the change, run the engine, record the run, return an Assessment. Bad
+ * input becomes a NEEDS_DATA assessment; a Jira outage or a bug is rethrown so
+ * each caller can fail closed in its own way.
  */
 
-import { parseChange } from "./core/change.ts";
+import { type Actor as Who, type Surface, type VerdictRecord, buildRecord } from "./core/history.ts";
 import { loadPlant } from "./core/plant.ts";
-import { type Assessment, assess, inputProblem, isInputError } from "./core/verdict.ts";
+import { checkRaw } from "./core/run.ts";
+import type { Assessment } from "./core/verdict.ts";
 import { type Actor, readChangeProperty } from "./jira.ts";
+import { saveRecord } from "./store.ts";
 
-export async function checkIssue(issueKey: string, actor: Actor): Promise<Assessment> {
-  const raw = await readChangeProperty(issueKey, actor);
-  return checkRaw(issueKey, raw);
+export { checkRaw };
+
+export interface Recorded {
+  assessment: Assessment;
+  raw: unknown;
+  record: VerdictRecord;
+  /** Why the record could not be stored; undefined when it was stored. */
+  recordError?: string;
 }
 
-/** Run the engine on raw change JSON (from a property, or built from action inputs). */
-export function checkRaw(id: string, raw: unknown): Assessment {
-  const tag = typeof (raw as { assetTag?: unknown })?.assetTag === "string" ? (raw as { assetTag: string }).assetTag : "?";
+export interface RunContext {
+  /** Fixed record id, for runs that must not be recorded twice. */
+  id?: string;
+  surface: Surface;
+  who: Who;
+  transition?: { from?: string; to?: string };
+}
+
+/** Check raw change JSON for a work item and store the run in its history. */
+export async function checkAndRecordRaw(issueKey: string, raw: unknown, ctx: RunContext): Promise<Recorded> {
+  const plant = loadPlant();
+  const assessment = checkRaw(issueKey, raw, plant);
+  const record = buildRecord({ id: ctx.id, issueKey, raw, plant, assessment, surface: ctx.surface, actor: ctx.who, transition: ctx.transition });
   try {
-    return assess(parseChange(id, raw), loadPlant());
+    await saveRecord(record, plant);
+    return { assessment, raw, record };
   } catch (err) {
-    if (isInputError(err)) return inputProblem(id, tag, err);
-    throw err;
+    const recordError = err instanceof Error ? err.message : String(err);
+    console.error(`history ${issueKey}: could not store the ${ctx.surface} record: ${recordError}`);
+    return { assessment, raw, record, recordError };
   }
+}
+
+/** Read the change on a work item, check it and store the run in its history. */
+export async function checkIssueAndRecord(issueKey: string, actor: Actor, ctx: RunContext): Promise<Recorded> {
+  const raw = await readChangeProperty(issueKey, actor);
+  return checkAndRecordRaw(issueKey, raw, ctx);
 }

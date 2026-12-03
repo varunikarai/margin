@@ -1,32 +1,132 @@
-/** Backend for the issue panel: show the verdict, and record or edit the proposed change. */
+/**
+ * Backend for the Margin panel and the always-visible Margin context panel:
+ * show the verdict and what to do next, record or edit the proposed change,
+ * list the verdict history and replay any entry.
+ */
 
 import Resolver from "@forge/resolver";
-import { checkRaw } from "./check.ts";
+import { type Recorded, checkAndRecordRaw } from "./check.ts";
 import { ChangeDataError, parseChange } from "./core/change.ts";
+import {
+  type VerdictRecord,
+  approvalNotice,
+  approvalState,
+  changeHash,
+  describeChange,
+  hashOf,
+  needsViewRecord,
+  replay,
+  viewRecordId,
+} from "./core/history.ts";
 import { loadPlant } from "./core/plant.ts";
 import { type ProposalInput, buildChange, equipmentOptions, proposalFromChange } from "./core/proposal.ts";
+import { checkRaw } from "./core/run.ts";
+import { type Assessment, nextStep } from "./core/verdict.ts";
 import { readChangeProperty, writeChangeProperty } from "./jira.ts";
+import { getPlantSnapshot, getRecord, listRecords } from "./store.ts";
 
 const resolver = new Resolver();
 
+interface Ctx {
+  accountId?: string;
+  extension?: { issue?: { key?: string } };
+}
+
 function issueKey(context: unknown): string | undefined {
-  return (context as { extension?: { issue?: { key?: string } } }).extension?.issue?.key;
+  return (context as Ctx).extension?.issue?.key;
+}
+
+function who(context: unknown) {
+  const accountId = (context as Ctx).accountId;
+  return accountId ? { accountId } : {};
 }
 
 function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-/** Everything the panel needs in one call: the equipment list, the stored change (if any) and its verdict. */
-export async function getPanel(key: string) {
-  const equipment = equipmentOptions(loadPlant());
-  const raw = await readChangeProperty(key, "user");
-  if (raw === undefined) return { equipment, proposal: null, assessment: null };
-  return { equipment, proposal: proposalFromChange(raw), assessment: checkRaw(key, raw) };
+/** One history line as the panel shows it. */
+export function historyRow(r: VerdictRecord) {
+  return {
+    id: r.id,
+    at: r.at,
+    surface: r.surface,
+    accountId: r.actor.accountId,
+    transition: r.transition,
+    status: r.status,
+    allowed: r.allowed,
+    headline: r.headline,
+    change: describeChange(r.change),
+    changeHash: r.changeHash.slice(0, 12),
+    plantHash: r.plantHash.slice(0, 12),
+    engineVersion: r.engineVersion,
+    formulas: r.checks.map((c) => c.formulaVersion || c.checkId).join(", "),
+    limits: r.limits,
+    checks: r.checks.map((c) => ({ checkId: c.checkId, status: c.status, estimate: c.estimate, arithmetic: c.arithmetic })),
+  };
 }
 
-/** Validate a proposal, store it on the work item as the user, and return the new verdict. */
-export async function saveChange(key: string, proposal: ProposalInput) {
+/** Newest first, with the run just made on top even if the store's index has not caught up yet. */
+function withNewest(records: VerdictRecord[], newest?: VerdictRecord): VerdictRecord[] {
+  if (!newest || records.some((r) => r.id === newest.id)) return records;
+  return [newest, ...records];
+}
+
+async function history(key: string): Promise<{ records: VerdictRecord[]; historyError?: string }> {
+  try {
+    return { records: await listRecords(key) };
+  } catch (err) {
+    console.error(`history ${key}: could not list: ${message(err)}`);
+    return { records: [], historyError: `The verdict history could not be read: ${message(err)}` };
+  }
+}
+
+/** The verdict, what to do next, the approval notice and the history, for a change as it is now. */
+function view(key: string, raw: unknown, assessment: Assessment | null, records: VerdictRecord[], extra: { historyError?: string; recordError?: string }) {
+  const state = approvalState(records, changeHash(raw), hashOf(loadPlant()));
+  const notice = assessment ? approvalNotice(state, assessment) : undefined;
+  const warnings = [extra.historyError, extra.recordError && `This check could not be stored in the history: ${extra.recordError}`].filter(
+    (w): w is string => Boolean(w),
+  );
+  return {
+    assessment,
+    next: assessment ? nextStep(assessment) : undefined,
+    notice,
+    approvedAt: state.approved?.at,
+    history: records.map(historyRow),
+    warnings,
+  };
+}
+
+/** Everything the panel needs in one call. */
+export async function getPanel(key: string, context: unknown = {}) {
+  const equipment = equipmentOptions(loadPlant());
+  const raw = await readChangeProperty(key, "user");
+  const h = await history(key);
+  let records = h.records;
+  let recordError: string | undefined;
+  let assessment: Assessment | null = null;
+  if (raw !== undefined) {
+    // A version of the change with no record yet (for example written over REST) is recorded once.
+    if (!h.historyError && needsViewRecord(records, changeHash(raw))) {
+      const id = viewRecordId(key, changeHash(raw), records[0]?.id);
+      const r: Recorded = await checkAndRecordRaw(key, raw, { id, surface: "panel-view", who: who(context) });
+      assessment = r.assessment;
+      recordError = r.recordError;
+      records = withNewest(records, r.recordError ? undefined : r.record);
+    } else {
+      assessment = checkRaw(key, raw);
+    }
+  }
+  return {
+    equipment,
+    proposal: raw === undefined ? null : proposalFromChange(raw),
+    ...view(key, raw, assessment, records, { historyError: h.historyError, recordError }),
+  };
+}
+
+/** Validate a proposal, store it on the work item as the user, record and return the new verdict. */
+export async function saveChange(key: string, proposal: ProposalInput, context: unknown = {}) {
   const raw = buildChange(proposal);
   try {
     parseChange(key, raw);
@@ -34,35 +134,109 @@ export async function saveChange(key: string, proposal: ProposalInput) {
     if (err instanceof ChangeDataError) return { error: message(err) };
     throw err;
   }
-  const assessment = checkRaw(key, raw);
+  const preview = checkRaw(key, raw);
   // An impossible value (e.g. an impeller larger than the casing) is refused, not stored.
-  if (assessment.checks.length === 1 && assessment.checks[0]!.checkId === "INPUT") {
-    return { error: assessment.checks[0]!.arithmetic[0] ?? assessment.headline };
+  if (preview.checks.length === 1 && preview.checks[0]!.checkId === "INPUT") {
+    return { error: preview.checks[0]!.arithmetic[0] ?? preview.headline };
   }
   await writeChangeProperty(key, raw, "user");
-  return { assessment, proposal: proposalFromChange(raw) };
+  const r = await checkAndRecordRaw(key, raw, { surface: "panel-save", who: who(context) });
+  const h = await history(key);
+  return {
+    proposal: proposalFromChange(raw),
+    ...view(key, raw, r.assessment, withNewest(h.records, r.recordError ? undefined : r.record), {
+      historyError: h.historyError,
+      recordError: r.recordError,
+    }),
+  };
+}
+
+/** Run the check again on the stored change and record it (the "Re-check" button). */
+export async function recheck(key: string, context: unknown = {}) {
+  const raw = await readChangeProperty(key, "user");
+  const r = await checkAndRecordRaw(key, raw, { surface: "panel-recheck", who: who(context) });
+  const h = await history(key);
+  return {
+    proposal: raw === undefined ? null : proposalFromChange(raw),
+    ...view(key, raw, raw === undefined ? null : r.assessment, withNewest(h.records, r.recordError ? undefined : r.record), {
+      historyError: h.historyError,
+      recordError: r.recordError,
+    }),
+  };
+}
+
+/** Re-run the engine on one stored record and say whether it reproduces. */
+export async function replayRecord(key: string, id: string) {
+  const rec = await getRecord(id);
+  if (!rec || rec.issueKey !== key) return { error: `No verdict record ${id} on ${key}.` };
+  const snapshot = await getPlantSnapshot(rec.plantHash);
+  if (!snapshot) return { error: `The plant data this verdict used (${rec.plantHash.slice(0, 12)}) is not in the store, so it cannot be replayed.` };
+  return { id, at: rec.at, recorded: rec.status, ...replay(rec, snapshot, new Date(), loadPlant()) };
+}
+
+/** Collapsed glance of the context panel: the verdict as a lozenge. Computes, never records. */
+export async function glanceStatus(key: string) {
+  const raw = await readChangeProperty(key, "app");
+  if (raw === undefined) return { label: "No change recorded", type: "default" as const };
+  const a = checkRaw(key, raw);
+  const records = await listRecords(key).catch(() => [] as VerdictRecord[]);
+  const state = approvalState(records, changeHash(raw), hashOf(loadPlant()));
+  if (state.approved && state.changeEdited) return { label: "Edited after approval", type: "removed" as const };
+  const type = { PASS: "success", NEEDS_MOC: "inprogress", NEEDS_DATA: "moved", BLOCK: "removed" }[a.status] as
+    | "success"
+    | "inprogress"
+    | "moved"
+    | "removed";
+  return { label: `${a.status} · ${a.allowed ? "may be approved" : "approval refused"}`, type };
+}
+
+const NO_ITEM = { error: "This panel only works on a work item." };
+
+function guard<T>(what: string, key: string, f: () => Promise<T>) {
+  return f().catch((err: unknown) => {
+    console.error(`panel ${what} ${key}: ${err instanceof Error ? err.stack : String(err)}`);
+    return { error: `${what === "save" ? "The change could not be saved" : "The check could not run"}: ${message(err)}` };
+  });
 }
 
 resolver.define("getPanel", async ({ context }) => {
   const key = issueKey(context);
-  if (!key) return { error: "This panel only works on a work item." };
-  try {
-    return await getPanel(key);
-  } catch (err) {
-    console.error(`panel ${key}: ${err instanceof Error ? err.stack : String(err)}`);
-    return { error: `The check could not run: ${message(err)}` };
-  }
+  return key ? guard("load", key, () => getPanel(key, context)) : NO_ITEM;
 });
 
 resolver.define("saveChange", async ({ payload, context }) => {
   const key = issueKey(context);
-  if (!key) return { error: "This panel only works on a work item." };
-  try {
-    return await saveChange(key, (payload as { proposal?: ProposalInput }).proposal ?? {});
-  } catch (err) {
-    console.error(`panel save ${key}: ${err instanceof Error ? err.stack : String(err)}`);
-    return { error: `The change could not be saved: ${message(err)}` };
-  }
+  return key ? guard("save", key, () => saveChange(key, (payload as { proposal?: ProposalInput }).proposal ?? {}, context)) : NO_ITEM;
+});
+
+resolver.define("recheck", async ({ context }) => {
+  const key = issueKey(context);
+  return key ? guard("recheck", key, () => recheck(key, context)) : NO_ITEM;
+});
+
+resolver.define("replay", async ({ payload, context }) => {
+  const key = issueKey(context);
+  const id = (payload as { id?: unknown }).id;
+  if (!key) return NO_ITEM;
+  if (typeof id !== "string") return { error: "Which record? No id was given." };
+  return guard("replay", key, () => replayRecord(key, id));
 });
 
 export const handler = resolver.getDefinitions();
+
+/** dynamicProperties handler for the context panel's collapsed glance. */
+export async function glance(payload: unknown) {
+  const p = payload as { extension?: { issue?: { key?: string } }; context?: Ctx; issue?: { key?: string } };
+  const key = p.extension?.issue?.key ?? p.context?.extension?.issue?.key ?? p.issue?.key;
+  if (!key) {
+    console.error(`glance: no work item in payload (keys: ${Object.keys(p ?? {}).join(", ")})`);
+    return {};
+  }
+  try {
+    const s = await glanceStatus(key);
+    return { status: { type: "lozenge", value: { label: s.label, type: s.type } } };
+  } catch (err) {
+    console.error(`glance ${key}: ${message(err)}`);
+    return { status: { type: "lozenge", value: { label: "Check could not run", type: "moved" } } };
+  }
+}

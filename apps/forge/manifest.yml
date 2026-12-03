@@ -14,6 +14,23 @@ modules:
         function: panel-resolver-fn
       render: native
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+  jira:issueContext:
+    - key: margin-verdict-context
+      title: Margin
+      label: Design-limit check
+      resource: context
+      resolver:
+        function: panel-resolver-fn
+      render: native
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+      dynamicProperties:
+        function: glance-fn
+      displayConditions:
+        or:
+          projectKey: MOC
+          entityPropertyExists:
+            entity: issue
+            propertyKey: margin.change
   action:
     - key: check_change
       name: Check a plant change
@@ -113,18 +130,43 @@ modules:
       handler: index.panelResolver
     - key: setup-fn
       handler: index.setup
+    - key: glance-fn
+      handler: index.glance
 resources:
   - key: panel
     path: src/frontend/panel.tsx
+  - key: context
+    path: src/frontend/context.tsx
 permissions:
   scopes:
     - read:jira-work
     - write:jira-work
     - manage:jira-configuration
     - manage:jira-project
+    - storage:app
 app:
   runtime:
     name: nodejs24.x
     memoryMB: 256
     architecture: arm64
   id: ari:cloud:ecosystem::app/36fdee43-6895-4bb2-a518-7bd076fcc4b7
+  storage:
+    entities:
+      - name: verdict
+        attributes:
+          issueKey:
+            type: string
+          at:
+            type: string
+          status:
+            type: string
+          surface:
+            type: string
+          record:
+            type: any
+        indexes:
+          - name: by-issue
+            partition:
+              - issueKey
+            range:
+              - at

@@ -9,7 +9,8 @@
  * only has to relay it. No language model is involved in the verdict.
  */
 
-import { checkIssue, checkRaw } from "./check.ts";
+import { checkIssueAndRecord, checkRaw } from "./check.ts";
+import type { Actor as Who } from "./core/history.ts";
 import { explain } from "./core/explain.ts";
 import { type ProposalInput, buildChange } from "./core/proposal.ts";
 import type { Assessment } from "./core/verdict.ts";
@@ -40,11 +41,24 @@ export function toolOutput(a: Assessment) {
   };
 }
 
-export async function checkChange(payload: CheckChangeInput & { context?: unknown }) {
+interface InvocationContext {
+  principal?: { accountId?: string };
+  accountId?: string;
+}
+
+/** The person calling the tool, when the invocation says who. */
+export function caller(payload: { context?: unknown }, context?: InvocationContext): Who {
+  const fromPayload = (payload.context as InvocationContext | undefined) ?? {};
+  const accountId = context?.principal?.accountId ?? context?.accountId ?? fromPayload.principal?.accountId ?? fromPayload.accountId;
+  return accountId ? { accountId } : {};
+}
+
+export async function checkChange(payload: CheckChangeInput & { context?: unknown }, context?: InvocationContext) {
   const issueKey = typeof payload.issueKey === "string" ? payload.issueKey.trim() : "";
   try {
+    // By key, the run is about a work item, so it goes into that item's history.
     const a = issueKey
-      ? await checkIssue(issueKey, "user")
+      ? (await checkIssueAndRecord(issueKey, "user", { surface: "check_change", who: caller(payload, context) })).assessment
       : checkRaw("proposed change", changeFromInputs(payload));
     console.log(`check_change ${issueKey || payload.assetTag}: ${a.status}`);
     return toolOutput(a);
@@ -58,11 +72,11 @@ export async function checkChange(payload: CheckChangeInput & { context?: unknow
  * Rovo action `explain_verdict`: the check result for a work item, in plain
  * language from a fixed template, plus the same verdict fields as check_change.
  */
-export async function explainVerdict(payload: { issueKey?: string }) {
+export async function explainVerdict(payload: { issueKey?: string; context?: unknown }, context?: InvocationContext) {
   const issueKey = typeof payload.issueKey === "string" ? payload.issueKey.trim() : "";
   if (!issueKey) return { verdict: "ERROR", error: "issueKey is required, for example MOC-3", allowedOnApproval: false };
   try {
-    const a = await checkIssue(issueKey, "user");
+    const { assessment: a } = await checkIssueAndRecord(issueKey, "user", { surface: "explain_verdict", who: caller(payload, context) });
     return { ...toolOutput(a), explanation: explain(a) };
   } catch (err) {
     console.error(`explain_verdict failed: ${err instanceof Error ? err.stack : String(err)}`);

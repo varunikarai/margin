@@ -1,0 +1,536 @@
+/**
+ * The Margin view, shared by the issue panel and the issue context panel:
+ * the verdict and what to do next, the change form, the arithmetic, and the
+ * verdict history with replay. Any change can be entered here; nothing about
+ * the demo items is special.
+ */
+
+import React, { useEffect, useState } from "react";
+import {
+  Box,
+  Button,
+  ButtonGroup,
+  DatePicker,
+  EmptyState,
+  Heading,
+  HelperMessage,
+  Inline,
+  Label,
+  List,
+  ListItem,
+  LoadingButton,
+  Lozenge,
+  RadioGroup,
+  SectionMessage,
+  Select,
+  Spinner,
+  Stack,
+  Strong,
+  Text,
+  Textfield,
+  User,
+} from "@forge/react";
+import { events, invoke } from "@forge/bridge";
+
+type Status = "PASS" | "BLOCK" | "NEEDS_MOC" | "NEEDS_DATA";
+
+interface Assessment {
+  status: Status;
+  allowed: boolean;
+  headline: string;
+  limits: { checkId: string; name: string; value: number; limit: number; unit: string; exceeded: boolean }[];
+  checks: { checkId: string; status: Status; arithmetic: string[]; notes: string[]; estimate: boolean; formulaVersion: string }[];
+  engineVersion: string;
+  computedAt: string;
+}
+
+interface EquipmentOption {
+  tag: string;
+  kind: string;
+  label: string;
+  current: Record<string, string>;
+}
+
+type Proposal = Record<string, string | undefined>;
+
+interface LimitLine {
+  checkId: string;
+  name: string;
+  value: number;
+  limit: number;
+  unit: string;
+  exceeded: boolean;
+}
+
+interface HistoryRow {
+  id: string;
+  at: string;
+  surface: string;
+  accountId?: string;
+  transition?: { from?: string; to?: string };
+  status: Status;
+  allowed: boolean;
+  headline: string;
+  change: string;
+  changeHash: string;
+  plantHash: string;
+  engineVersion: string;
+  formulas: string;
+  limits: LimitLine[];
+  checks: { checkId: string; status: Status; estimate: boolean; arithmetic: string[] }[];
+}
+
+interface Notice {
+  appearance: "error" | "warning";
+  title: string;
+  text: string;
+}
+
+interface PanelData {
+  equipment?: EquipmentOption[];
+  proposal?: Proposal | null;
+  assessment?: Assessment | null;
+  next?: string;
+  notice?: Notice;
+  approvedAt?: string;
+  history?: HistoryRow[];
+  warnings?: string[];
+  error?: string;
+}
+
+interface ReplayResult {
+  error?: string;
+  recorded?: Status;
+  reproduced?: boolean;
+  differences?: string[];
+  replayed?: { status: Status; allowed: boolean };
+  today?: { status: Status; allowed: boolean; headline: string };
+  todayMatches?: boolean;
+  plantChangedSince?: boolean;
+}
+
+const APPEARANCE: Record<Status, "success" | "removed" | "moved" | "inprogress"> = {
+  PASS: "success",
+  BLOCK: "removed",
+  NEEDS_DATA: "moved",
+  NEEDS_MOC: "inprogress",
+};
+
+const CHECK_NAMES: Record<string, string> = {
+  C1: "Replacement in kind",
+  C2: "Pump shutoff pressure",
+  C4: "Temporary-change clock",
+  C5: "Relief basis",
+  INPUT: "Input",
+};
+
+const FIELDS: { key: string; label: string }[] = [
+  { key: "impellerDiameterMm", label: "Impeller diameter (mm)" },
+  { key: "speedRpm", label: "Speed (rpm)" },
+  { key: "shutoffHeadM", label: "Vendor shutoff head (m)" },
+  { key: "suctionPressureMaxBarg", label: "Max suction pressure (barg)" },
+  { key: "densityMaxKgM3", label: "Max density (kg/m3)" },
+];
+
+const TYPE_OPTIONS = [
+  { name: "type", value: "permanent", label: "Permanent" },
+  { name: "type", value: "temporary", label: "Temporary (needs an end date)" },
+];
+
+const ChangeForm = ({
+  equipment,
+  initial,
+  onSaved,
+  onCancel,
+}: {
+  equipment: EquipmentOption[];
+  initial: Proposal;
+  onSaved: (d: PanelData) => void;
+  onCancel?: () => void;
+}) => {
+  const [p, setP] = useState<Proposal>({ changeType: "permanent", ...initial });
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | undefined>();
+  // Text fields are uncontrolled (defaultValue): a controlled UI Kit field round-trips every
+  // keystroke through the bridge and can drop characters when typing fast.
+  const set = (k: string, v: string | undefined) => setP((prev) => ({ ...prev, [k]: v }));
+  const eq = equipment.find((e) => e.tag === p.assetTag);
+  const options = equipment.map((e) => ({ label: e.label, value: e.tag }));
+
+  const save = async () => {
+    setSaving(true);
+    setError(undefined);
+    try {
+      const r = (await invoke("saveChange", { proposal: p })) as PanelData;
+      if (r.error) setError(r.error);
+      else onSaved(r);
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Stack space="space.150">
+      <Heading size="small">Proposed change</Heading>
+      <Box>
+        <Label labelFor="margin-asset">Equipment</Label>
+        <Select
+          inputId="margin-asset"
+          options={options}
+          value={options.find((o) => o.value === p.assetTag) ?? null}
+          onChange={(o: { value: string } | null) => set("assetTag", o?.value)}
+          placeholder="Choose the equipment being changed"
+        />
+      </Box>
+      <Box>
+        <Label labelFor="margin-type">Type</Label>
+        <RadioGroup
+          name="margin-type"
+          options={TYPE_OPTIONS}
+          value={p.changeType ?? "permanent"}
+          onChange={(e: { target: { value?: string } }) => set("changeType", e.target.value ?? "")}
+        />
+      </Box>
+      {p.changeType === "temporary" ? (
+        <Box>
+          <Label labelFor="margin-expiry">Approved until</Label>
+          <DatePicker id="margin-expiry" value={p.expiry} onChange={(d: string) => set("expiry", d)} />
+        </Box>
+      ) : null}
+      {FIELDS.map((f) => (
+        <Box key={f.key}>
+          <Label labelFor={`margin-${f.key}`}>{f.label}</Label>
+          <Textfield
+            id={`margin-${f.key}`}
+            defaultValue={p[f.key] ?? ""}
+            onChange={(e: { target: { value?: string } }) => set(f.key, e.target.value ?? "")}
+            placeholder="unchanged"
+          />
+          {eq?.current[f.key] ? <HelperMessage>{`Design value now: ${eq.current[f.key]}`}</HelperMessage> : null}
+        </Box>
+      ))}
+      <Box>
+        <Label labelFor="margin-description">Description (optional)</Label>
+        <Textfield
+          id="margin-description"
+          defaultValue={p.description ?? ""}
+          onChange={(e: { target: { value?: string } }) => set("description", e.target.value ?? "")}
+          placeholder="What is changing and why"
+        />
+      </Box>
+      {error ? (
+        <SectionMessage appearance="warning">
+          <Text>{error}</Text>
+        </SectionMessage>
+      ) : null}
+      <ButtonGroup>
+        <LoadingButton appearance="primary" isLoading={saving} onClick={save}>
+          Save and check
+        </LoadingButton>
+        {onCancel ? (
+          <Button appearance="subtle" onClick={onCancel}>
+            Cancel
+          </Button>
+        ) : null}
+      </ButtonGroup>
+      <Text>Leave a field blank to keep its design value. The check runs the moment you save.</Text>
+    </Stack>
+  );
+};
+
+const SURFACES: Record<string, string> = {
+  validator: "Workflow transition",
+  "panel-save": "Saved in the panel",
+  "panel-recheck": "Re-check",
+  "panel-view": "New version seen",
+  check_change: "Rovo / MCP check",
+  explain_verdict: "Rovo / MCP explain",
+};
+
+const utc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+
+const limitText = (l: LimitLine) =>
+  `${l.checkId}: ${l.value.toFixed(2)} ${l.unit} vs ${l.name} ${l.limit.toFixed(2)} ${l.unit}${l.exceeded ? " (exceeded)" : ""}`;
+
+const Arithmetic = ({ a }: { a: Assessment }) => (
+  <Stack space="space.150">
+    {a.checks.map((c) => (
+      <Box key={c.checkId}>
+        <Inline space="space.100" alignBlock="center">
+          <Heading size="xsmall">{`${c.checkId} · ${CHECK_NAMES[c.checkId] ?? c.checkId}`}</Heading>
+          <Lozenge appearance={APPEARANCE[c.status]}>{c.status}</Lozenge>
+          {c.estimate ? <Lozenge>estimate</Lozenge> : null}
+        </Inline>
+        <List type="ordered">
+          {c.arithmetic.map((s, i) => (
+            <ListItem key={i}>{s}</ListItem>
+          ))}
+        </List>
+        {c.notes.map((n, i) => (
+          <Text key={i}>{n}</Text>
+        ))}
+      </Box>
+    ))}
+    <Text>{`Engine ${a.engineVersion} · computed ${a.computedAt}`}</Text>
+  </Stack>
+);
+
+const Verdict = ({
+  data,
+  mode,
+  onEdit,
+  onRecheck,
+  rechecking,
+}: {
+  data: PanelData;
+  mode: Mode;
+  onEdit: () => void;
+  onRecheck: () => void;
+  rechecking: boolean;
+}) => {
+  const a = data.assessment!;
+  const [showMaths, setShowMaths] = useState(mode === "panel");
+  return (
+    <Stack space="space.200">
+      {data.notice ? (
+        <SectionMessage appearance={data.notice.appearance} title={data.notice.title}>
+          <Text>{data.notice.text}</Text>
+        </SectionMessage>
+      ) : null}
+      <Inline space="space.100" alignBlock="center">
+        <Lozenge appearance={APPEARANCE[a.status]} isBold>
+          {a.status}
+        </Lozenge>
+        <Text>
+          <Strong>{a.allowed ? "Approval may proceed" : "Approval is refused"}</Strong>
+        </Text>
+      </Inline>
+      <Text>{a.headline}</Text>
+      {data.next ? (
+        <Text>
+          <Strong>Next: </Strong>
+          {data.next}
+        </Text>
+      ) : null}
+      {a.limits.map((l) => (
+        <Text key={`${l.checkId}-${l.name}`}>{limitText(l)}</Text>
+      ))}
+      <ButtonGroup>
+        <Button appearance="default" onClick={onEdit}>
+          Edit change
+        </Button>
+        <LoadingButton appearance="subtle" isLoading={rechecking} onClick={onRecheck}>
+          Re-check
+        </LoadingButton>
+        {mode === "context" ? (
+          <Button appearance="subtle" onClick={() => setShowMaths(!showMaths)}>
+            {showMaths ? "Hide arithmetic" : "Arithmetic"}
+          </Button>
+        ) : null}
+      </ButtonGroup>
+      {showMaths ? <Arithmetic a={a} /> : null}
+    </Stack>
+  );
+};
+
+const ReplayAnswer = ({ r }: { r: ReplayResult }) => {
+  if (r.error) {
+    return (
+      <SectionMessage appearance="warning">
+        <Text>{r.error}</Text>
+      </SectionMessage>
+    );
+  }
+  const today = r.today!;
+  return (
+    <SectionMessage
+      appearance={r.reproduced ? "success" : "error"}
+      title={r.reproduced ? `Replay reproduces it: ${r.recorded}, every check and step` : "Replay does NOT reproduce it"}
+    >
+      <Stack space="space.050">
+        {(r.differences ?? []).map((d, i) => (
+          <Text key={i}>{d}</Text>
+        ))}
+        <Text>Re-run with today's engine on the stored change and plant data, at the recorded time.</Text>
+        <Text>
+          {`Today (current plant data and date): ${today.status}, ${today.allowed ? "may be approved" : "refused"}${
+            r.todayMatches ? ", same as recorded." : `, differs from the recorded ${r.recorded}${r.plantChangedSince ? " (plant data has changed)" : ""}.`
+          }`}
+        </Text>
+      </Stack>
+    </SectionMessage>
+  );
+};
+
+const HistoryEntry = ({ h }: { h: HistoryRow }) => {
+  const [replaying, setReplaying] = useState(false);
+  const [maths, setMaths] = useState(false);
+  const [result, setResult] = useState<ReplayResult | undefined>();
+  const run = async () => {
+    setReplaying(true);
+    try {
+      setResult((await invoke("replay", { id: h.id })) as ReplayResult);
+    } catch (e) {
+      setResult({ error: String(e) });
+    } finally {
+      setReplaying(false);
+    }
+  };
+  const what =
+    h.surface === "validator"
+      ? `Workflow transition ${h.allowed ? "allowed" : "refused"}`
+      : `${SURFACES[h.surface] ?? h.surface} · ${h.allowed ? "would be allowed" : "would be refused"}`;
+  return (
+    <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
+      <Stack space="space.050">
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <Lozenge appearance={APPEARANCE[h.status]} isBold>
+            {h.status}
+          </Lozenge>
+          <Text>
+            <Strong>{what}</Strong>
+          </Text>
+        </Inline>
+        <Inline space="space.050" alignBlock="center" shouldWrap>
+          <Text>{`${utc(h.at)} · by`}</Text>
+          {h.accountId ? <User accountId={h.accountId} /> : <Text>the app (no user given)</Text>}
+        </Inline>
+        <Text>{`Change: ${h.change}`}</Text>
+        {h.limits.map((l) => (
+          <Text key={`${l.checkId}-${l.name}`}>{limitText(l)}</Text>
+        ))}
+        <Text>{`Input #${h.changeHash} · plant data #${h.plantHash} · engine ${h.engineVersion || "-"} · formulas ${h.formulas}`}</Text>
+        <ButtonGroup>
+          <LoadingButton appearance="subtle" spacing="compact" isLoading={replaying} onClick={run}>
+            Replay
+          </LoadingButton>
+          <Button appearance="subtle" spacing="compact" onClick={() => setMaths(!maths)}>
+            {maths ? "Hide arithmetic" : "Arithmetic"}
+          </Button>
+        </ButtonGroup>
+        {maths
+          ? h.checks.map((c) => (
+              <Box key={c.checkId}>
+                <Text>
+                  <Strong>{`${c.checkId} ${c.status}${c.estimate ? " (estimate)" : ""}`}</Strong>
+                </Text>
+                <List type="ordered">
+                  {c.arithmetic.map((line, i) => (
+                    <ListItem key={i}>{line}</ListItem>
+                  ))}
+                </List>
+              </Box>
+            ))
+          : null}
+        {result ? <ReplayAnswer r={result} /> : null}
+      </Stack>
+    </Box>
+  );
+};
+
+const History = ({ rows, mode }: { rows: HistoryRow[]; mode: Mode }) => {
+  const [all, setAll] = useState(false);
+  const limit = mode === "context" ? 3 : 10;
+  const shown = all ? rows : rows.slice(0, limit);
+  return (
+    <Stack space="space.100">
+      <Heading size="small">{`Verdict history (${rows.length})`}</Heading>
+      {rows.length === 0 ? <Text>No check recorded yet. Every check of this item is kept here, newest first.</Text> : null}
+      {shown.map((h) => (
+        <HistoryEntry key={h.id} h={h} />
+      ))}
+      {rows.length > limit ? (
+        <Inline>
+          <Button appearance="subtle" onClick={() => setAll(!all)}>
+            {all ? "Show fewer" : `Show all ${rows.length}`}
+          </Button>
+        </Inline>
+      ) : null}
+    </Stack>
+  );
+};
+
+type Mode = "panel" | "context";
+
+export const Margin = ({ mode }: { mode: Mode }) => {
+  const [data, setData] = useState<PanelData | null>(null);
+  const [editing, setEditing] = useState(false);
+  const [rechecking, setRechecking] = useState(false);
+
+  useEffect(() => {
+    const load = () =>
+      invoke("getPanel").then(
+        (r) => setData(r as PanelData),
+        (e: unknown) => setData({ error: String(e) }),
+      );
+    load();
+    // A transition (or another edit) on the work item: show the new verdict and history entry.
+    const sub = events.on("JIRA_ISSUE_CHANGED", () => {
+      load();
+    });
+    return () => {
+      sub.then((s) => s.unsubscribe());
+    };
+  }, []);
+
+  if (!data) return <Spinner label="Running the checks" />;
+  if (data.error) {
+    return (
+      <SectionMessage appearance="warning">
+        <Text>{data.error}</Text>
+      </SectionMessage>
+    );
+  }
+  const equipment = data.equipment ?? [];
+  const onSaved = (d: PanelData) => {
+    setData({ ...data, ...d });
+    setEditing(false);
+  };
+  const onRecheck = async () => {
+    setRechecking(true);
+    try {
+      const r = (await invoke("recheck")) as PanelData;
+      setData(r.error ? { ...data, warnings: [r.error] } : { ...data, ...r });
+    } finally {
+      setRechecking(false);
+    }
+  };
+  const warnings = (data.warnings ?? []).map((w, i) => (
+    <SectionMessage key={i} appearance="warning">
+      <Text>{w}</Text>
+    </SectionMessage>
+  ));
+  const history = <History rows={data.history ?? []} mode={mode} />;
+
+  if (editing) {
+    return (
+      <ChangeForm equipment={equipment} initial={data.proposal ?? {}} onSaved={onSaved} onCancel={() => setEditing(false)} />
+    );
+  }
+  if (!data.assessment) {
+    return (
+      <Stack space="space.200">
+        <EmptyState
+          header="No plant change recorded"
+          description="Describe the change on this work item. Margin checks it against the design limits of the equipment it affects before anyone can approve it."
+          primaryAction={
+            <Button appearance="primary" onClick={() => setEditing(true)}>
+              Propose a change
+            </Button>
+          }
+        />
+        {warnings}
+        {(data.history ?? []).length > 0 ? history : null}
+      </Stack>
+    );
+  }
+  return (
+    <Stack space="space.300">
+      <Verdict data={data} mode={mode} onEdit={() => setEditing(true)} onRecheck={onRecheck} rechecking={rechecking} />
+      {warnings}
+      {history}
+    </Stack>
+  );
+};
