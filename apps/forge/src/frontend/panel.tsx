@@ -139,6 +139,8 @@ const ChangeForm = ({
   const [p, setP] = useState<Proposal>({ changeType: "permanent", ...initial });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | undefined>();
+  // Text fields are uncontrolled (defaultValue): a controlled UI Kit field round-trips every
+  // keystroke through the bridge and can drop characters when typing fast.
   const set = (k: string, v: string | undefined) => setP((prev) => ({ ...prev, [k]: v }));
   const eq = equipment.find((e) => e.tag === p.assetTag);
   const options = equipment.map((e) => ({ label: e.label, value: e.tag }));
@@ -190,7 +192,7 @@ const ChangeForm = ({
           <Label labelFor={`margin-${f.key}`}>{f.label}</Label>
           <Textfield
             id={`margin-${f.key}`}
-            value={p[f.key] ?? ""}
+            defaultValue={p[f.key] ?? ""}
             onChange={(e: { target: { value?: string } }) => set(f.key, e.target.value ?? "")}
             placeholder="unchanged"
           />
@@ -201,7 +203,7 @@ const ChangeForm = ({
         <Label labelFor="margin-description">Description (optional)</Label>
         <Textfield
           id="margin-description"
-          value={p.description ?? ""}
+          defaultValue={p.description ?? ""}
           onChange={(e: { target: { value?: string } }) => set("description", e.target.value ?? "")}
           placeholder="What is changing and why"
         />
