@@ -11,7 +11,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 |---|---|---|---|
 | [C1 Replacement in kind](#c1) | draft, awaiting verifier | Aeshvarya | Varunika |
 | [C2 Pump shutoff pressure](#c2) | written, engine done | Varunika | Aeshvarya |
-| [C3 Setpoint ordering](#c3) | not written | Varunika | Aeshvarya |
+| [C3 Setpoint ordering](#c3) | draft, awaiting verifier; engine done, vectors c3-001..012 | Varunika | Aeshvarya |
 | [C4 Temporary-change clock](#c4) | draft, awaiting verifier; engine done, vectors c4-001..006 | Aeshvarya | Varunika |
 | [C5 Relief basis](#c5) | draft, awaiting verifier; engine done, vectors c5-001..009 | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | not written | Varunika | Aeshvarya |
@@ -185,7 +185,99 @@ that review has to look at.
 
 <a id="c3"></a>
 ## C3: Setpoint ordering
-Not written yet.
+
+**Version:** C3-1.0.0 (draft, awaiting verifier sign-off)
+
+### Question
+After a change to an operating limit, an alarm, a trip, a relief valve set
+pressure or a design pressure, do the protection layers on that equipment
+still act in the right order as pressure rises?
+
+### Why the order matters
+Each layer is meant to act before the next one is needed:
+
+1. the process runs at or below its **maximum operating pressure**;
+2. a **high-pressure alarm** (PAH) warns the operator;
+3. a **high-high trip** (PAHH) shuts the source down automatically;
+4. the **relief valve** lifts at its set pressure;
+5. the equipment's **design pressure** is the limit the valve protects.
+
+If two layers swap, one of them can no longer do its job. An alarm set at or
+above the trip never warns before the shutdown. A trip set at or above the
+relief valve set pressure means the valve lifts first and the trip, which is
+there to avoid lifting it, does nothing. An operating limit at or above the
+alarm gives a standing alarm, which operators learn to ignore. A relief valve
+set above design pressure is C5's set-pressure rule, repeated here because a
+setpoint change can cause it without any pump being touched.
+
+### Rule
+Every pair of values on record, compared in absolute pressure, must keep the
+order
+
+  operatingPressureMax < alarmHigh < tripHighHigh < setPressure ≤ designPressure
+
+Every pair, not only neighbours: if an item has no trip on record, its alarm
+is still compared with the relief valve. Values within one part in 10⁹ of
+each other count as equal, so an equal pair breaks a strict `<`.
+
+Where the values come from:
+- `designPressure`, `operatingPressureMax`, `alarmHigh`, `tripHighHigh`: the
+  protected item's design data (a vessel or exchanger).
+- `setPressure`: the design data of the PSV named in the item's
+  `reliefBasis.psvTag`.
+- A value the change proposes (in `newSpec` or `proposedSetpoints`) replaces
+  the value on record for the asset being changed. A set pressure proposed on
+  a vessel, or a vessel's value proposed on a PSV, is ignored with a note
+  saying where it belongs.
+
+When the change is to a PSV, every item whose relief basis names that PSV is
+checked, and the worst item decides.
+
+### What counts as missing
+Not every item has every layer: many vessels have an alarm but no trip, and
+some have no relief valve of their own. So a layer with no value on record is
+taken as absent and listed in a note. Two things are required:
+- the design pressure (without it nothing above it can be confirmed);
+- the set pressure, when the item's relief basis names a PSV (the valve is
+  known to exist, so its set pressure must be known).
+
+### Verdict
+| Condition | Status |
+|---|---|
+| The change sets none of the five values | check does not apply |
+| No protected item: a PSV that no item's relief basis names | **NEEDS_DATA** |
+| Any pair of the values on record out of order | **BLOCK**, listing every pair that is, even if another value is missing |
+| Design pressure missing, or the named PSV has no set pressure | **NEEDS_DATA** |
+| Every pair in order | **PASS**, noting any layer not on record |
+
+**Note only, never a BLOCK:** relief valve makers recommend keeping normal
+operating pressure at or below about 90% of the set pressure, so a
+spring-loaded valve does not simmer (leak before it opens). When
+`operatingPressureMax` is above 90% of `setPressure` (gauge), the result
+carries a note to check the valve's certified simmer and reseat data. This is
+manufacturer guidance, not a code limit, and the valve's own data wins.
+
+### What C3 does not do
+It does not judge whether an alarm or trip is set at a good value, only that
+the layers are in order. It does not size anything. The 105% and 110% set
+pressures that codes allow for additional and fire-case valves (see C5) are
+not applied: C3 uses the single-valve rule, set ≤ design.
+
+### Reference cases
+| Change | On record | Expected |
+|---|---|---|
+| V-301 alarm 9.0 → 9.6 barg | trip 9.5, set 10.0, design 10.0 | BLOCK: alarm 9.6 ≥ trip 9.5 |
+| PSV-301 set 10.0 → 9.0 barg | trip 9.5, design 10.0 | BLOCK: trip 9.5 ≥ set 9.0 |
+| V-301 trip 9.5 → 9.8 barg | op 7.5, alarm 9.0, set 10.0, design 10.0 | PASS |
+| PSV-301 set 10.0 → 10.5 barg | design 10.0 | BLOCK: set 10.5 > design 10.0 |
+| V-301 operating max 7.5 → 9.2 barg | alarm 9.0 | BLOCK: operating 9.2 ≥ alarm 9.0 |
+| V-302 alarm → 6.0 barg | no design pressure on record | NEEDS_DATA |
+| V-301 operating max → 9.3 barg | alarm 9.5, trip 9.8, set 10.0 | PASS, note: operating above 90% of set |
+| V-301 alarm → 900 kPag | trip 9.5 barg, set 10.0 barg | PASS (900 kPag = 9.0 barg) |
+| PSV-399 set → 8.0 barg | no item names PSV-399 | NEEDS_DATA |
+| PSV-301 set 9.9 → 10.0 barg | design 10.0 barg | PASS (set may equal design) |
+| V-303 alarm 4.0 → 5.0 barg | no trip, no relief device, design 6.0 | PASS, notes: no relief device; trip not on record |
+| V-304 alarm → 6.0 barg | relief basis names PSV-304, no set pressure on record | NEEDS_DATA |
 
 <a id="c4"></a>
 ## C4: Temporary-change clock

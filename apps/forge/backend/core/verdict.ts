@@ -188,6 +188,9 @@ export function nextStep(a: Assessment): string {
   const ids = new Set(worst.map((c) => c.checkId));
   switch (a.status) {
     case "BLOCK":
+      if (ids.has("C3") && !ids.has("C2") && !ids.has("C5")) {
+        return "Do not approve. The protection layers are out of order: restore operating < alarm < trip < relief set ≤ design (see the arithmetic for which pair), then save it again in the Margin panel.";
+      }
       if (ids.has("C4")) {
         return "Do not approve. The temporary change is past its approved end date: take it out, or renew it through a new MOC with a new end date.";
       }

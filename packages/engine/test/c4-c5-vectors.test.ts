@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { type Change, type Check, type EngineConfig, type Equipment, C4, C5 } from "../src/index.ts";
+import { type Change, type Check, type EngineConfig, type Equipment, C3, C4, C5 } from "../src/index.ts";
 
 interface Vector {
   id: string;
@@ -38,5 +38,6 @@ function suite(title: string, file: string, check: Check) {
   });
 }
 
+suite("C3 shared test vectors", "c3-setpoints.json", C3);
 suite("C4 shared test vectors", "c4-clock.json", C4);
 suite("C5 shared test vectors", "c5-relief.json", C5);

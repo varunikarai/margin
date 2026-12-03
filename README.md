@@ -9,7 +9,7 @@ never covered. Jira refuses the change. The same swap on P-102, whose
 exchanger is rated 16 barg, goes through.
 
 > Built for Atlassian Codegeist 2026, Specialized Industries.
-> **Status: in development.** The Forge app runs on a Jira site today: four of
+> **Status: in development.** The Forge app runs on a Jira site today: five of
 > the six checks, the approval gate, the panel, the verdict history, Rovo and
 > MCP.
 
@@ -19,7 +19,7 @@ approval check.
 
 ## What works today
 - **Engine:** typed physical units (adding a pressure to a length is an
-  error), a pure `evaluate(change, plant)` and checks C1, C2, C4 and C5. Every
+  error), a pure `evaluate(change, plant)` and checks C1 to C5. Every
   result carries its inputs, units, sources and each arithmetic step.
 - **Approval gate:** a Jira workflow validator refuses a BLOCK or NEEDS_DATA
   change on every transition into Done and shows the arithmetic. It fails
@@ -30,7 +30,7 @@ approval check.
   be replayed.
 - **Agents:** a Rovo skill and two MCP tools (`check_change`,
   `explain_verdict`) that pass on the engine's verdict unchanged.
-- **Tests:** 98 engine, 143 Forge app and 92 independent Python verifier
+- **Tests:** 121 engine, 145 Forge app and 93 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
@@ -46,7 +46,7 @@ pytest -q verification         # independent Python verifiers
 |---|---|---|
 | C1 | Replacement in kind | Is this really like-for-like, or does it need change management? |
 | C2 | Pump shutoff pressure | Can the pump now push downstream equipment past its design pressure? |
-| C3 | Setpoint ordering *(planned)* | Do operating, alarm, trip, relief set and design pressure still sit in the right order? |
+| C3 | Setpoint ordering | Do operating, alarm, trip, relief set and design pressure still sit in the right order? |
 | C4 | Temporary-change clock | Has a temporary change outlived its expiry? |
 | C5 | Relief basis | Does the change create an overpressure case the relief study never covered? |
 | C6 | Trapped-liquid thermal expansion *(planned)* | Can heated, blocked-in liquid overpressure a line? |
@@ -59,7 +59,7 @@ Every check has an author and an independent verifier. The verifier re-derives
 the formula and writes a separate implementation in Python. Both run the same
 vectors in [`test-vectors/`](test-vectors/), and a differential test feeds both
 thousands of random changes. Today C1, C2, C4 and C5 each have their Python
-verifier; the open questions with each check's author are listed in
+verifier and C3's is next; the open questions with each check's author are listed in
 [verification/](verification/).
 
 ## Repository
