@@ -25,6 +25,7 @@ describe("explain", () => {
     expect(lines).toContain("C2: 10.80 barg reaches or exceeds the E-101 design pressure of 10.00 barg.");
     expect(lines.some((l) => l.startsWith("Pump shutoff pressure (C2) returned BLOCK, based on an estimate."))).toBe(true);
     expect(lines.at(-1)).toMatch(/^The approval is refused\./);
+    expect(lines.join(" ")).not.toContain("stays below");
   });
 
   it("says a NEEDS_MOC change may proceed as an MOC", () => {

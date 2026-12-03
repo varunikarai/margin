@@ -55,6 +55,8 @@ describe("assess on the demo plant", () => {
     expect(a.limits[0]!.value).toBeCloseTo(10.7968, 4);
     expect(a.headline).toBe("P-101: C2 10.80 barg ≥ E-101 design pressure 10.00 barg.");
     expect(a.checks.map((c) => [c.checkId, c.status])).toEqual([["C1", "NEEDS_MOC"], ["C2", "BLOCK"], ["C5", "BLOCK"]]);
+    // One comparison line, from C2. C5 never gets a "below the limit" line it did not compute.
+    expect(a.limits).toHaveLength(1);
     expect(a.computedAt).toBe(now.toISOString());
   });
 
@@ -64,6 +66,13 @@ describe("assess on the demo plant", () => {
     expect(a.allowed).toBe(true);
     expect(a.limits[0]).toMatchObject({ name: "E-102 design pressure", limit: 16, exceeded: false });
     expect(a.headline).toContain("10.80 barg < E-102 design pressure 16.00 barg");
+  });
+
+  it("never reports a value at or above a limit as below it", () => {
+    for (const d of DEMO_CHANGES) {
+      const a = assess(parseChange(d.slot, d.change), plant, now);
+      for (const l of a.limits) expect(l.exceeded).toBe(l.value >= l.limit);
+    }
   });
 
   it("a replacement in kind passes", () => {
