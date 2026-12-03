@@ -113,6 +113,9 @@ modules:
       tools:
         - check_change
         - explain_verdict
+  sql:
+    - key: margin-plant
+      engine: mysql
   trigger:
     - key: margin-setup
       function: setup-fn
