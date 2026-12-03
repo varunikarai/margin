@@ -8,13 +8,18 @@ design limit is exceeded, showing the arithmetic.
 
 | Module | Key | What it does |
 |---|---|---|
-| `jira:workflowValidator` | `margin-change-validator` | Runs the engine before the approval transition. `BLOCK` and `NEEDS_DATA` are refused with the arithmetic; `PASS` and `NEEDS_MOC` may proceed. Fails closed if the check cannot run. |
-| `jira:issuePanel` | `margin-verdict-panel` | Shows the verdict, the value against the limit and the arithmetic for the change on the work item. |
+| `jira:workflowValidator` | `margin-change-validator` | Runs the engine before the approval transition. `BLOCK` and `NEEDS_DATA` are refused with the arithmetic; `PASS` and `NEEDS_MOC` may proceed. Fails closed if the check cannot run, and refuses an approval it cannot record in the history. |
+| `jira:issueContext` | `margin-verdict-context` | On every work item in project `MOC` (or any item with a change recorded), with no setup: the verdict as a lozenge on the collapsed glance, and when opened the verdict, what to do next, the change form, the arithmetic and the verdict history. |
+| `jira:issuePanel` | `margin-verdict-panel` | The same view in the wide main column, arithmetic open. Added per item from the Apps menu, or for all items by a Jira admin (panel menu → *Show for all work items*). |
 | `action` | `check_change` | The same check for Rovo and MCP clients: by work item key, or by equipment tag plus the new values. |
 | `action` | `explain_verdict` | Plain-language explanation of a work item's result from a fixed template (no language model), next to the same verdict fields. |
 | `rovo:skill` | `review-plant-change` | Procedure for an agent: call `check_change`, relay the verdict and arithmetic exactly. |
 | `rovo:mcp` | `margin-mcp` | Exposes `check_change` and `explain_verdict` to external MCP clients. |
 | `trigger` (install, upgrade) | `margin-setup` | Seeds the two demo changes in project `MOC` and attaches the validator to every transition into a Done status. |
+
+Every run of the engine on a work item (validator, panel save, re-check, a new
+version of the change seen by the panel, `check_change` or `explain_verdict` by
+key) is stored in the verdict history. See [Verdict history](#verdict-history).
 
 No language model computes a verdict. No web triggers (they make the app
 ineligible for Runs on Atlassian).
@@ -34,11 +39,54 @@ Each work item stores its proposed change in the issue property `margin.change`:
 Plant data comes from `demo-plant/plant.json`, bundled at build time, until the
 Forge SQL equipment register replaces it.
 
+## Verdict history
+
+Each record keeps what an auditor needs to re-do the check without trusting
+anything else:
+
+- when (the instant the engine ran, which is also the clock the C4 check used),
+  who (Atlassian account, when Jira gives one) and which surface ran it, and the
+  transition for a workflow check;
+- the change JSON exactly as checked, with its SHA-256;
+- the SHA-256 of the plant data used. Each distinct plant data set is stored
+  once under its hash, so the record points at the exact data;
+- the engine version and each check's formula version;
+- the verdict, allowed or refused, each check's status and arithmetic, and the
+  values compared against each limit.
+
+**Replay** (a button on every history entry) loads the stored change and plant
+data, runs today's engine at the recorded instant and compares the result check
+by check and step by step. It also says what the same change gives today, with
+current plant data and today's date, and whether that differs.
+
+**Edited after approval.** The approval is the latest workflow check that
+allowed the transition. If the change on the item no longer has the hash that
+was approved (edited in the panel, or written straight to `margin.change` over
+REST), the panel shows *Edited after approval* with what the change checks as
+now, the collapsed glance says *Edited after approval*, and the new version is
+recorded the first time the panel sees it.
+
+**Where it is stored.** The Forge Custom Entity Store (`@forge/kvs`, entity
+`verdict`, index `by-issue` = work item + time). Why:
+
+- only the app can write it. An issue property can be rewritten by anyone with
+  edit rights on the item over REST, which is the wrong property for an audit
+  trail of approvals;
+- one indexed query lists an item's history newest first;
+- it survives deploys and upgrades. It does **not** survive an uninstall:
+  Forge keeps an uninstalled app's data for a limited period and a reinstall is
+  a new installation (data can be relinked only through Atlassian support).
+  Forge SQL has the same lifecycle and needs a major-version consent of its own,
+  so it would not change this;
+- no record, no approval: if the record of an allowing check cannot be stored,
+  the validator refuses the transition.
+
 ## Layout
 
 - `backend/` TypeScript for every function. `backend/core/` is pure (no Forge APIs) and fully unit tested.
 - `src/index.js` is **generated** by `npm run build` (esbuild bundles `backend/` with the engine). The manifest's handlers point at it. It is git-ignored.
-- `src/frontend/panel.tsx` is the UI Kit panel, bundled by Forge.
+- `src/frontend/margin.tsx` is the UI Kit view shared by both panels; `panel.tsx` and `context.tsx` are their entry files, bundled by Forge.
+- `backend/store.ts` is the only code that touches the history store.
 - `skills/review-plant-change/SKILL.md` is the Rovo skill.
 
 The esbuild step exists because the engine imports its files with `.ts`
@@ -62,6 +110,13 @@ cd apps/forge
 npm run deploy              # build, then forge deploy to development
 forge install --site <your-site>.atlassian.net --product jira -e development
 ```
+
+Adding the history added the `storage:app` scope (and the `verdict` entity).
+A scope change is a major version: an installed app keeps running the old
+version until a site admin accepts the update (in development,
+`forge install --upgrade --site <your-site>.atlassian.net --product jira -e development`).
+A new deploy that changes the entity indexes cannot be installed until Forge
+has finished indexing (`forge storage entities indexes list -e development`).
 
 On install the app looks for a company-managed project with key `MOC` (set the
 `MARGIN_PROJECT_KEY` variable to use another), creates the two demo work items
