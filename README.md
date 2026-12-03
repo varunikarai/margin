@@ -24,13 +24,13 @@ approval check.
 - **Approval gate:** a Jira workflow validator refuses a BLOCK or NEEDS_DATA
   change on every transition into Done and shows the arithmetic. It fails
   closed.
-- **Panel:** the verdict on every MOC work item, what to do next, a form to
+- **Panel:** the verdict on every MOC work item, a gauge for each limit, what to do next, a form to
   propose a change, the arithmetic and the verdict history.
 - **Verdict history:** every run is stored with its inputs and hashes, and can
   be replayed.
 - **Agents:** a Rovo skill and two MCP tools (`check_change`,
   `explain_verdict`) that pass on the engine's verdict unchanged.
-- **Tests:** 98 engine, 136 Forge app and 42 independent Python verifier
+- **Tests:** 98 engine, 143 Forge app and 42 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
