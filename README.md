@@ -30,7 +30,7 @@ approval check.
   be replayed.
 - **Agents:** a Rovo skill and two MCP tools (`check_change`,
   `explain_verdict`) that pass on the engine's verdict unchanged.
-- **Tests:** 119 engine, 145 Forge app and 93 independent Python verifier
+- **Tests:** 121 engine, 145 Forge app and 93 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash

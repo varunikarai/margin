@@ -94,18 +94,9 @@ function checkItem(item: Equipment, plant: Equipment[], change: Change, prop: Pa
   const inputs: Record<string, Measured> = {};
   for (const v of Object.values(values)) inputs[v!.from.replace(" (proposed)", "")] = v!.m;
 
-  if (!values.designPressure) {
-    return { status: "NEEDS_DATA", arithmetic: [`${item.tag}: no design pressure on record, so the order cannot be confirmed.`], notes: [`Add ${item.tag} design pressure and re-run.`], inputs };
-  }
-  if (psvTag && !values.setPressure) {
-    return {
-      status: "NEEDS_DATA",
-      arithmetic: [`${item.tag}: relief basis names ${psvTag}, but ${psv ? "it has no set pressure on record" : "it is not in the plant model"}.`],
-      notes: [`Add ${psvTag} set pressure (PSV datasheet) and re-run.`],
-      inputs,
-    };
-  }
-
+  // Every pair present is compared first: a broken order blocks even when
+  // another value is missing (the same rule as C2: a known limit exceeded
+  // blocks; only otherwise does missing data mean NEEDS_DATA).
   const present = LAYERS.filter((l) => values[l.key]).map((l) => ({ ...l, x: pressure(item.tag, l.key, values[l.key]!.m), m: values[l.key]!.m }));
   const shown = (l: (typeof present)[number]) => `${l.label} ${fmt(l.x, "barg", 3)}`;
   const arithmetic: string[] = [`${item.tag}: ${present.map(shown).join(" · ")}`];
@@ -120,6 +111,18 @@ function checkItem(item: Equipment, plant: Equipment[], change: Change, prop: Pa
       const ok = allowEqual ? lo.x.si < hi.x.si || equal : lo.x.si < hi.x.si && !equal;
       if (!ok) broken.push(`${shown(lo)} ${allowEqual ? ">" : "≥"} ${shown(hi)}`);
     }
+  }
+
+  if (!broken.length && !values.designPressure) {
+    return { status: "NEEDS_DATA", arithmetic: [`${item.tag}: no design pressure on record, so the order cannot be confirmed.`], notes: [`Add ${item.tag} design pressure and re-run.`], inputs };
+  }
+  if (!broken.length && psvTag && !values.setPressure) {
+    return {
+      status: "NEEDS_DATA",
+      arithmetic: [`${item.tag}: relief basis names ${psvTag}, but ${psv ? "it has no set pressure on record" : "it is not in the plant model"}.`],
+      notes: [`Add ${psvTag} set pressure (PSV datasheet) and re-run.`],
+      inputs,
+    };
   }
   const notes: string[] = [];
   const absent = LAYERS.filter((l) => !values[l.key] && !(l.key === "setPressure" && !psvTag)).map((l) => l.label);
@@ -180,11 +183,16 @@ export const C3: Check = {
       return base("NEEDS_DATA", [`${change.assetTag}: no item's relief basis names this valve, so there is nothing to order its set pressure against.`], [`Record which item ${change.assetTag} protects (reliefBasis.psvTag) and re-run.`]);
     }
     const outcomes = items.map((it) => checkItem(it, plant, change, prop));
+    const asset = plant.find((e) => e.tag === change.assetTag)!;
+    const misplaced = Object.keys(prop).filter((k) => (asset.kind === "psv") !== (k === "setPressure"));
+    const wrongPlace = misplaced.length
+      ? [`Ignored: ${misplaced.join(", ")} ${misplaced.length === 1 ? "belongs" : "belong"} on ${asset.kind === "psv" ? "the protected item" : "its relief valve"}, not on ${change.assetTag}. Propose it there.`]
+      : [];
     const status = outcomes.reduce<Status>((w, o) => (STATUS_SEVERITY[o.status] > STATUS_SEVERITY[w] ? o.status : w), "PASS");
     return base(
       status,
       outcomes.flatMap((o) => o.arithmetic),
-      [...new Set(outcomes.flatMap((o) => o.notes))],
+      [...wrongPlace, ...new Set(outcomes.flatMap((o) => o.notes))],
       Object.assign({}, ...outcomes.map((o) => o.inputs)),
     );
   },

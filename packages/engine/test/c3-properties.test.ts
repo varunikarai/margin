@@ -99,6 +99,18 @@ describe("C3 setpoint ordering, properties", () => {
     expect(C3.appliesTo(touch("P-1", "designPressure", 20), p)).toBe(false);
   });
 
+  it("blocks a broken order even when the design pressure is missing", () => {
+    const p = plant([5, 6, 7, 8, 9]);
+    delete p[0]!.design["designPressure"];
+    expect(C3.run(touch("V-1", "alarmHigh", 7.5), p, { g: m(9.81, "m/s2"), estimateBand: 0.1 }).status).toBe("BLOCK");
+    expect(C3.run(touch("V-1", "alarmHigh", 6.5), p, { g: m(9.81, "m/s2"), estimateBand: 0.1 }).status).toBe("NEEDS_DATA");
+  });
+
+  it("says so when a value is proposed on the wrong item", () => {
+    const r = C3.run(touch("V-1", "setPressure", 9.5), plant([5, 6, 7, 8, 9]), { g: m(9.81, "m/s2"), estimateBand: 0.1 });
+    expect(r.notes[0]).toMatch(/^Ignored: setPressure belongs on its relief valve, not on V-1/);
+  });
+
   it("runs inside evaluate() next to C1", () => {
     const v = evaluate(touch("PSV-1", "setPressure", 9.5), plant([5, 6, 7, 8, 9]), undefined, undefined, new Date("2026-12-05T00:00:00Z"));
     expect(v.results.map((r) => r.checkId)).toEqual(["C1", "C3"]);

@@ -226,7 +226,9 @@ Where the values come from:
 - `setPressure`: the design data of the PSV named in the item's
   `reliefBasis.psvTag`.
 - A value the change proposes (in `newSpec` or `proposedSetpoints`) replaces
-  the value on record for the asset being changed.
+  the value on record for the asset being changed. A set pressure proposed on
+  a vessel, or a vessel's value proposed on a PSV, is ignored with a note
+  saying where it belongs.
 
 When the change is to a PSV, every item whose relief basis names that PSV is
 checked, and the worst item decides.
@@ -244,8 +246,8 @@ taken as absent and listed in a note. Two things are required:
 |---|---|
 | The change sets none of the five values | check does not apply |
 | No protected item: a PSV that no item's relief basis names | **NEEDS_DATA** |
+| Any pair of the values on record out of order | **BLOCK**, listing every pair that is, even if another value is missing |
 | Design pressure missing, or the named PSV has no set pressure | **NEEDS_DATA** |
-| Any pair out of order | **BLOCK**, listing every pair that is |
 | Every pair in order | **PASS**, noting any layer not on record |
 
 **Note only, never a BLOCK:** relief valve makers recommend keeping normal
