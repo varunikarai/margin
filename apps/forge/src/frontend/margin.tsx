@@ -16,6 +16,7 @@ import {
   HelperMessage,
   Inline,
   Label,
+  Link,
   List,
   ListItem,
   LoadingButton,
@@ -481,6 +482,140 @@ const History = ({ rows, mode }: { rows: HistoryRow[]; mode: Mode }) => {
   );
 };
 
+interface GraphItem {
+  key: string;
+  summary: string;
+  type: string;
+  status: string;
+  url: string;
+  date?: string;
+  why: ("linked" | "names-tag")[];
+}
+
+interface GraphPage {
+  title: string;
+  url: string;
+  kind: "confluence-page" | "remote-link";
+  relationship?: string;
+  updated?: string;
+}
+
+interface GraphHistory {
+  tag?: string;
+  incidents?: GraphItem[];
+  changes?: GraphItem[];
+  pages?: GraphPage[];
+  failed?: { query: string; message: string }[];
+  truncated?: boolean;
+  error?: string;
+}
+
+const WHY: Record<GraphItem["why"][number], string> = { linked: "linked to this item", "names-tag": "names the equipment" };
+
+const GraphRow = ({ i }: { i: GraphItem }) => (
+  <ListItem>
+    <Inline space="space.050" alignBlock="center" shouldWrap>
+      <Link href={i.url} openNewTab>
+        {i.key}
+      </Link>
+      <Text>{`${i.summary} · ${[i.date, i.status].filter(Boolean).join(" · ")} · ${i.why.map((w) => WHY[w]).join(", ")}`}</Text>
+    </Inline>
+  </ListItem>
+);
+
+/**
+ * The equipment's history as the Teamwork Graph has it: incidents and other
+ * changes linked to this item or naming its equipment, and the pages (such as
+ * the datasheet) linked to it. Read as the viewing user, after the verdict.
+ */
+const EquipmentHistory = ({ tag }: { tag?: string }) => {
+  const [h, setH] = useState<GraphHistory | null>(null);
+  useEffect(() => {
+    setH(null);
+    invoke("equipmentHistory", { tag }).then(
+      (r) => setH(r as GraphHistory),
+      (e: unknown) => setH({ error: String(e) }),
+    );
+  }, [tag]);
+  const title = `Equipment history${tag ? ` · ${tag}` : ""}`;
+  if (!h) return <Spinner label="Reading the equipment history from the Teamwork Graph" />;
+  if (h.error) {
+    return (
+      <Stack space="space.100">
+        <Heading size="small">{title}</Heading>
+        <SectionMessage appearance="warning">
+          <Text>{h.error}</Text>
+        </SectionMessage>
+      </Stack>
+    );
+  }
+  const incidents = h.incidents ?? [];
+  const changes = h.changes ?? [];
+  const pages = h.pages ?? [];
+  const failed = h.failed ?? [];
+  const empty = incidents.length + changes.length + pages.length === 0;
+  return (
+    <Stack space="space.100">
+      <Heading size="small">{title}</Heading>
+      <Text>{`From the Teamwork Graph: what is linked to this item${tag ? `, and other work items that name ${tag}` : ""}. Only what you can see is shown.`}</Text>
+      {failed.length > 0 ? (
+        <SectionMessage appearance="warning" title={empty ? "The equipment history could not be read" : "Part of the equipment history could not be read"}>
+          {failed.map((f) => (
+            <Text key={f.query}>{`${f.query}: ${f.message}`}</Text>
+          ))}
+        </SectionMessage>
+      ) : null}
+      {empty && failed.length === 0 ? (
+        <Text>{`Nothing recorded yet${tag ? ` for ${tag}` : ""}: no linked work items, incidents or pages. Link an incident or a datasheet to this item and it appears here.`}</Text>
+      ) : null}
+      {incidents.length > 0 ? (
+        <Stack space="space.050">
+          <Text>
+            <Strong>{`Incidents (${incidents.length})`}</Strong>
+          </Text>
+          <List type="unordered">
+            {incidents.map((i) => (
+              <GraphRow key={i.key} i={i} />
+            ))}
+          </List>
+        </Stack>
+      ) : null}
+      {changes.length > 0 ? (
+        <Stack space="space.050">
+          <Text>
+            <Strong>{`Other changes and work items (${changes.length})`}</Strong>
+          </Text>
+          <List type="unordered">
+            {changes.map((i) => (
+              <GraphRow key={i.key} i={i} />
+            ))}
+          </List>
+        </Stack>
+      ) : null}
+      {pages.length > 0 ? (
+        <Stack space="space.050">
+          <Text>
+            <Strong>{`Pages and documents (${pages.length})`}</Strong>
+          </Text>
+          <List type="unordered">
+            {pages.map((p) => (
+              <ListItem key={p.url}>
+                <Inline space="space.050" alignBlock="center" shouldWrap>
+                  <Link href={p.url} openNewTab>
+                    {p.title}
+                  </Link>
+                  <Text>{[p.kind === "confluence-page" ? "Confluence page" : "link", p.relationship, p.updated && `updated ${p.updated}`].filter(Boolean).join(" · ")}</Text>
+                </Inline>
+              </ListItem>
+            ))}
+          </List>
+        </Stack>
+      ) : null}
+      {h.truncated ? <Text>The graph had more than was read; showing the first results.</Text> : null}
+    </Stack>
+  );
+};
+
 type Mode = "panel" | "context";
 
 export const Margin = ({ mode }: { mode: Mode }) => {
@@ -552,6 +687,7 @@ export const Margin = ({ mode }: { mode: Mode }) => {
         />
         {warnings}
         {(data.history ?? []).length > 0 ? history : null}
+        <EquipmentHistory />
       </Stack>
     );
   }
@@ -559,6 +695,7 @@ export const Margin = ({ mode }: { mode: Mode }) => {
     <Stack space="space.300">
       <Verdict data={data} mode={mode} onEdit={() => setEditing(true)} onRecheck={onRecheck} rechecking={rechecking} />
       {warnings}
+      <EquipmentHistory tag={data.proposal?.assetTag} />
       {history}
     </Stack>
   );

@@ -9,9 +9,10 @@ never covered. Jira refuses the change. The same swap on P-102, whose
 exchanger is rated 16 barg, goes through.
 
 > Built for Atlassian Codegeist 2026, Specialized Industries.
-> **Status: in development.** The Forge app runs on a Jira site today: five of
-> the six checks, the approval gate, the panel, the verdict history, Rovo and
-> MCP.
+> **Status: in development.** Checks C1 to C5 are in the engine. The Forge
+> app runs on a Jira site with checks C1, C2, C4 and C5, the approval gate,
+> the panel, the verdict history, Rovo and MCP; C3 goes live with the next
+> deploy.
 
 **Install it:** [apps/forge/INSTALL.md](apps/forge/INSTALL.md). It works on a
 site with no setup: the app creates its project, six demo changes and the
