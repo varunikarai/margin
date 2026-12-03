@@ -35,7 +35,7 @@ vi.mock("../backend/jira.ts", () => ({
   }),
 }));
 
-import { seedDemoChanges } from "../backend/setup.ts";
+import { run, seedDemoChanges } from "../backend/setup.ts";
 
 const project = { id: "10202", key: "MOC", issueTypes: [{ id: "1", name: "Sub-task", subtask: true }, { id: "2", name: "Task", subtask: false }] };
 
@@ -87,5 +87,113 @@ describe("seedDemoChanges", () => {
   it("refuses a project with only sub-task types", async () => {
     h.responder.fn = () => ({});
     await expect(seedDemoChanges({ ...project, issueTypes: [project.issueTypes[0]!] })).rejects.toThrow(/no standard work type/);
+  });
+});
+
+describe("setup on a site with no MOC project", () => {
+  const created = { id: "10300", key: "MOC" };
+  const full = { ...created, issueTypes: project.issueTypes };
+
+  /** Jira as it looks on a cold site: no MOC until the app creates it. */
+  function coldSite(opts: { refuseSoftware?: boolean; refuseAll?: boolean } = {}) {
+    let exists = false;
+    let n = 1;
+    h.responder.fn = (method, path, body) => {
+      if (path === "/rest/api/3/project/MOC" && method === "GET") {
+        if (!exists) throw new JiraError("No project could be found with key 'MOC'.", 404);
+        return full;
+      }
+      if (path === "/rest/api/3/project" && method === "POST") {
+        const type = (body as { projectTypeKey: string }).projectTypeKey;
+        if (opts.refuseAll || (opts.refuseSoftware && type === "software")) throw new JiraError(`${type} refused`, 400);
+        exists = true;
+        return created;
+      }
+      if (path.endsWith("/properties/margin.demo") && method === "GET") throw new JiraError("missing", 404);
+      if (path === "/rest/api/3/issue" && method === "POST") return { key: `MOC-${n++}` };
+      if (path.startsWith("/rest/api/3/workflowscheme/project")) return { values: [] };
+      return {};
+    };
+  }
+
+  const projectPosts = () => calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/project");
+  const issuePosts = () => calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/issue");
+
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("creates a company-managed MOC project led by the installing admin, then seeds it and wires the validator", async () => {
+    coldSite();
+    await run({ eventType: "avi:forge:installed:app", installerAccountId: "admin-1" });
+    expect(projectPosts()).toHaveLength(1);
+    expect(projectPosts()[0]!.body).toMatchObject({
+      key: "MOC",
+      name: "Plant Changes",
+      leadAccountId: "admin-1",
+      projectTypeKey: "software",
+      projectTemplateKey: "com.pyxis.greenhopper.jira:gh-simplified-kanban-classic",
+    });
+    expect(issuePosts()).toHaveLength(6);
+    expect((issuePosts()[0]!.body as { fields: { project: { id: string } } }).fields.project.id).toBe("10300");
+    expect(calls.some((c) => c.path === "/rest/api/3/workflowscheme/project?projectId=10300")).toBe(true);
+  });
+
+  it("uses the upgrading admin as lead on an upgrade", async () => {
+    coldSite();
+    await run({ eventType: "avi:forge:upgraded:app", upgraderAccountId: "admin-2" });
+    expect(projectPosts()[0]!.body).toMatchObject({ leadAccountId: "admin-2" });
+  });
+
+  it("falls back to a company-managed business project when Jira refuses the software template", async () => {
+    coldSite({ refuseSoftware: true });
+    await run({ installerAccountId: "admin-1" });
+    expect(projectPosts().map((c) => (c.body as { projectTypeKey: string }).projectTypeKey)).toEqual(["software", "business"]);
+    expect(projectPosts()[1]!.body).toMatchObject({
+      projectTemplateKey: "com.atlassian.jira-core-project-templates:jira-core-simplified-task-tracking",
+    });
+    expect(issuePosts()).toHaveLength(6);
+  });
+
+  it("stops with a message naming the manual step when Jira refuses every template", async () => {
+    coldSite({ refuseAll: true });
+    await run({ installerAccountId: "admin-1" });
+    expect(issuePosts()).toHaveLength(0);
+    const said = vi.mocked(console.error).mock.calls.flat().join("\n");
+    expect(said).toMatch(/could not create project MOC/);
+    expect(said).toMatch(/INSTALL\.md/);
+  });
+
+  it("does not guess a lead: with no admin in the event it creates nothing and says what to do", async () => {
+    coldSite();
+    await run({ eventType: "avi:forge:installed:app" });
+    expect(projectPosts()).toHaveLength(0);
+    expect(issuePosts()).toHaveLength(0);
+    expect(vi.mocked(console.error).mock.calls.flat().join("\n")).toMatch(/no admin account.*INSTALL\.md/);
+  });
+
+  it("never creates a second project or second demo items on a reinstall", async () => {
+    coldSite();
+    await run({ installerAccountId: "admin-1" });
+    const firstKeys = calls.find((c) => c.method === "PUT" && c.path.endsWith("margin.demo"))?.body;
+    // The project and the margin.demo property survive an uninstall; reinstall.
+    const before = h.responder.fn;
+    h.responder.fn = (method, path, body) =>
+      path.endsWith("/properties/margin.demo") && method === "GET" ? { value: firstKeys } : before(method, path, body);
+    calls.length = 0;
+    await run({ installerAccountId: "admin-1" });
+    expect(projectPosts()).toHaveLength(0);
+    expect(issuePosts()).toHaveLength(0);
+    expect(calls.find((c) => c.method === "PUT" && c.path.endsWith("margin.demo"))?.body).toEqual(firstKeys);
+  });
+
+  it("does not try to create the project when Jira fails for another reason", async () => {
+    h.responder.fn = (method, path) => {
+      if (path === "/rest/api/3/project/MOC") throw new JiraError("server error", 500);
+      return {};
+    };
+    await run({ installerAccountId: "admin-1" });
+    expect(projectPosts()).toHaveLength(0);
+    expect(issuePosts()).toHaveLength(0);
   });
 });
