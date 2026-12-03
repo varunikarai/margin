@@ -15,7 +15,11 @@ design limit is exceeded, showing the arithmetic.
 | `action` | `explain_verdict` | Plain-language explanation of a work item's result from a fixed template (no language model), next to the same verdict fields. |
 | `rovo:skill` | `review-plant-change` | Procedure for an agent: call `check_change`, relay the verdict and arithmetic exactly. |
 | `rovo:mcp` | `margin-mcp` | Exposes `check_change` and `explain_verdict` to external MCP clients. |
-| `trigger` (install, upgrade) | `margin-setup` | Finds project `MOC` or creates it, seeds the six demo changes and attaches the validator to every transition into a Done status. |
+| `trigger` (install, upgrade) | `margin-setup` | Finds project `MOC` or creates it, seeds the six demo changes and the plant records around them (incidents, links, datasheet pages in Confluence), and attaches the validator to every transition into a Done status. |
+
+The panel also shows the equipment's history (incidents, other changes, the
+datasheet) read from the Teamwork Graph API as the viewing user. See
+[docs/TEAMWORK-GRAPH.md](../../docs/TEAMWORK-GRAPH.md).
 
 Every run of the engine on a work item (validator, panel save, re-check, a new
 version of the change seen by the panel, `check_change` or `explain_verdict` by

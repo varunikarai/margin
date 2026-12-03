@@ -35,7 +35,11 @@ vi.mock("../backend/jira.ts", () => ({
   }),
 }));
 
-import { run, seedDemoChanges } from "../backend/setup.ts";
+// The plant records have their own tests (records.test.ts); here only that setup hands them the demo keys.
+const seedRecords = vi.hoisted(() => vi.fn(async (_p: unknown, _k: unknown) => {}));
+vi.mock("../backend/records.ts", () => ({ seedRecords }));
+
+import { isConfluenceInstall, run, seedDemoChanges } from "../backend/setup.ts";
 
 const project = { id: "10202", key: "MOC", issueTypes: [{ id: "1", name: "Sub-task", subtask: true }, { id: "2", name: "Task", subtask: false }] };
 
@@ -138,6 +142,7 @@ describe("setup on a site with no MOC project", () => {
       projectTemplateKey: "com.pyxis.greenhopper.jira:gh-simplified-kanban-classic",
     });
     expect(issuePosts()).toHaveLength(6);
+    expect(seedRecords).toHaveBeenLastCalledWith(expect.objectContaining({ key: "MOC" }), expect.objectContaining({ "change-1": "MOC-1" }));
     expect((issuePosts()[0]!.body as { fields: { project: { id: string } } }).fields.project.id).toBe("10300");
     expect(calls.some((c) => c.path === "/rest/api/3/workflowscheme/project?projectId=10300")).toBe(true);
   });
@@ -208,5 +213,17 @@ describe("setup on a site with no MOC project", () => {
     await run({ installerAccountId: "admin-1" });
     expect(projectPosts()).toHaveLength(0);
     expect(issuePosts()).toHaveLength(0);
+  });
+});
+
+describe("one setup per site", () => {
+  it("leaves the Confluence installation's event to the Jira one", async () => {
+    h.responder.fn = () => ({});
+    const context = { installContext: "ari:cloud:confluence::site/f595a1d4" };
+    expect(isConfluenceInstall(context)).toBe(true);
+    await run({ eventType: "avi:forge:upgraded:app", upgraderAccountId: "admin-1" }, context);
+    expect(calls).toHaveLength(0);
+    expect(isConfluenceInstall({ installContext: "ari:cloud:jira::site/f595a1d4" })).toBe(false);
+    expect(isConfluenceInstall(undefined)).toBe(false);
   });
 });
