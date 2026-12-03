@@ -143,6 +143,12 @@ permissions:
     - write:jira-work
     - manage:jira-configuration
     - manage:jira-project
+    - read:graph:issue:jira
+    - read:graph:project:jira
+    - read:graph:issue-comment:jira
+    - read:graph:issue-remote-link:jira
+    - read:graph:page:confluence
+    - read:graph:space:confluence
     - read:space:confluence
     - read:page:confluence
     - write:page:confluence
