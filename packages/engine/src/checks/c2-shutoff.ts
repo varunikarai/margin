@@ -10,6 +10,10 @@
  *   H0_new = H0_ref * (D_new / D_ref)^2 * (N_new / N_ref)^2
  *
  * and every result that depends on it is flagged as an estimate.
+ *
+ * A vendor H0 is cross-checked against that same estimate. If the two differ
+ * by more than VENDOR_HEAD_TOLERANCE, the vendor value is treated as unconfirmed
+ * (a typo or the wrong curve) and the check cannot pass.
  * Derivation and limits: docs/ENGINEERING-BASIS.md#c2.
  */
 
@@ -42,7 +46,14 @@ import {
 } from "../units.ts";
 
 export const C2_ID = "C2";
-export const C2_VERSION = "C2-1.0.0";
+export const C2_VERSION = "C2-1.1.0";
+/**
+ * Largest relative difference allowed between a vendor shutoff head and the
+ * affinity-law estimate from the reference impeller before C2 asks for the
+ * curve to be confirmed. See docs/ENGINEERING-BASIS.md#c2.
+ */
+export const VENDOR_HEAD_TOLERANCE = 0.25;
+
 export const C2_FORMULA =
   "p_max = p_s,max + rho_max * g * H0;  H0_new = H0_ref * (D_new/D_ref)^2 * (N_new/N_ref)^2 when no vendor value";
 
@@ -210,6 +221,7 @@ export const C2: Check = {
     let h0: Quantity;
     let estimate: boolean;
     let affinity = false;
+    let vendorDoubt: { pct: string; hAff: Quantity } | undefined;
     const sameImpeller = toQ(dNew).si === toQ(dRef).si && (!nRef || !nNew || toQ(nNew).si === toQ(nRef).si);
 
     if (vendorH0) {
@@ -217,6 +229,21 @@ export const C2: Check = {
       inputs["shutoffHead.new"] = vendorH0;
       estimate = vendorH0.source === "ESTIMATE";
       arithmetic.push(`H0 = ${fmt(h0, "m", 3)} (vendor curve for ${dNew.value} ${dNew.unit})`);
+      // Cross-check the vendor value against the affinity law. Skipped only
+      // when a new speed has no reference speed to scale from.
+      if (!(nNewSpec && !nRef)) {
+        const useSpeed = nRef && nNew ? ([toQ(nRef), toQ(nNew)] as const) : undefined;
+        const hAff = estimateShutoffHead(toQ(h0Ref), toQ(dRef), toQ(dNew), useSpeed?.[0], useSpeed?.[1]);
+        const diff = hAff.si > 0 ? Math.abs(h0.si - hAff.si) / hAff.si : h0.si === 0 ? 0 : Infinity;
+        const pct = Number.isFinite(diff) ? `${(diff * 100).toFixed(0)}%` : "an unbounded amount";
+        const check = `vendor H0 ${fmt(h0, "m", 3)} vs affinity estimate ${fmt(hAff, "m", 3)} (from ${fmt(toQ(h0Ref), "m", 3)} at ${dRef.value} ${dRef.unit})`;
+        if (diff > VENDOR_HEAD_TOLERANCE) {
+          vendorDoubt = { pct, hAff };
+          arithmetic.push(`${check}: differs by ${pct} > ${VENDOR_HEAD_TOLERANCE * 100}% → vendor value unconfirmed`);
+        } else {
+          arithmetic.push(`${check}: within ${VENDOR_HEAD_TOLERANCE * 100}% → consistent`);
+        }
+      }
     } else if (sameImpeller) {
       h0 = toQ(h0Ref);
       estimate = h0Ref.source === "ESTIMATE";
@@ -317,7 +344,16 @@ export const C2: Check = {
       );
     }
 
+    // A vendor head far from the affinity estimate is unconfirmed: it cannot
+    // pass, but a known limit it already exceeds still blocks.
+    if (vendorDoubt && status !== "BLOCK") status = "NEEDS_DATA";
+
     const notes: string[] = [];
+    if (vendorDoubt) {
+      notes.push(
+        `Vendor shutoff head differs from the affinity-law estimate (${fmt(vendorDoubt.hAff, "m", 3)}) by ${vendorDoubt.pct}. Confirm the vendor curve value for ${dNew.value} ${dNew.unit} and re-run.`,
+      );
+    }
     if (affinity) notes.push("Shutoff head is an affinity-law estimate. Enter the vendor curve value for a firm verdict.");
     if (estimatedInputs.length > 0) {
       notes.push(`Inputs marked ESTIMATE: ${estimatedInputs.join(", ")}. Confirm them for a firm verdict.`);
