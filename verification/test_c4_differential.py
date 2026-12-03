@@ -130,12 +130,7 @@ def test_engine_and_verifier_both_reject_unreadable_expiries():
 
 
 @needs_node
-@pytest.mark.xfail(strict=True, reason=(
-    "C4 gap: the engine accepts non-ISO dates through JavaScript's Date parser. "
-    "'12/10/2026' is read US-style as 10 December at the start of the day in the "
-    "server's time zone, so a change meant to end on 12 October passes while 54 days "
-    "overdue. The basis says ISO 8601. Remove this marker when the engine rejects them."
-))
+# Fixed in the engine 2026-12-05: it used to accept these through JavaScript's Date parser.
 def test_engine_rejects_non_iso_dates():
     cases = [make(i, e, "2026-12-05T00:00:00.000Z") for i, e in enumerate(["12/10/2026", "10/12/2026", "Dec 10 2026", "2026/12/10"])]
     bad = compare(cases)
