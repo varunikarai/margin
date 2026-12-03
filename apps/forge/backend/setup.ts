@@ -7,6 +7,8 @@
  *    its proposed change in the `margin.change` property.
  * 2. Attaches the Margin validator to every transition into a DONE status in
  *    that project's workflows, through Jira's workflow API.
+ * With MARGIN_PLANT_SOURCE=sql, first creates and seeds the Forge SQL
+ * equipment register (see plantSource.ts).
  * 3. In a development install with MARGIN_SELFTEST=on, tries the approval on
  *    both demo items as the app and logs what Jira answered: the gate check.
  *
@@ -19,6 +21,7 @@ import { getAppContext, route } from "@forge/api";
 import { DEMO_CHANGES } from "./core/demo.ts";
 import { type ForgeRule, type StatusRead, type WfRead, findOurRule, withValidator } from "./core/workflow.ts";
 import { JiraError, jiraJson, writeChangeProperty } from "./jira.ts";
+import { plantSource, seedPlantIfEmpty } from "./plantSource.ts";
 
 export const VALIDATOR_MODULE_KEY = "margin-change-validator";
 
@@ -257,6 +260,13 @@ export async function run(event: unknown): Promise<void> {
   const key = projectKey();
   const ev = (event ?? {}) as LifecycleEvent;
   console.log(`setup: ${JSON.stringify(ev.eventType ?? "lifecycle")} for project ${key}`);
+  if (plantSource() === "sql") {
+    try {
+      console.log(`setup: equipment register seeded with ${await seedPlantIfEmpty()} item(s)`);
+    } catch (e) {
+      console.error(`setup: equipment register: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
   let project: Project;
   try {
     project = await findOrCreateProject(key, ev);

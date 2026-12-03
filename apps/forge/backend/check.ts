@@ -6,10 +6,10 @@
  */
 
 import { type Actor as Who, type Surface, type VerdictRecord, buildRecord } from "./core/history.ts";
-import { loadPlant } from "./core/plant.ts";
 import { checkRaw } from "./core/run.ts";
 import type { Assessment } from "./core/verdict.ts";
 import { type Actor, readChangeProperty } from "./jira.ts";
+import { getPlant } from "./plantSource.ts";
 import { saveRecord } from "./store.ts";
 
 export { checkRaw };
@@ -32,7 +32,7 @@ export interface RunContext {
 
 /** Check raw change JSON for a work item and store the run in its history. */
 export async function checkAndRecordRaw(issueKey: string, raw: unknown, ctx: RunContext): Promise<Recorded> {
-  const plant = loadPlant();
+  const plant = await getPlant();
   const assessment = checkRaw(issueKey, raw, plant);
   const record = buildRecord({ id: ctx.id, issueKey, raw, plant, assessment, surface: ctx.surface, actor: ctx.who, transition: ctx.transition });
   try {
