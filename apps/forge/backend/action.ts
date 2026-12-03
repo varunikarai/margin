@@ -11,43 +11,13 @@
 
 import { checkIssue, checkRaw } from "./check.ts";
 import { explain } from "./core/explain.ts";
+import { type ProposalInput, buildChange } from "./core/proposal.ts";
 import type { Assessment } from "./core/verdict.ts";
 
-export interface CheckChangeInput {
-  issueKey?: string;
-  assetTag?: string;
-  changeType?: string;
-  impellerDiameterMm?: number;
-  speedRpm?: number;
-  shutoffHeadM?: number;
-  suctionPressureMaxBarg?: number;
-  densityMaxKgM3?: number;
-}
+export type CheckChangeInput = ProposalInput & { issueKey?: string };
 
-/** Action inputs → the newSpec the engine reads. Only the fields given are set. */
-const FIELDS: [keyof CheckChangeInput, string, string, "USER" | "VENDOR"][] = [
-  ["impellerDiameterMm", "impellerDiameter", "mm", "USER"],
-  ["speedRpm", "speed", "rpm", "USER"],
-  ["shutoffHeadM", "shutoffHead", "m", "VENDOR"],
-  ["suctionPressureMaxBarg", "suctionPressureMax", "barg", "USER"],
-  ["densityMaxKgM3", "densityMax", "kg/m3", "USER"],
-];
-
-/** Rovo sends numbers as numbers or numeric strings; anything else is left for the parser to reject. */
-function num(x: unknown): unknown {
-  if (typeof x === "string" && x.trim() !== "" && Number.isFinite(Number(x))) return Number(x);
-  return x;
-}
-
-export function changeFromInputs(input: CheckChangeInput): Record<string, unknown> {
-  const newSpec: Record<string, unknown> = {};
-  for (const [key, field, unit, source] of FIELDS) {
-    const v = input[key];
-    if (v === undefined || v === null || v === "") continue;
-    newSpec[field] = { value: num(v), unit, source };
-  }
-  return { assetTag: input.assetTag, type: input.changeType ?? "permanent", newSpec };
-}
+/** Action inputs → the change JSON the engine reads (shared with the panel form). */
+export const changeFromInputs = buildChange;
 
 /** The tool output: plain JSON, verdict first, then the trace. */
 export function toolOutput(a: Assessment) {
