@@ -10,6 +10,7 @@
  */
 
 import { checkIssue, checkRaw } from "./check.ts";
+import { explain } from "./core/explain.ts";
 import type { Assessment } from "./core/verdict.ts";
 
 export interface CheckChangeInput {
@@ -79,6 +80,22 @@ export async function checkChange(payload: CheckChangeInput & { context?: unknow
     return toolOutput(a);
   } catch (err) {
     console.error(`check_change failed: ${err instanceof Error ? err.stack : String(err)}`);
+    return { verdict: "ERROR", error: err instanceof Error ? err.message : String(err), allowedOnApproval: false };
+  }
+}
+
+/**
+ * Rovo action `explain_verdict`: the check result for a work item, in plain
+ * language from a fixed template, plus the same verdict fields as check_change.
+ */
+export async function explainVerdict(payload: { issueKey?: string }) {
+  const issueKey = typeof payload.issueKey === "string" ? payload.issueKey.trim() : "";
+  if (!issueKey) return { verdict: "ERROR", error: "issueKey is required, for example MOC-3", allowedOnApproval: false };
+  try {
+    const a = await checkIssue(issueKey, "user");
+    return { ...toolOutput(a), explanation: explain(a) };
+  } catch (err) {
+    console.error(`explain_verdict failed: ${err instanceof Error ? err.stack : String(err)}`);
     return { verdict: "ERROR", error: err instanceof Error ? err.message : String(err), allowedOnApproval: false };
   }
 }

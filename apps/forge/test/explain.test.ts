@@ -1,0 +1,66 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../backend/jira.ts", () => ({ readChangeProperty: vi.fn() }));
+
+import { readChangeProperty } from "../backend/jira.ts";
+import { explainVerdict } from "../backend/action.ts";
+import { explain } from "../backend/core/explain.ts";
+import { parseChange } from "../backend/core/change.ts";
+import { DEMO_CHANGES } from "../backend/core/demo.ts";
+import { loadPlant } from "../backend/core/plant.ts";
+import { assess, inputProblem } from "../backend/core/verdict.ts";
+
+const read = vi.mocked(readChangeProperty);
+const demo = (slot: string) => DEMO_CHANGES.find((d) => d.slot === slot)!.change;
+
+beforeEach(() => {
+  read.mockReset();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("explain", () => {
+  it("restates a BLOCK with the limit and the refusal", () => {
+    const lines = explain(assess(parseChange("MOC-3", demo("change-1")), loadPlant()));
+    expect(lines[0]).toBe("Verdict for MOC-3 (P-101): BLOCK. The change takes the equipment past a design limit on record.");
+    expect(lines).toContain("C2: 10.80 barg reaches or exceeds the E-101 design pressure of 10.00 barg.");
+    expect(lines.some((l) => l.startsWith("Pump shutoff pressure (C2) returned BLOCK, based on an estimate."))).toBe(true);
+    expect(lines.at(-1)).toMatch(/^The approval is refused\./);
+  });
+
+  it("says a NEEDS_MOC change may proceed as an MOC", () => {
+    const lines = explain(assess(parseChange("MOC-4", demo("change-2")), loadPlant()));
+    expect(lines[0]).toContain("NEEDS_MOC");
+    expect(lines).toContain("C2: 10.80 barg stays below the E-102 design pressure of 16.00 barg.");
+    expect(lines.at(-1)).toMatch(/may proceed as an MOC/);
+  });
+
+  it("lists what to add for NEEDS_DATA", () => {
+    const lines = explain(inputProblem("MOC-9", "?", new Error("MOC-9 has no proposed change recorded")));
+    expect(lines.at(-1)).toMatch(/^Add the data/);
+  });
+
+  it("never uses the forbidden failure words", () => {
+    for (const d of DEMO_CHANGES) {
+      expect(explain(assess(parseChange(d.slot, d.change), loadPlant())).join(" ")).not.toMatch(/burst|rupture|explo|fail/i);
+    }
+  });
+});
+
+describe("explain_verdict action", () => {
+  it("returns the verdict fields plus the explanation, read as the user", async () => {
+    read.mockResolvedValue(demo("change-1"));
+    const out = (await explainVerdict({ issueKey: "MOC-3" })) as { verdict: string; explanation: string[] };
+    expect(out.verdict).toBe("BLOCK");
+    expect(out.explanation[0]).toContain("MOC-3");
+    expect(read).toHaveBeenCalledWith("MOC-3", "user");
+  });
+
+  it("requires an issue key", async () => {
+    expect(await explainVerdict({})).toMatchObject({ verdict: "ERROR", allowedOnApproval: false });
+  });
+
+  it("reports an error, never a verdict, when Jira fails", async () => {
+    read.mockRejectedValue(new Error("HTTP 500"));
+    expect(await explainVerdict({ issueKey: "MOC-3" })).toMatchObject({ verdict: "ERROR", error: "HTTP 500" });
+  });
+});

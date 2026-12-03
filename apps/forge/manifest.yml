@@ -61,6 +61,17 @@ modules:
           type: number
           required: false
           description: New maximum liquid density in kg/m3
+    - key: explain_verdict
+      name: Explain a plant change verdict
+      function: explain-verdict-fn
+      actionVerb: GET
+      description: Explains, in plain language from a fixed template, the deterministic check result for the change recorded on a work item. Restates the engine output only.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: true
+          description: Key of a work item that records the change, for example MOC-3
   rovo:skill:
     - key: review-plant-change
       source:
@@ -68,11 +79,13 @@ modules:
       dependencies:
         tools:
           - check_change
+          - explain_verdict
   rovo:mcp:
     - key: margin-mcp
       name: Margin
       tools:
         - check_change
+        - explain_verdict
   trigger:
     - key: margin-setup
       function: setup-fn
@@ -84,6 +97,8 @@ modules:
       handler: index.validate
     - key: check-change-fn
       handler: index.checkChange
+    - key: explain-verdict-fn
+      handler: index.explainVerdict
     - key: panel-resolver-fn
       handler: index.panelResolver
     - key: setup-fn
