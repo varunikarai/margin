@@ -9,20 +9,36 @@ never covered. Jira refuses the change. The same swap on P-102, whose
 exchanger is rated 16 barg, goes through.
 
 > Built for Atlassian Codegeist 2026, Specialized Industries.
-> **Status: in development.** The engine and its first check run today; the
-> Forge app is being built.
+> **Status: in development.** The Forge app runs on a Jira site today: four of
+> the six checks, the approval gate, the panel, the verdict history, Rovo and
+> MCP.
+
+**Install it:** [apps/forge/INSTALL.md](apps/forge/INSTALL.md). It works on a
+site with no setup: the app creates its project, six demo changes and the
+approval check.
 
 ## What works today
-- **Engine core:** typed physical units (adding a pressure to a length is an
-  error), pure `evaluate(change, plant)`.
-- **C2, pump shutoff pressure:** worst-case shutoff discharge pressure against
-  every downstream design pressure, vendor curve first, affinity-law estimate
-  flagged when the curve is missing, every arithmetic step recorded.
-- **Shared test vectors** and property tests: 27 tests passing.
+- **Engine:** typed physical units (adding a pressure to a length is an
+  error), a pure `evaluate(change, plant)` and checks C1, C2, C4 and C5. Every
+  result carries its inputs, units, sources and each arithmetic step.
+- **Approval gate:** a Jira workflow validator refuses a BLOCK or NEEDS_DATA
+  change on every transition into Done and shows the arithmetic. It fails
+  closed.
+- **Panel:** the verdict on every MOC work item, what to do next, a form to
+  propose a change, the arithmetic and the verdict history.
+- **Verdict history:** every run is stored with its inputs and hashes, and can
+  be replayed.
+- **Agents:** a Rovo skill and two MCP tools (`check_change`,
+  `explain_verdict`) that pass on the engine's verdict unchanged.
+- **Tests:** 98 engine, 135 Forge app and 42 independent Python verifier
+  tests, plus shared vectors and a differential run between the two.
 
 ```bash
 npm ci
-npm test
+npm test                       # engine + Forge app
+npm run typecheck
+pip install -r verification/requirements.txt
+pytest -q verification         # independent Python verifiers
 ```
 
 ## The checks
@@ -30,10 +46,10 @@ npm test
 |---|---|---|
 | C1 | Replacement in kind | Is this really like-for-like, or does it need change management? |
 | C2 | Pump shutoff pressure | Can the pump now push downstream equipment past its design pressure? |
-| C3 | Setpoint ordering | Do operating, alarm, trip, relief set and design pressure still sit in the right order? |
+| C3 | Setpoint ordering *(planned)* | Do operating, alarm, trip, relief set and design pressure still sit in the right order? |
 | C4 | Temporary-change clock | Has a temporary change outlived its expiry? |
 | C5 | Relief basis | Does the change create an overpressure case the relief study never covered? |
-| C6 | Trapped-liquid thermal expansion | Can heated, blocked-in liquid overpressure a line? |
+| C6 | Trapped-liquid thermal expansion *(planned)* | Can heated, blocked-in liquid overpressure a line? |
 
 The physics behind each check, with derivations, assumptions and limits:
 [docs/ENGINEERING-BASIS.md](docs/ENGINEERING-BASIS.md).
@@ -48,7 +64,7 @@ they agree. See [verification/](verification/).
 | Path | What |
 |---|---|
 | [`packages/engine`](packages/engine) | Engine: contracts, units, checks |
-| [`apps/forge`](apps/forge) | Atlassian Forge app |
+| [`apps/forge`](apps/forge) | Atlassian Forge app ([install](apps/forge/INSTALL.md)) |
 | [`verification`](verification) | Independent Python verifiers |
 | [`test-vectors`](test-vectors) | Shared test vectors |
 | [`demo-plant`](demo-plant) | Demo plant seed data |
