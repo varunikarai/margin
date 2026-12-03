@@ -30,7 +30,7 @@ approval check.
   be replayed.
 - **Agents:** a Rovo skill and two MCP tools (`check_change`,
   `explain_verdict`) that pass on the engine's verdict unchanged.
-- **Tests:** 98 engine, 143 Forge app and 63 independent Python verifier
+- **Tests:** 98 engine, 143 Forge app and 92 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
@@ -58,9 +58,9 @@ The physics behind each check, with derivations, assumptions and limits:
 Every check has an author and an independent verifier. The verifier re-derives
 the formula and writes a separate implementation in Python. Both run the same
 vectors in [`test-vectors/`](test-vectors/), and a differential test feeds both
-thousands of random changes. Today C2 and C1 have their Python verifiers (C1
-has two basis questions open with its author); C4 and C5 are in the engine and
-their verifiers are still to come. See [verification/](verification/).
+thousands of random changes. Today C1, C2, C4 and C5 each have their Python
+verifier; the open questions with each check's author are listed in
+[verification/](verification/).
 
 ## Repository
 | Path | What |
