@@ -36,6 +36,16 @@ modules:
           type: string
           required: false
           description: permanent (default) or temporary
+        expiry:
+          title: Approved until
+          type: string
+          required: false
+          description: End date of a temporary change, ISO 8601 (for example 2026-12-31)
+        description:
+          title: Description
+          type: string
+          required: false
+          description: What is changing and why (recorded, never used as a design value)
         impellerDiameterMm:
           title: New impeller diameter (mm)
           type: number
