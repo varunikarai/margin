@@ -1,0 +1,850 @@
+{
+  "check": "C3",
+  "formulaVersion": "C3-1.0.0",
+  "tolerance": {
+    "relative": 1e-09
+  },
+  "notes": "Expected statuses follow docs/ENGINEERING-BASIS.md#c3. Pressures compare in absolute terms; values within 1e-9 relative count as equal.",
+  "vectors": [
+    {
+      "id": "c3-001",
+      "description": "V-301 alarm 9.0 -> 9.6 barg, trip 9.5: alarm no longer warns before the trip",
+      "plant": [
+        {
+          "tag": "V-301",
+          "kind": "vessel",
+          "name": "Flash drum V-301",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 9.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 9.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-301",
+            "scenariosCovered": [
+              "fire",
+              "blocked outlet: P-301"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-301",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c3-001",
+        "assetTag": "V-301",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "alarmHigh": {
+            "value": 9.6,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "BLOCK",
+        "arithmeticContains": "alarm (PAH) 9.600 barg ≥ trip (PAHH) 9.500 barg"
+      }
+    },
+    {
+      "id": "c3-002",
+      "description": "PSV-301 set 10.0 -> 9.0 barg, below the 9.5 barg trip: the valve lifts first",
+      "plant": [
+        {
+          "tag": "V-301",
+          "kind": "vessel",
+          "name": "Flash drum V-301",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 9.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 9.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-301",
+            "scenariosCovered": [
+              "fire",
+              "blocked outlet: P-301"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-301",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c3-002",
+        "assetTag": "PSV-301",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "setPressure": {
+            "value": 9.0,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "BLOCK",
+        "arithmeticContains": "trip (PAHH) 9.500 barg ≥ relief set 9.000 barg"
+      }
+    },
+    {
+      "id": "c3-003",
+      "description": "V-301 trip 9.5 -> 9.8 barg, still below set 10.0",
+      "plant": [
+        {
+          "tag": "V-301",
+          "kind": "vessel",
+          "name": "Flash drum V-301",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 9.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 9.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-301",
+            "scenariosCovered": [
+              "fire",
+              "blocked outlet: P-301"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-301",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c3-003",
+        "assetTag": "V-301",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "tripHighHigh": {
+            "value": 9.8,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "PASS",
+        "notes": 0
+      }
+    },
+    {
+      "id": "c3-004",
+      "description": "PSV-301 set 10.0 -> 10.5 barg, above design 10.0",
+      "plant": [
+        {
+          "tag": "V-301",
+          "kind": "vessel",
+          "name": "Flash drum V-301",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 9.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 9.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-301",
+            "scenariosCovered": [
+              "fire",
+              "blocked outlet: P-301"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-301",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c3-004",
+        "assetTag": "PSV-301",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "setPressure": {
+            "value": 10.5,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "BLOCK",
+        "arithmeticContains": "relief set 10.500 barg > design 10.000 barg"
+      }
+    },
+    {
+      "id": "c3-005",
+      "description": "V-301 operating max 7.5 -> 9.2 barg, at or above the 9.0 barg alarm",
+      "plant": [
+        {
+          "tag": "V-301",
+          "kind": "vessel",
+          "name": "Flash drum V-301",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 9.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 9.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-301",
+            "scenariosCovered": [
+              "fire",
+              "blocked outlet: P-301"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-301",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c3-005",
+        "assetTag": "V-301",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "operatingPressureMax": {
+            "value": 9.2,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "BLOCK",
+        "arithmeticContains": "operating max 9.200 barg ≥ alarm (PAH) 9.000 barg"
+      }
+    },
+    {
+      "id": "c3-006",
+      "description": "V-302 alarm set, no design pressure on record",
+      "plant": [
+        {
+          "tag": "V-302",
+          "kind": "vessel",
+          "design": {
+            "alarmHigh": {
+              "value": 5.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c3-006",
+        "assetTag": "V-302",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "alarmHigh": {
+            "value": 6.0,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "NEEDS_DATA"
+      }
+    },
+    {
+      "id": "c3-007",
+      "description": "V-301 operating max -> 9.3 barg with alarm 9.5, trip 9.8: in order, above 90% of set",
+      "plant": [
+        {
+          "tag": "V-301",
+          "kind": "vessel",
+          "name": "Flash drum V-301",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 9.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 9.8,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-301",
+            "scenariosCovered": [
+              "fire",
+              "blocked outlet: P-301"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-301",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c3-007",
+        "assetTag": "V-301",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "operatingPressureMax": {
+            "value": 9.3,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "PASS",
+        "notes": 1
+      }
+    },
+    {
+      "id": "c3-008",
+      "description": "V-301 alarm proposed as 900 kPag (9.0 barg), trip 9.5 barg: units convert",
+      "plant": [
+        {
+          "tag": "V-301",
+          "kind": "vessel",
+          "name": "Flash drum V-301",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 8.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 9.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-301",
+            "scenariosCovered": [
+              "fire",
+              "blocked outlet: P-301"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-301",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c3-008",
+        "assetTag": "V-301",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {},
+        "proposedSetpoints": {
+          "alarmHigh": {
+            "value": 900,
+            "unit": "kPag",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "PASS",
+        "notes": 0
+      }
+    },
+    {
+      "id": "c3-009",
+      "description": "PSV-399 set changed, but no item's relief basis names it",
+      "plant": [
+        {
+          "tag": "V-301",
+          "kind": "vessel",
+          "name": "Flash drum V-301",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 9.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 9.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-301",
+            "scenariosCovered": [
+              "fire",
+              "blocked outlet: P-301"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-301",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        },
+        {
+          "tag": "PSV-399",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 7.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c3-009",
+        "assetTag": "PSV-399",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "setPressure": {
+            "value": 8.0,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "NEEDS_DATA"
+      }
+    },
+    {
+      "id": "c3-010",
+      "description": "PSV-301 set 9.9 -> 10.0 barg, equal to design: allowed",
+      "plant": [
+        {
+          "tag": "V-301",
+          "kind": "vessel",
+          "name": "Flash drum V-301",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 9.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 9.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-301",
+            "scenariosCovered": [
+              "fire",
+              "blocked outlet: P-301"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-301",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 9.9,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c3-010",
+        "assetTag": "PSV-301",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "setPressure": {
+            "value": 10.0,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "PASS",
+        "notes": 0
+      }
+    },
+    {
+      "id": "c3-011",
+      "description": "V-303 alarm raised, no trip and no relief device on record: alarm vs design only",
+      "plant": [
+        {
+          "tag": "V-303",
+          "kind": "vessel",
+          "design": {
+            "designPressure": {
+              "value": 6.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 4.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c3-011",
+        "assetTag": "V-303",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "alarmHigh": {
+            "value": 5.0,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "PASS",
+        "notes": 2
+      }
+    },
+    {
+      "id": "c3-012",
+      "description": "V-304 relief basis names PSV-304, which has no set pressure on record",
+      "plant": [
+        {
+          "tag": "V-304",
+          "kind": "vessel",
+          "design": {
+            "designPressure": {
+              "value": 8.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-304",
+            "scenariosCovered": [
+              "fire"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-304",
+          "kind": "psv",
+          "design": {}
+        }
+      ],
+      "change": {
+        "id": "CHG-c3-012",
+        "assetTag": "V-304",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "alarmHigh": {
+            "value": 6.0,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "NEEDS_DATA"
+      }
+    }
+  ]
+}
