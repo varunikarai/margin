@@ -20,6 +20,7 @@ import {
   ListItem,
   LoadingButton,
   Lozenge,
+  ProgressBar,
   RadioGroup,
   SectionMessage,
   Select,
@@ -31,6 +32,7 @@ import {
   User,
 } from "@forge/react";
 import { events, invoke } from "@forge/bridge";
+import { gauge } from "./gauge";
 
 type Status = "PASS" | "BLOCK" | "NEEDS_MOC" | "NEEDS_DATA";
 
@@ -254,6 +256,25 @@ const utc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
 const limitText = (l: LimitLine) =>
   `${l.checkId}: ${l.value.toFixed(2)} ${l.unit} vs ${l.name} ${l.limit.toFixed(2)} ${l.unit}${l.exceeded ? " (exceeded)" : ""}`;
 
+/** One limit as a bar: how much of it the change uses, and by how much it is inside or over. */
+const LimitGauge = ({ l }: { l: LimitLine }) => {
+  const g = gauge(l);
+  return (
+    <Stack space="space.050">
+      <Inline space="space.100" alignBlock="center" spread="space-between">
+        <Text>
+          <Strong>{g.title}</Strong>
+        </Text>
+        <Lozenge appearance={g.state.appearance} isBold={g.state.appearance === "removed"}>
+          {g.state.text}
+        </Lozenge>
+      </Inline>
+      <ProgressBar value={g.fill} appearance={g.appearance} ariaLabel={g.ariaLabel} />
+      <Text>{`${g.reading} · ${g.margin}`}</Text>
+    </Stack>
+  );
+};
+
 const Arithmetic = ({ a }: { a: Assessment }) => (
   <Stack space="space.150">
     {a.checks.map((c) => (
@@ -315,7 +336,7 @@ const Verdict = ({
         </Text>
       ) : null}
       {a.limits.map((l) => (
-        <Text key={`${l.checkId}-${l.name}`}>{limitText(l)}</Text>
+        <LimitGauge key={`${l.checkId}-${l.name}`} l={l} />
       ))}
       <ButtonGroup>
         <Button appearance="default" onClick={onEdit}>
