@@ -75,7 +75,7 @@ function round(x: number, dp = 2): string {
 }
 
 /** Pull the "value vs limit" comparison out of a check result, if it made one. */
-function limitLine(r: CheckResult, plant: Equipment[]): LimitLine | undefined {
+function limitLine(r: CheckResult): LimitLine | undefined {
   if (r.limitHit) {
     return {
       checkId: r.checkId,
@@ -86,16 +86,20 @@ function limitLine(r: CheckResult, plant: Equipment[]): LimitLine | undefined {
       exceeded: true,
     };
   }
-  // C2 below the limit: report p_max against the tightest downstream limit it used.
+  // Below the limit, only C2 compares a number with a limit: report its p_max
+  // against the tightest downstream design pressure it used. Other checks
+  // (C5 reuses C2's output) say their own result in their arithmetic.
+  if (r.checkId !== "C2") return undefined;
   const p = r.outputs["shutoffDischargePressure"];
   if (!p) return undefined;
   let best: LimitLine | undefined;
   for (const [key, m] of Object.entries(r.inputs)) {
     if (!key.endsWith(".designPressure") || m.unit !== p.unit) continue;
     const tag = key.slice(0, -".designPressure".length);
-    if (!plant.some((e) => e.tag === tag)) continue;
     if (!best || m.value < best.limit) {
-      best = { checkId: r.checkId, name: `${tag} design pressure`, value: p.value, limit: m.value, unit: p.unit, exceeded: false };
+      // Same rule as the engine: within one part in 10^9 of the limit counts as at it.
+      const exceeded = p.value >= m.value * (1 - 1e-9);
+      best = { checkId: r.checkId, name: `${tag} design pressure`, value: p.value, limit: m.value, unit: p.unit, exceeded };
     }
   }
   return best;
@@ -114,7 +118,7 @@ function headlineFor(change: Change, v: Verdict, limits: LimitLine[]): string {
 /** Run the engine on a parsed change and summarise the verdict. */
 export function assess(change: Change, plant: Equipment[], now?: Date): Assessment {
   const v = evaluate(change, plant, DEFAULT_CONFIG, undefined, now);
-  const limits = v.results.map((r) => limitLine(r, plant)).filter((l): l is LimitLine => l !== undefined);
+  const limits = v.results.map((r) => limitLine(r)).filter((l): l is LimitLine => l !== undefined);
   return {
     changeId: change.id,
     assetTag: change.assetTag,
