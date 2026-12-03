@@ -145,3 +145,22 @@ describe("nextStep", () => {
     expect(nextStep(nd)).toMatch(/^Add the missing data/);
   });
 });
+
+describe("C3 through the app", () => {
+  it("refuses a relief set pressure raised above design, and says to restore the order", () => {
+    const c = parseChange("MOC-30", { assetTag: "PSV-101", newSpec: { setPressure: { value: 10.5, unit: "barg" } } });
+    const a = assess(c, loadPlant(), new Date("2026-12-05T00:00:00Z"));
+    expect(a.status).toBe("BLOCK");
+    expect(a.allowed).toBe(false);
+    const c3 = a.checks.find((x) => x.checkId === "C3")!;
+    expect(c3.status).toBe("BLOCK");
+    expect(c3.arithmetic.join("\n")).toContain("relief set 10.500 barg > design 10.000 barg");
+    expect(nextStep(a)).toMatch(/out of order/);
+  });
+
+  it("leaves the pump demo changes alone: C3 does not run on them", () => {
+    const a = assess(parseChange("MOC-1", demo("change-1")), loadPlant(), new Date("2026-12-05T00:00:00Z"));
+    expect(a.checks.map((x) => x.checkId)).not.toContain("C3");
+  });
+});
+
