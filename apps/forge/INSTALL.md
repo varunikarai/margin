@@ -22,7 +22,13 @@ cd apps/forge
 forge register            # gives your copy its own app id in manifest.yml
 npm run deploy            # build, then forge deploy to development
 forge install --site <your-site>.atlassian.net --product jira -e development
+forge install --site <your-site>.atlassian.net --product confluence -e development
 ```
+
+Install it in **Confluence** on the same site too: that is where setup writes
+the equipment datasheets. Without Confluence, everything else works and the
+history shows no datasheets. A copy with its own app id also needs its own
+Teamwork Graph query keys (see `docs/TEAMWORK-GRAPH.md`).
 
 ## 2. What the install does
 
@@ -37,11 +43,18 @@ Margin's setup runs once, right after the install, as the app:
    (BLOCK, NEEDS_MOC, PASS, NEEDS_DATA and an overdue temporary change), each
    with its proposed change in the `margin.change` property. Their keys are
    recorded on the project (property `margin.demo`).
-3. **Approval check.** It adds the *Margin design-limit check* validator to
+3. **Plant records.** Around the demo changes it creates three incident work
+   items, links each change to the incidents on its equipment, and writes a
+   datasheet page per piece of equipment in a Confluence space **Plant
+   Engineering** (key `PLANT`), linked from each of its work items. What it
+   made is recorded on the project (property `margin.records`). The panel's
+   *Equipment history* reads these back from the Teamwork Graph.
+4. **Approval check.** It adds the *Margin design-limit check* validator to
    every transition into a Done status in the project's workflow.
 
 Open any of the new work items: the **Margin** panel in the right-hand column
-shows the verdict. Try moving *P-101: replace impeller 240 mm → 260 mm* to Done:
+shows the verdict, and under it the equipment history (it can take a minute
+after the install for the graph to have the new links). Try moving *P-101: replace impeller 240 mm → 260 mm* to Done:
 Jira refuses it and shows the arithmetic. *P-102* with the same impeller goes
 through.
 
@@ -75,6 +88,10 @@ has it. On a site that installed Margin before the history was added:
   accept the update offered there.
 - **From source:** `forge install --upgrade --site <your-site>.atlassian.net --product jira -e development`.
 
+The update that adds the equipment history (Teamwork Graph and Confluence
+permissions) is accepted the same way; a copy from source also needs
+`forge install --site <your-site>.atlassian.net --product confluence -e development`.
+
 Accepting the update runs setup again. It reuses the project and the six demo
 items, and puts their demo inputs back.
 
@@ -103,8 +120,9 @@ What goes and what stays:
 - **Goes:** the verdict history. Forge keeps an uninstalled app's storage
   only for a limited period, and a reinstall is a new installation with a new,
   empty history.
-- **Stays:** the project, its work items, each item's `margin.change`, the
-  `margin.demo` record of the demo items, and the *Margin design-limit check*
+- **Stays:** the project, its work items (incidents included) and their links,
+  the Plant Engineering space and its datasheets, each item's `margin.change`,
+  the `margin.demo` and `margin.records` records, and the *Margin design-limit check*
   on the workflow's Done transitions. Margin never deletes anything on your
   site. If you are not reinstalling, remove the check from the workflow
   (*Project settings → Workflows*, edit the workflow, the transition into

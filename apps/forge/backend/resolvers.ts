@@ -21,6 +21,7 @@ import {
 import { type ProposalInput, buildChange, equipmentOptions, proposalFromChange } from "./core/proposal.ts";
 import { checkRaw } from "./core/run.ts";
 import { type Assessment, nextStep } from "./core/verdict.ts";
+import { equipmentHistory } from "./graph.ts";
 import { readChangeProperty, writeChangeProperty } from "./jira.ts";
 import { getPlant } from "./plantSource.ts";
 import { getPlantSnapshot, getRecord, listRecords } from "./store.ts";
@@ -29,7 +30,8 @@ const resolver = new Resolver();
 
 interface Ctx {
   accountId?: string;
-  extension?: { issue?: { key?: string } };
+  cloudId?: string;
+  extension?: { issue?: { key?: string; id?: string | number }; project?: { id?: string | number } };
 }
 
 function issueKey(context: unknown): string | undefined {
@@ -201,6 +203,7 @@ function guard<T>(what: string, key: string, f: () => Promise<T>) {
 
 resolver.define("getPanel", async ({ context }) => {
   const key = issueKey(context);
+
   return key ? guard("load", key, () => getPanel(key, context)) : NO_ITEM;
 });
 
@@ -220,6 +223,22 @@ resolver.define("replay", async ({ payload, context }) => {
   if (!key) return NO_ITEM;
   if (typeof id !== "string") return { error: "Which record? No id was given." };
   return guard("replay", key, () => replayRecord(key, id));
+});
+
+/** Equipment history from the Teamwork Graph, read as the viewing user. Loaded after the verdict so it never slows it. */
+resolver.define("equipmentHistory", async ({ payload, context }) => {
+  const c = context as Ctx;
+  const key = issueKey(context);
+  const issueId = c.extension?.issue?.id;
+  if (!key || issueId === undefined || !c.cloudId) return NO_ITEM;
+  const tag = (payload as { tag?: unknown }).tag;
+  return equipmentHistory(
+    { cloudId: c.cloudId, issueId: String(issueId), issueKey: key, projectId: c.extension?.project?.id?.toString() },
+    typeof tag === "string" && tag.trim() ? tag.trim() : undefined,
+  ).catch((err: unknown) => {
+    console.error(`panel history ${key}: ${err instanceof Error ? err.stack : String(err)}`);
+    return { error: `The equipment history could not be read: ${message(err)}` };
+  });
 });
 
 export const handler = resolver.getDefinitions();

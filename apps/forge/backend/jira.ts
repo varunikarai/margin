@@ -71,3 +71,26 @@ export async function jiraJson<T>(
   }
   return { status: res.status, body: body as T };
 }
+
+/** Same as jiraJson, for Confluence REST as the app. Needs the app installed in Confluence on the site. */
+export async function confluenceJson<T>(
+  path: ReturnType<typeof route>,
+  init: { method?: string; body?: unknown } = {},
+): Promise<{ status: number; body: T }> {
+  const res = await api.asApp().requestConfluence(path, {
+    method: init.method ?? "GET",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+  });
+  const text = await res.text();
+  let body: unknown = undefined;
+  try {
+    body = text ? JSON.parse(text) : undefined;
+  } catch {
+    body = text;
+  }
+  if (!res.ok) {
+    throw new JiraError(`${init.method ?? "GET"} ${path.value} → HTTP ${res.status}: ${text.slice(0, 500)}`, res.status);
+  }
+  return { status: res.status, body: body as T };
+}
