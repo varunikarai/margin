@@ -9,9 +9,10 @@ never covered. Jira refuses the change. The same swap on P-102, whose
 exchanger is rated 16 barg, goes through.
 
 > Built for Atlassian Codegeist 2026, Specialized Industries.
-> **Status: in development.** The Forge app runs on a Jira site today: five of
-> the six checks, the approval gate, the panel, the verdict history, Rovo and
-> MCP.
+> **Status: in development.** All six checks are in the engine. The Forge app
+> runs on a Jira site with checks C1, C2, C4 and C5, the approval gate, the
+> panel, the verdict history, Rovo and MCP; C3 and C6 go live with the next
+> deploy.
 
 **Install it:** [apps/forge/INSTALL.md](apps/forge/INSTALL.md). It works on a
 site with no setup: the app creates its project, six demo changes and the
@@ -19,7 +20,7 @@ approval check.
 
 ## What works today
 - **Engine:** typed physical units (adding a pressure to a length is an
-  error), a pure `evaluate(change, plant)` and checks C1 to C5. Every
+  error), a pure `evaluate(change, plant)` and checks C1 to C6. Every
   result carries its inputs, units, sources and each arithmetic step.
 - **Approval gate:** a Jira workflow validator refuses a BLOCK or NEEDS_DATA
   change on every transition into Done and shows the arithmetic. It fails
@@ -30,7 +31,7 @@ approval check.
   be replayed.
 - **Agents:** a Rovo skill and two MCP tools (`check_change`,
   `explain_verdict`) that pass on the engine's verdict unchanged.
-- **Tests:** 121 engine, 145 Forge app and 93 independent Python verifier
+- **Tests:** 136 engine, 145 Forge app and 94 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
@@ -49,7 +50,7 @@ pytest -q verification         # independent Python verifiers
 | C3 | Setpoint ordering | Do operating, alarm, trip, relief set and design pressure still sit in the right order? |
 | C4 | Temporary-change clock | Has a temporary change outlived its expiry? |
 | C5 | Relief basis | Does the change create an overpressure case the relief study never covered? |
-| C6 | Trapped-liquid thermal expansion *(planned)* | Can heated, blocked-in liquid overpressure a line? |
+| C6 | Trapped-liquid thermal expansion | Can heated, blocked-in liquid overpressure a line? |
 
 The physics behind each check, with derivations, assumptions and limits:
 [docs/ENGINEERING-BASIS.md](docs/ENGINEERING-BASIS.md).
