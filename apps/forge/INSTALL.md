@@ -30,8 +30,9 @@ Margin's setup runs once, right after the install, as the app:
 
 1. **Project.** It looks for a project with key `MOC`. If there is none, it
    creates **Plant Changes** (key `MOC`): company-managed, Kanban, led by the
-   admin who installed the app. If Jira refuses the software template it uses
-   the business task-tracking template instead.
+   admin who installed the app. If another project already has that name it
+   is called *Plant Changes (MOC)*. If Jira refuses the software template it
+   uses the business task-tracking template instead.
 2. **Demo changes.** It creates six work items in that project, one per outcome
    (BLOCK, NEEDS_MOC, PASS, NEEDS_DATA and an overdue temporary change), each
    with its proposed change in the `margin.change` property. Their keys are
@@ -70,7 +71,8 @@ the old version on a site until an admin accepts it. A fresh install already
 has it. On a site that installed Margin before the history was added:
 
 - **Installation link:** admin.atlassian.com → **Apps** → **Sites** → *your
-  site* → **Connected apps** → **Margin** → review and accept the update.
+  site* → **Connected apps** → **View app details** on Margin, then review and
+  accept the update offered there.
 - **From source:** `forge install --upgrade --site <your-site>.atlassian.net --product jira -e development`.
 
 Accepting the update runs setup again. It reuses the project and the six demo
@@ -83,7 +85,8 @@ such as Claude Code. Atlassian keeps an app's MCP tools off on every site
 until an admin turns them on:
 
 admin.atlassian.com → **Apps** → **Sites** → *your site* → **Connected apps** →
-**Margin** → **Tools** → *Expose tools to MCP-compatible apps* → **Enable tools**.
+**View app details** on Margin → **Details** tab → **Tools** section →
+*Expose tools to MCP-compatible apps* → **Enable tools**.
 
 Turn the tools on before you connect the app to Confluence. Doing it the other
 way round can leave the tools refused with "not allowed to expose its tools".
@@ -91,16 +94,22 @@ way round can leave the tools refused with "not allowed to expose its tools".
 ## 5. Uninstall
 
 admin.atlassian.com → **Apps** → **Sites** → *your site* → **Connected apps**
-→ **Margin** → **Uninstall** (from source: `forge uninstall`).
+→ **View app details** on Margin → **Uninstall** (top right). From source:
+`forge uninstall`. (Jira's own *Manage apps* page now only points to
+admin.atlassian.com.)
 
 What goes and what stays:
 
 - **Goes:** the verdict history. Forge keeps an uninstalled app's storage
   only for a limited period, and a reinstall is a new installation with a new,
   empty history.
-- **Stays:** the project, its work items, each item's `margin.change`, and the
-  `margin.demo` record of the demo items. Margin never deletes anything on your
-  site. Delete the project yourself if you no longer want it.
+- **Stays:** the project, its work items, each item's `margin.change`, the
+  `margin.demo` record of the demo items, and the *Margin design-limit check*
+  on the workflow's Done transitions. Margin never deletes anything on your
+  site. If you are not reinstalling, remove the check from the workflow
+  (*Project settings → Workflows*, edit the workflow, the transition into
+  Done → *Rules*) and delete the project if you no longer want it.
 
-Reinstalling finds the same project and the same six demo items: no second
-project and no duplicate items.
+Reinstalling finds the same project, the same six demo items and the check
+already on the workflow: no second project, no duplicate items, no second
+check.
