@@ -1,6 +1,9 @@
 /**
- * The two demo changes the gate runs on. Same edit, two pumps: P-101 feeds
- * E-101 (design 10.0 barg), P-102 feeds E-102 (design 16.0 barg).
+ * The demo changes seeded on install: six realistic requests on the demo
+ * plant, each landing on a different outcome, so a reviewer sees the engine
+ * decide rather than one scripted path. P-101 feeds E-101 (design 10.0 barg),
+ * P-102 feeds E-102 (design 16.0 barg). Expected verdicts are pinned in
+ * test/demo.test.ts.
  */
 
 export interface DemoChange {
@@ -24,5 +27,49 @@ export const DEMO_CHANGES: DemoChange[] = [
     description:
       "Same impeller change on P-102, which feeds E-102 (design 16 barg). Margin checks the change against the design limits of the equipment downstream.",
     change: { assetTag: "P-102", type: "permanent", newSpec: { impellerDiameter: { value: 260, unit: "mm" } } },
+  },
+  {
+    slot: "change-3",
+    summary: "P-101: replacement impeller from a new supplier (240 mm, same spec)",
+    description:
+      "Logged as like-for-like: a 240 mm impeller from a different supplier. Margin checks whether every design-relevant value matches the specification.",
+    change: {
+      assetTag: "P-101",
+      type: "permanent",
+      newSpec: { impellerDiameter: { value: 240, unit: "mm" }, supplier: "Acme Pumps" },
+    },
+  },
+  {
+    slot: "change-4",
+    summary: "P-101: 260 mm impeller, vendor curve attached (shutoff head 100 m)",
+    description:
+      "The P-101 impeller change again, now with the vendor's curve for the 260 mm impeller (shutoff head 100 m) instead of an estimate.",
+    change: {
+      assetTag: "P-101",
+      type: "permanent",
+      newSpec: {
+        impellerDiameter: { value: 260, unit: "mm" },
+        shutoffHead: { value: 100, unit: "m", source: "VENDOR", ref: "vendor curve, 260 mm impeller" },
+      },
+    },
+  },
+  {
+    slot: "change-5",
+    summary: "E-101: temporary hose bypass (approved until 2026-12-01)",
+    description:
+      "A temporary bypass around E-101 approved for a limited period. Margin checks whether the change is still inside the time it was approved for.",
+    change: {
+      assetTag: "E-101",
+      type: "temporary",
+      expiry: "2026-12-01",
+      newSpec: { notes: "temporary hose bypass around E-101" },
+    },
+  },
+  {
+    slot: "change-6",
+    summary: "P-101: replace impeller 240 mm → 245 mm",
+    description:
+      "A smaller step on P-101. With no vendor curve for 245 mm, the shutoff head is an estimate, and the result lands close to E-101's design pressure.",
+    change: { assetTag: "P-101", type: "permanent", newSpec: { impellerDiameter: { value: 245, unit: "mm" } } },
   },
 ];

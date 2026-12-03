@@ -45,7 +45,7 @@ beforeEach(() => {
 });
 
 describe("seedDemoChanges", () => {
-  it("creates both demo items on a first install and records them on the project", async () => {
+  it("creates every demo item on a first install and records them on the project", async () => {
     let n = 3;
     h.responder.fn = (method, path) => {
       if (path.endsWith("/properties/margin.demo") && method === "GET") throw new JiraError("missing", 404);
@@ -53,31 +53,35 @@ describe("seedDemoChanges", () => {
       return {};
     };
     const keys = await seedDemoChanges(project);
-    expect(keys).toEqual({ "change-1": "MOC-3", "change-2": "MOC-4" });
+    expect(keys).toEqual({ "change-1": "MOC-3", "change-2": "MOC-4", "change-3": "MOC-5", "change-4": "MOC-6", "change-5": "MOC-7", "change-6": "MOC-8" });
     const created = calls.filter((c) => c.path === "/rest/api/3/issue");
-    expect(created).toHaveLength(2);
+    expect(created).toHaveLength(6);
     expect((created[0]!.body as { fields: { issuetype: { id: string } } }).fields.issuetype.id).toBe("2");
     expect(calls.find((c) => c.method === "PUT" && c.path.endsWith("margin.demo"))?.body).toEqual(keys);
-    expect(calls.filter((c) => c.path.startsWith("property"))).toHaveLength(2);
+    expect(calls.filter((c) => c.path.startsWith("property"))).toHaveLength(6);
   });
 
-  it("reuses the recorded items on a reinstall and recreates only a deleted one", async () => {
+  it("reuses the recorded items on a reinstall, recreates a deleted one and adds new slots", async () => {
+    let n = 20;
     h.responder.fn = (method, path) => {
       if (path.endsWith("/properties/margin.demo") && method === "GET") return { value: { "change-1": "MOC-3", "change-2": "MOC-4" } };
       if (path.startsWith("/rest/api/3/issue/MOC-4")) throw new JiraError("gone", 404);
-      if (path === "/rest/api/3/issue" && method === "POST") return { key: "MOC-7" };
+      if (path === "/rest/api/3/issue" && method === "POST") return { key: `MOC-${n++}` };
       return {};
     };
     const keys = await seedDemoChanges(project);
-    expect(keys).toEqual({ "change-1": "MOC-3", "change-2": "MOC-7" });
-    expect(calls.filter((c) => c.path === "/rest/api/3/issue")).toHaveLength(1);
+    // change-1 reused, change-2 (deleted) recreated, change-3..6 (new slots) created.
+    expect(keys["change-1"]).toBe("MOC-3");
+    expect(keys["change-2"]).toBe("MOC-20");
+    expect(Object.keys(keys)).toHaveLength(6);
+    expect(calls.filter((c) => c.path === "/rest/api/3/issue")).toHaveLength(5);
   });
 
   it("rewrites the change on every run so an upgrade restores the demo inputs", async () => {
     h.responder.fn = (method, path) => (path.endsWith("margin.demo") && method === "GET" ? { value: { "change-1": "MOC-3", "change-2": "MOC-4" } } : {});
     await seedDemoChanges(project);
     const writes = calls.filter((c) => c.path.startsWith("property"));
-    expect(writes.map((w) => (w.body as { assetTag: string }).assetTag)).toEqual(["P-101", "P-102"]);
+    expect(writes.map((w) => (w.body as { assetTag: string }).assetTag)).toEqual(["P-101", "P-102", "P-101", "P-101", "E-101", "P-101"]);
   });
 
   it("refuses a project with only sub-task types", async () => {
