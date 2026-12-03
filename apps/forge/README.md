@@ -15,7 +15,7 @@ design limit is exceeded, showing the arithmetic.
 | `action` | `explain_verdict` | Plain-language explanation of a work item's result from a fixed template (no language model), next to the same verdict fields. |
 | `rovo:skill` | `review-plant-change` | Procedure for an agent: call `check_change`, relay the verdict and arithmetic exactly. |
 | `rovo:mcp` | `margin-mcp` | Exposes `check_change` and `explain_verdict` to external MCP clients. |
-| `trigger` (install, upgrade) | `margin-setup` | Seeds the two demo changes in project `MOC` and attaches the validator to every transition into a Done status. |
+| `trigger` (install, upgrade) | `margin-setup` | Finds project `MOC` or creates it, seeds the six demo changes and attaches the validator to every transition into a Done status. |
 
 Every run of the engine on a work item (validator, panel save, re-check, a new
 version of the change seen by the panel, `check_change` or `explain_verdict` by
@@ -118,10 +118,12 @@ version until a site admin accepts the update (in development,
 A new deploy that changes the entity indexes cannot be installed until Forge
 has finished indexing (`forge storage entities indexes list -e development`).
 
-On install the app looks for a company-managed project with key `MOC` (set the
-`MARGIN_PROJECT_KEY` variable to use another), creates the two demo work items
-and attaches the validator to its workflow. Check `forge logs` for the
-`setup:` lines.
+On install the app looks for a project with key `MOC` (set the
+`MARGIN_PROJECT_KEY` variable to use another). If there is none it creates a
+company-managed one named *Plant Changes*, led by the admin in the install or
+upgrade event. It then creates the six demo work items and attaches the
+validator to the workflow. Check `forge logs` for the `setup:` lines. For a
+site admin installing cold, see [INSTALL.md](INSTALL.md).
 
 In a development environment, `forge variables set -e development MARGIN_SELFTEST on`
 makes the install also try both approvals as the app and log Jira's answers.
@@ -129,6 +131,6 @@ makes the install also try both approvals as the app and log Jira's answers.
 ### MCP
 
 The MCP server is off by default, per app and per site. A site admin enables it:
-admin.atlassian.com → Apps → Sites → *site* → Connected apps → Margin → Tools →
-"Expose tools to MCP-compatible apps" → Enable tools. Enable tools before
+admin.atlassian.com → Apps → Sites → *site* → Connected apps → View app details
+on Margin → Details → Tools → "Expose tools to MCP-compatible apps" → Enable tools. Enable tools before
 connecting the app to Confluence.

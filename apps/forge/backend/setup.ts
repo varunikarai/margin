@@ -1,6 +1,8 @@
 /**
  * Runs when the app is installed or upgraded on a site (lifecycle trigger).
  *
+ * 0. Finds the MOC project, or creates it (company-managed, led by the admin
+ *    who installed or upgraded the app) on a site that has none.
  * 1. Seeds the two demo changes as work items in the MOC project, each with
  *    its proposed change in the `margin.change` property.
  * 2. Attaches the Margin validator to every transition into a DONE status in
@@ -9,6 +11,7 @@
  *    both demo items as the app and logs what Jira answered: the gate check.
  *
  * Every step logs and carries on; a failure here never breaks the install.
+ * Nothing here deletes anything, so a reinstall reuses the project and items.
  * The project key defaults to MOC (set MARGIN_PROJECT_KEY to change it).
  */
 
@@ -171,14 +174,94 @@ export async function selfTest(keys: Record<string, string>): Promise<void> {
   }
 }
 
+export const PROJECT_NAME = "Plant Changes";
+
+/** Company-managed templates, in order of preference. Kanban gives the simplified workflow the validator is attached to. */
+export const PROJECT_TEMPLATES = [
+  { projectTypeKey: "software", projectTemplateKey: "com.pyxis.greenhopper.jira:gh-simplified-kanban-classic" },
+  { projectTypeKey: "business", projectTemplateKey: "com.atlassian.jira-core-project-templates:jira-core-simplified-task-tracking" },
+] as const;
+
+interface LifecycleEvent {
+  eventType?: string;
+  /** Set on avi:forge:installed:app. */
+  installerAccountId?: string;
+  /** Set on avi:forge:upgraded:app. */
+  upgraderAccountId?: string;
+}
+
+async function readProject(key: string): Promise<Project | undefined> {
+  try {
+    return (await jiraJson<Project>(route`/rest/api/3/project/${key}`)).body;
+  } catch (e) {
+    if (e instanceof JiraError && e.status === 404) return undefined;
+    throw e;
+  }
+}
+
+/**
+ * Return the project, creating it when the site has none. The lead is the
+ * admin named in the lifecycle event (only an admin can install or upgrade an
+ * app); with no admin named, nothing is created. Needs manage:jira-configuration
+ * and the Administer Jira permission, which the app already has to edit workflows.
+ */
+export async function findOrCreateProject(key: string, event: LifecycleEvent): Promise<Project> {
+  const found = await readProject(key);
+  if (found) return found;
+
+  const lead = event.installerAccountId ?? event.upgraderAccountId;
+  if (!lead) {
+    throw new Error(
+      `project ${key} does not exist and the event names no admin account to lead it. ` +
+        `Create a company-managed project with key ${key}, then reinstall Margin (see INSTALL.md).`,
+    );
+  }
+
+  // Project names are unique on a site too; if another project already has
+  // the name, the key makes it unique.
+  const names = [PROJECT_NAME, `${PROJECT_NAME} (${key})`];
+  const refusals: string[] = [];
+  for (const template of PROJECT_TEMPLATES) {
+    for (const name of names) {
+      try {
+        await jiraJson(route`/rest/api/3/project`, {
+          method: "POST",
+          body: {
+            key,
+            name,
+            description: "Plant changes checked by Margin against recorded design limits before approval.",
+            leadAccountId: lead,
+            assigneeType: "UNASSIGNED",
+            ...template,
+          },
+        });
+        console.log(`setup: created project ${key} "${name}" (${template.projectTypeKey}, company-managed), lead ${lead}`);
+        const project = await readProject(key);
+        if (!project) throw new Error(`project ${key} was created but cannot be read back`);
+        return project;
+      } catch (e) {
+        if (!(e instanceof JiraError && e.status === 400)) throw e;
+        refusals.push(`${template.projectTypeKey} "${name}": ${e.message}`);
+        if (!e.message.includes("projectName")) break; // refused for another reason: try the next template
+      }
+    }
+  }
+  throw new Error(
+    `could not create project ${key}: ${refusals.join(" | ")}. ` +
+      `If the key is taken by a project in the trash, restore or purge it; otherwise create a company-managed project ` +
+      `with key ${key} by hand and reinstall Margin (see INSTALL.md).`,
+  );
+}
+
 export async function run(event: unknown): Promise<void> {
   const key = projectKey();
-  console.log(`setup: ${JSON.stringify((event as { eventType?: string })?.eventType ?? "lifecycle")} for project ${key}`);
+  const ev = (event ?? {}) as LifecycleEvent;
+  console.log(`setup: ${JSON.stringify(ev.eventType ?? "lifecycle")} for project ${key}`);
   let project: Project;
   try {
-    project = (await jiraJson<Project>(route`/rest/api/3/project/${key}`)).body;
+    project = await findOrCreateProject(key, ev);
   } catch (e) {
-    console.error(`setup: project ${key} not found or not readable: ${e instanceof Error ? e.message : String(e)}`);
+    console.error(`setup: ${e instanceof Error ? e.message : String(e)}`);
     return;
   }
 

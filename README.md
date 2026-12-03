@@ -9,32 +9,36 @@ never covered. Jira refuses the change. The same swap on P-102, whose
 exchanger is rated 16 barg, goes through.
 
 > Built for Atlassian Codegeist 2026, Specialized Industries.
-> **Status: in development** (updated 2026-12-03). The engine runs four of
-> the six checks, and the Forge app is live on our demo site.
+> **Status: in development.** The Forge app runs on a Jira site today: four of
+> the six checks, the approval gate, the panel, the verdict history, Rovo and
+> MCP.
+
+**Install it:** [apps/forge/INSTALL.md](apps/forge/INSTALL.md). It works on a
+site with no setup: the app creates its project, six demo changes and the
+approval check.
 
 ## What works today
-- **Engine core:** typed physical units (adding a pressure to a length is an
-  error), pure `evaluate(change, plant)` with one evaluation time shared by
-  every check.
-- **Checks in the engine:** C1 replacement in kind, C2 pump shutoff pressure,
-  C4 temporary-change clock, C5 relief basis. C3 and C6 are not written yet.
-  Missing data is NEEDS_DATA, never a guess, and every arithmetic step is
-  recorded.
-- **Forge app** ([`apps/forge`](apps/forge)):
-  - a workflow validator that refuses approval on BLOCK or NEEDS_DATA, with the
-    engine's arithmetic in the refusal;
-  - an issue panel with the verdict, value against limit, the arithmetic, a
-    form to propose a change, and the verdict history with replay, plus the
-    verdict in a context panel on every MOC work item;
-  - `check_change` and `explain_verdict` as Rovo actions with a Rovo skill, and
-    as MCP tools;
-  - an install trigger that seeds six demo changes covering every verdict.
-- **Tests on `main`** (CI, 2026-12-03): engine 98, Forge app 128, Python
-  verification 42, all passing.
+- **Engine:** typed physical units (adding a pressure to a length is an
+  error), a pure `evaluate(change, plant)` and checks C1, C2, C4 and C5. Every
+  result carries its inputs, units, sources and each arithmetic step.
+- **Approval gate:** a Jira workflow validator refuses a BLOCK or NEEDS_DATA
+  change on every transition into Done and shows the arithmetic. It fails
+  closed.
+- **Panel:** the verdict on every MOC work item, what to do next, a form to
+  propose a change, the arithmetic and the verdict history.
+- **Verdict history:** every run is stored with its inputs and hashes, and can
+  be replayed.
+- **Agents:** a Rovo skill and two MCP tools (`check_change`,
+  `explain_verdict`) that pass on the engine's verdict unchanged.
+- **Tests:** 98 engine, 135 Forge app and 42 independent Python verifier
+  tests, plus shared vectors and a differential run between the two.
 
 ```bash
 npm ci
-npm test
+npm test                       # engine + Forge app
+npm run typecheck
+pip install -r verification/requirements.txt
+pytest -q verification         # independent Python verifiers
 ```
 
 ## The checks
@@ -42,10 +46,10 @@ npm test
 |---|---|---|
 | C1 | Replacement in kind | Is this really like-for-like, or does it need change management? |
 | C2 | Pump shutoff pressure | Can the pump now push downstream equipment past its design pressure? |
-| C3 | Setpoint ordering | Do operating, alarm, trip, relief set and design pressure still sit in the right order? |
+| C3 | Setpoint ordering *(planned)* | Do operating, alarm, trip, relief set and design pressure still sit in the right order? |
 | C4 | Temporary-change clock | Has a temporary change outlived its expiry? |
 | C5 | Relief basis | Does the change create an overpressure case the relief study never covered? |
-| C6 | Trapped-liquid thermal expansion | Can heated, blocked-in liquid overpressure a line? |
+| C6 | Trapped-liquid thermal expansion *(planned)* | Can heated, blocked-in liquid overpressure a line? |
 
 The physics behind each check, with derivations, assumptions and limits:
 [docs/ENGINEERING-BASIS.md](docs/ENGINEERING-BASIS.md).
@@ -53,16 +57,14 @@ The physics behind each check, with derivations, assumptions and limits:
 ## Verified twice
 Every check has an author and an independent verifier. The verifier re-derives
 the formula and writes a separate implementation in Python. Both run the same
-vectors in [`test-vectors/`](test-vectors/), and a differential test feeds both
-thousands of random changes. Today C2 has its Python verifier; C1, C4 and C5
-are in the engine and their verifiers are still to come. See
-[verification/](verification/).
+vectors in [`test-vectors/`](test-vectors/), and a check is merged only when
+they agree. See [verification/](verification/).
 
 ## Repository
 | Path | What |
 |---|---|
 | [`packages/engine`](packages/engine) | Engine: contracts, units, checks |
-| [`apps/forge`](apps/forge) | Atlassian Forge app |
+| [`apps/forge`](apps/forge) | Atlassian Forge app ([install](apps/forge/INSTALL.md)) |
 | [`verification`](verification) | Independent Python verifiers |
 | [`test-vectors`](test-vectors) | Shared test vectors |
 | [`demo-plant`](demo-plant) | Demo plant seed data |
