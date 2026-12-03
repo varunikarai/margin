@@ -96,6 +96,7 @@ permissions:
     - read:jira-work
     - write:jira-work
     - manage:jira-configuration
+    - manage:jira-project
 app:
   runtime:
     name: nodejs24.x
