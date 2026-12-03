@@ -129,12 +129,19 @@ const CHECK_NAMES: Record<string, string> = {
   INPUT: "Input",
 };
 
-const FIELDS: { key: string; label: string }[] = [
-  { key: "impellerDiameterMm", label: "Impeller diameter (mm)" },
-  { key: "speedRpm", label: "Speed (rpm)" },
-  { key: "shutoffHeadM", label: "Vendor shutoff head (m)" },
-  { key: "suctionPressureMaxBarg", label: "Max suction pressure (barg)" },
-  { key: "densityMaxKgM3", label: "Max density (kg/m3)" },
+// Mirrors PROPOSAL_FIELDS in backend/core/proposal.ts (the frontend bundle does not import the backend).
+const PROTECTED_KINDS = ["vessel", "exchanger", "line"];
+const FIELDS: { key: string; label: string; kinds: string[] }[] = [
+  { key: "impellerDiameterMm", label: "Impeller diameter (mm)", kinds: ["pump"] },
+  { key: "speedRpm", label: "Speed (rpm)", kinds: ["pump"] },
+  { key: "shutoffHeadM", label: "Vendor shutoff head (m)", kinds: ["pump"] },
+  { key: "suctionPressureMaxBarg", label: "Max suction pressure (barg)", kinds: ["pump"] },
+  { key: "densityMaxKgM3", label: "Max density (kg/m3)", kinds: ["pump"] },
+  { key: "operatingPressureMaxBarg", label: "Max operating pressure (barg)", kinds: PROTECTED_KINDS },
+  { key: "alarmHighBarg", label: "High-pressure alarm, PAH (barg)", kinds: PROTECTED_KINDS },
+  { key: "tripHighHighBarg", label: "High-high trip, PAHH (barg)", kinds: PROTECTED_KINDS },
+  { key: "designPressureBarg", label: "Design pressure (barg)", kinds: PROTECTED_KINDS },
+  { key: "setPressureBarg", label: "Relief valve set pressure (barg)", kinds: ["psv"] },
 ];
 
 const TYPE_OPTIONS = [
@@ -204,7 +211,7 @@ const ChangeForm = ({
           <DatePicker id="margin-expiry" value={p.expiry} onChange={(d: string) => set("expiry", d)} />
         </Box>
       ) : null}
-      {FIELDS.map((f) => (
+      {FIELDS.filter((f) => f.kinds.includes(eq?.kind ?? "pump")).map((f) => (
         <Box key={f.key}>
           <Label labelFor={`margin-${f.key}`}>{f.label}</Label>
           <Textfield
