@@ -95,7 +95,7 @@ describe("setup on a site with no MOC project", () => {
   const full = { ...created, issueTypes: project.issueTypes };
 
   /** Jira as it looks on a cold site: no MOC until the app creates it. */
-  function coldSite(opts: { refuseSoftware?: boolean; refuseAll?: boolean } = {}) {
+  function coldSite(opts: { refuseSoftware?: boolean; refuseAll?: boolean; takenNames?: string[] } = {}) {
     let exists = false;
     let n = 1;
     h.responder.fn = (method, path, body) => {
@@ -104,7 +104,10 @@ describe("setup on a site with no MOC project", () => {
         return full;
       }
       if (path === "/rest/api/3/project" && method === "POST") {
-        const type = (body as { projectTypeKey: string }).projectTypeKey;
+        const { projectTypeKey: type, name } = body as { projectTypeKey: string; name: string };
+        if (opts.takenNames?.includes(name)) {
+          throw new JiraError(`POST /rest/api/3/project → HTTP 400: {"errors":{"projectName":"A project with that name already exists."}}`, 400);
+        }
         if (opts.refuseAll || (opts.refuseSoftware && type === "software")) throw new JiraError(`${type} refused`, 400);
         exists = true;
         return created;
@@ -152,6 +155,16 @@ describe("setup on a site with no MOC project", () => {
     expect(projectPosts()[1]!.body).toMatchObject({
       projectTemplateKey: "com.atlassian.jira-core-project-templates:jira-core-simplified-task-tracking",
     });
+    expect(issuePosts()).toHaveLength(6);
+  });
+
+  it("adds the key to the name when another project already has the name (found by hand on the dev site)", async () => {
+    coldSite({ takenNames: ["Plant Changes"] });
+    await run({ installerAccountId: "admin-1" });
+    expect(projectPosts().map((c) => [(c.body as { name: string }).name, (c.body as { projectTypeKey: string }).projectTypeKey])).toEqual([
+      ["Plant Changes", "software"],
+      ["Plant Changes (MOC)", "software"],
+    ]);
     expect(issuePosts()).toHaveLength(6);
   });
 

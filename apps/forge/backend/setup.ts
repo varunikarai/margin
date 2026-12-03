@@ -217,27 +217,33 @@ export async function findOrCreateProject(key: string, event: LifecycleEvent): P
     );
   }
 
+  // Project names are unique on a site too; if another project already has
+  // the name, the key makes it unique.
+  const names = [PROJECT_NAME, `${PROJECT_NAME} (${key})`];
   const refusals: string[] = [];
   for (const template of PROJECT_TEMPLATES) {
-    try {
-      await jiraJson(route`/rest/api/3/project`, {
-        method: "POST",
-        body: {
-          key,
-          name: PROJECT_NAME,
-          description: "Plant changes checked by Margin against recorded design limits before approval.",
-          leadAccountId: lead,
-          assigneeType: "UNASSIGNED",
-          ...template,
-        },
-      });
-      console.log(`setup: created project ${key} "${PROJECT_NAME}" (${template.projectTypeKey}, company-managed), lead ${lead}`);
-      const project = await readProject(key);
-      if (!project) throw new Error(`project ${key} was created but cannot be read back`);
-      return project;
-    } catch (e) {
-      if (!(e instanceof JiraError && e.status === 400)) throw e;
-      refusals.push(`${template.projectTypeKey}: ${e.message}`);
+    for (const name of names) {
+      try {
+        await jiraJson(route`/rest/api/3/project`, {
+          method: "POST",
+          body: {
+            key,
+            name,
+            description: "Plant changes checked by Margin against recorded design limits before approval.",
+            leadAccountId: lead,
+            assigneeType: "UNASSIGNED",
+            ...template,
+          },
+        });
+        console.log(`setup: created project ${key} "${name}" (${template.projectTypeKey}, company-managed), lead ${lead}`);
+        const project = await readProject(key);
+        if (!project) throw new Error(`project ${key} was created but cannot be read back`);
+        return project;
+      } catch (e) {
+        if (!(e instanceof JiraError && e.status === 400)) throw e;
+        refusals.push(`${template.projectTypeKey} "${name}": ${e.message}`);
+        if (!e.message.includes("projectName")) break; // refused for another reason: try the next template
+      }
     }
   }
   throw new Error(
