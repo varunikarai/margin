@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ChangeDataError, parseChange } from "../backend/core/change.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { loadPlant } from "../backend/core/plant.ts";
-import { MAX_MESSAGE_LENGTH, assess, inputProblem, refusalMessage } from "../backend/core/verdict.ts";
+import { MAX_MESSAGE_LENGTH, assess, inputProblem, nextStep, refusalMessage } from "../backend/core/verdict.ts";
 
 const demo = (slot: string) => DEMO_CHANGES.find((d) => d.slot === slot)!.change;
 
@@ -124,5 +124,24 @@ describe("refusalMessage", () => {
     const a = inputProblem("MOC-9", "?", new ChangeDataError("MOC-9 has no proposed change recorded"));
     expect(a).toMatchObject({ status: "NEEDS_DATA", allowed: false });
     expect(refusalMessage(a)).toContain("MOC-9 has no proposed change recorded");
+  });
+});
+
+describe("nextStep", () => {
+  const a = (slot: string) => assess(parseChange("MOC-1", demo(slot)), loadPlant(), new Date("2026-12-03T00:00:00Z"));
+
+  it("tells the approver what to do next for every verdict", () => {
+    expect(nextStep(a("change-5"))).toMatch(/end date/);
+    expect(nextStep(a("change-3"))).toMatch(/^Approval may proceed/);
+    expect(nextStep(a("change-1"))).toMatch(/^Do not approve\./);
+    expect(nextStep(a("change-1"))).toContain("vendor");
+    expect(nextStep(a("change-2"))).toMatch(/^Approval may proceed/);
+    expect(nextStep(inputProblem("MOC-1", "?", new Error("no change")))).toMatch(/^Record or correct the change/);
+  });
+
+  it("names the missing data for NEEDS_DATA", () => {
+    const nd = assess(parseChange("MOC-1", demo("change-6")), loadPlant(), new Date("2026-12-03T00:00:00Z"));
+    expect(nd.status).toBe("NEEDS_DATA");
+    expect(nextStep(nd)).toMatch(/^Add the missing data/);
   });
 });

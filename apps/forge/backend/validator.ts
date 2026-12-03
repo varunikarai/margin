@@ -4,14 +4,22 @@
  * The engine's verdict decides: PASS and NEEDS_MOC may proceed, BLOCK and
  * NEEDS_DATA are refused with the arithmetic. Anything unexpected (Jira
  * unreachable, a bug) also refuses: an unchecked change is never approved.
+ * Every run is stored in the item's verdict history, and an approval whose
+ * record cannot be stored is refused too: no approval without an audit record.
  */
 
-import { checkIssue } from "./check.ts";
+import { checkIssueAndRecord } from "./check.ts";
 import { refusalMessage } from "./core/verdict.ts";
 
 interface ValidatorEvent {
   issue: { key: string };
   transition?: { from?: { id: string }; to?: { id: string } };
+  atlassianId?: string;
+  user?: { accountId?: string };
+}
+
+interface InvocationContext {
+  principal?: { accountId?: string };
 }
 
 export interface ValidatorResult {
@@ -19,13 +27,31 @@ export interface ValidatorResult {
   errorMessage?: string;
 }
 
-export async function run(event: ValidatorEvent): Promise<ValidatorResult> {
+/** The person making the transition, from whichever field Jira sends it in. */
+export function transitioner(event: ValidatorEvent, context?: InvocationContext): string | undefined {
+  return event.atlassianId ?? event.user?.accountId ?? context?.principal?.accountId;
+}
+
+export async function run(event: ValidatorEvent, context?: InvocationContext): Promise<ValidatorResult> {
   const key = event?.issue?.key;
   if (!key) return { result: false, errorMessage: "Margin: no work item in the transition event, so no check ran." };
   try {
-    const a = await checkIssue(key, "app");
-    console.log(`validator ${key} ${event.transition?.from?.id ?? "?"}->${event.transition?.to?.id ?? "?"}: ${a.status} (${a.headline})`);
-    return a.allowed ? { result: true } : { result: false, errorMessage: refusalMessage(a) };
+    const accountId = transitioner(event, context);
+    const transition = { from: event.transition?.from?.id, to: event.transition?.to?.id };
+    const { assessment: a, recordError } = await checkIssueAndRecord(key, "app", {
+      surface: "validator",
+      who: accountId ? { accountId } : {},
+      transition,
+    });
+    console.log(`validator ${key} ${transition.from ?? "?"}->${transition.to ?? "?"}: ${a.status} (${a.headline})${recordError ? " [not recorded]" : ""}`);
+    if (!a.allowed) return { result: false, errorMessage: refusalMessage(a) };
+    if (recordError) {
+      return {
+        result: false,
+        errorMessage: `Margin: ${a.status}, but the verdict could not be stored in the history (${recordError}). The approval is refused until it can be recorded; try again.`,
+      };
+    }
+    return { result: true };
   } catch (err) {
     console.error(`validator ${key}: check failed: ${err instanceof Error ? err.stack : String(err)}`);
     return {

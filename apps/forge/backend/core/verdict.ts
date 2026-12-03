@@ -143,7 +143,7 @@ export function assess(change: Change, plant: Equipment[], now?: Date): Assessme
  * The answer when the input itself is unusable (no change recorded, malformed
  * JSON, a physically impossible value). Never a pass.
  */
-export function inputProblem(changeId: string, assetTag: string, err: unknown): Assessment {
+export function inputProblem(changeId: string, assetTag: string, err: unknown, now: Date = new Date()): Assessment {
   const msg = err instanceof Error ? err.message : String(err);
   return {
     changeId,
@@ -154,7 +154,7 @@ export function inputProblem(changeId: string, assetTag: string, err: unknown): 
     limits: [],
     checks: [{ checkId: "INPUT", status: "NEEDS_DATA", arithmetic: [msg], notes: [], estimate: false, formulaVersion: "" }],
     engineVersion: "",
-    computedAt: new Date().toISOString(),
+    computedAt: now.toISOString(),
   };
 }
 
@@ -177,4 +177,30 @@ export function refusalMessage(a: Assessment): string {
   if (a.engineVersion) lines.push(`Engine ${a.engineVersion}. Open the Margin panel for the full trace.`);
   const text = lines.join("\n");
   return text.length <= MAX_MESSAGE_LENGTH ? text : `${text.slice(0, MAX_MESSAGE_LENGTH - 1)}…`;
+}
+
+/**
+ * One line for the approver: what to do now. Worded from the verdict and the
+ * check that decided it, never from anything the engine did not say.
+ */
+export function nextStep(a: Assessment): string {
+  const worst = a.checks.filter((c) => c.status === a.status);
+  const ids = new Set(worst.map((c) => c.checkId));
+  switch (a.status) {
+    case "BLOCK":
+      if (ids.has("C4")) {
+        return "Do not approve. The temporary change is past its approved end date: take it out, or renew it through a new MOC with a new end date.";
+      }
+      if (worst.some((c) => c.estimate)) {
+        return "Do not approve. Change the proposal so it stays below the limit, or attach the vendor curve's shutoff head (the estimate is conservative), then save it again in the Margin panel.";
+      }
+      return "Do not approve. Change the proposal so it stays below the limit, or take the limit itself through a design review, then save it again in the Margin panel.";
+    case "NEEDS_DATA":
+      if (ids.has("INPUT")) return "Record or correct the change in the Margin panel (Edit change); it is checked again when saved.";
+      return "Add the missing data in the Margin panel (for example the vendor shutoff head), then save; it is checked again when saved.";
+    case "NEEDS_MOC":
+      return "Approval may proceed: this work item is the MOC review for a change that is not like for like. The result stays in the history.";
+    case "PASS":
+      return "Approval may proceed: every limit checked holds.";
+  }
 }

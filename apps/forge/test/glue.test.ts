@@ -2,18 +2,24 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // The Jira calls are the only I/O; everything else runs for real (engine included).
 vi.mock("../backend/jira.ts", () => ({ readChangeProperty: vi.fn() }));
+// The history store is the other I/O: an in-memory stand-in records what would be stored.
+vi.mock("../backend/store.ts", () => ({ saveRecord: vi.fn() }));
 
 import { readChangeProperty } from "../backend/jira.ts";
+import { saveRecord } from "../backend/store.ts";
 import { run as validate } from "../backend/validator.ts";
 import { changeFromInputs, checkChange } from "../backend/action.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 
 const read = vi.mocked(readChangeProperty);
+const save = vi.mocked(saveRecord);
 const change = (slot: string) => DEMO_CHANGES.find((d) => d.slot === slot)!.change;
 const event = (key: string) => ({ issue: { key }, transition: { from: { id: "10032" }, to: { id: "10002" } } });
 
 beforeEach(() => {
   read.mockReset();
+  save.mockReset();
+  save.mockResolvedValue(undefined);
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -69,6 +75,41 @@ describe("workflow validator", () => {
   });
 });
 
+describe("verdict history from the validator", () => {
+  it("records every transition check: who, which transition, the input, the plant data and the result", async () => {
+    read.mockResolvedValue(change("change-1"));
+    await validate({ ...event("MOC-3"), atlassianId: "acc-approver" });
+    expect(save).toHaveBeenCalledTimes(1);
+    const [rec, plant] = save.mock.calls[0]!;
+    expect(rec).toMatchObject({
+      issueKey: "MOC-3",
+      surface: "validator",
+      actor: { accountId: "acc-approver" },
+      transition: { from: "10032", to: "10002" },
+      change: change("change-1"),
+      status: "BLOCK",
+      allowed: false,
+    });
+    expect(plant.length).toBeGreaterThan(0);
+  });
+
+  it("refuses an approval it cannot record: no approval without an audit record", async () => {
+    read.mockResolvedValue(change("change-2"));
+    save.mockRejectedValue(new Error("storage unavailable"));
+    const r = await validate(event("MOC-4"));
+    expect(r.result).toBe(false);
+    expect(r.errorMessage).toContain("could not be stored in the history (storage unavailable)");
+  });
+
+  it("still refuses a BLOCK with the arithmetic when the record cannot be stored", async () => {
+    read.mockResolvedValue(change("change-1"));
+    save.mockRejectedValue(new Error("storage unavailable"));
+    const r = await validate(event("MOC-3"));
+    expect(r.result).toBe(false);
+    expect(r.errorMessage).toMatch(/^Margin: BLOCK\./);
+  });
+});
+
 describe("check_change action / MCP tool", () => {
   it("maps inputs to a newSpec with units, numeric strings included", () => {
     expect(changeFromInputs({ assetTag: "P-101", impellerDiameterMm: "260" as never, shutoffHeadM: 120 })).toEqual({
@@ -100,6 +141,18 @@ describe("check_change action / MCP tool", () => {
     const out = await checkChange({ issueKey: " MOC-3 " });
     expect(out).toMatchObject({ verdict: "BLOCK" });
     expect(read).toHaveBeenCalledWith("MOC-3", "user");
+    expect(save.mock.calls[0]![0]).toMatchObject({ issueKey: "MOC-3", surface: "check_change", status: "BLOCK" });
+  });
+
+  it("records the caller of a check by key when the invocation names them", async () => {
+    read.mockResolvedValue(change("change-1"));
+    await checkChange({ issueKey: "MOC-3" }, { principal: { accountId: "acc-agent-user" } });
+    expect(save.mock.calls[0]![0].actor).toEqual({ accountId: "acc-agent-user" });
+  });
+
+  it("does not record a direct what-if check (no work item)", async () => {
+    await checkChange({ assetTag: "P-101", impellerDiameterMm: 260 });
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("answers NEEDS_DATA when no values are given", async () => {
