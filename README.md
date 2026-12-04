@@ -89,7 +89,7 @@ it and fails if this page or that sentence drifts.
 | [`verification`](verification) | Independent Python verifiers |
 | [`test-vectors`](test-vectors) | Shared test vectors |
 | [`demo-plant`](demo-plant) | The 50-item demo plant, its generator, 40 demo changes and the measurement |
-| [`docs`](docs) | Engineering basis, architecture |
+| [`docs`](docs) | [Engineering basis](docs/ENGINEERING-BASIS.md), [architecture](docs/ARCHITECTURE.md), [Teamwork Graph queries](docs/TEAMWORK-GRAPH.md), [measured results](docs/MEASURED.md) |
 
 ## Team
 Aeshvarya Awasthi (Chemical Engineering) and Varunika Rai (Engineering

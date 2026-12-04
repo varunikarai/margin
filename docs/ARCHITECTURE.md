@@ -1,34 +1,117 @@
 # Architecture
 
+Margin is one pure engine and several Jira surfaces that call it the same way.
+Every surface goes through `checkRaw` (parse the change, run the engine, word
+the verdict), so the validator, the panel, Rovo and MCP can never disagree.
+
 ```mermaid
 flowchart LR
-  WI[Jira work item<br/>plant change] --> R[Forge resolver]
-  DS[(Forge SQL<br/>equipment, limits,<br/>relief basis, audit)] --> R
-  R --> E{{Engine<br/>pure function}}
-  E --> V[Verdict + arithmetic]
-  V --> P[Issue panel<br/>gauge + the maths]
-  V --> WV[Workflow validator<br/>blocks Approve / Start-up]
-  V --> A[Rovo agent<br/>explains, drafts MOC package]
-  V --> M[rovo:mcp tools<br/>Claude Code, Claude Desktop]
-  TWG[Teamwork Graph<br/>history, datasheets] --> P
-  V --> AU[(Audit record)]
+  subgraph Jira
+    WI[MOC work item<br/>property margin.change]
+    WV[Workflow validator<br/>transitions into Done]
+    PN[Issue panel and<br/>context panel]
+    AP[Admin page<br/>equipment register]
+  end
+  subgraph Agents
+    RV[Rovo skill + actions]
+    MCP[rovo:mcp tools<br/>check_change, explain_verdict,<br/>draft_moc_package]
+  end
+  WI --> CK
+  WV --> CK
+  PN --> CK
+  RV --> CK
+  MCP --> CK
+  PS[(Plant data<br/>bundled demo plant, or<br/>Forge SQL register)] --> CK
+  CK[check.ts<br/>checkRaw] --> E{{Engine<br/>evaluate, pure}}
+  E --> AS[Assessment<br/>verdict, limits, arithmetic, maths]
+  AS --> H[(Verdict history<br/>Custom Entity Store)]
+  AS --> PKG[MOC package<br/>Confluence page]
+  AP --> PS
+  TWG[Teamwork Graph<br/>equipment history] --> PN
 ```
 
 ## Principles
-- **The engine decides, nothing else does.** `evaluate(change, plant)` is a
-  pure TypeScript function: no I/O, no language model. The agent and the MCP
-  tools only explain and draft.
-- **Every number is traceable.** Each result carries its inputs with units and
-  sources, the formula, the formula version and every arithmetic step.
+- **The engine decides, nothing else does.** `evaluate(change, plant, config,
+  checks, now)` in `packages/engine` is a pure TypeScript function: no I/O, no
+  clock of its own, no language model. Rovo and the MCP tools pass its verdict
+  on unchanged; `explain_verdict` restates it from a fixed template.
+- **Fail closed.** Missing, malformed or contradictory data gives NEEDS_DATA,
+  never PASS. The validator refuses when it cannot run the check, and refuses
+  an approval it cannot record in the history. A half-finished register import
+  makes every check refuse until an import completes.
+- **Every number is traceable.** Each check result carries its inputs with
+  units, sources (VENDOR, DATASHEET, ESTIMATE, USER) and references, the
+  formula and its version, every arithmetic step and the citations. The panel
+  shows all of it ("show the maths").
 - **Two implementations, one truth.** Shared JSON vectors in `test-vectors/`
-  bind the TypeScript engine and the independent Python verifiers.
+  bind the TypeScript engine and the independent Python verifiers in
+  `verification/`, which also run a differential test against the engine.
+
+## The engine
+| Status | Meaning | Approval gate |
+|---|---|---|
+| PASS | Inside every limit checked | proceeds |
+| NEEDS_MOC | Not a replacement in kind, so it needs MOC review (this work item is that review) | proceeds |
+| NEEDS_DATA | A limit could not be confirmed with the data on record | refused |
+| BLOCK | A limit is exceeded, or protection is out of order | refused |
+
+Six checks, each with its basis in [ENGINEERING-BASIS.md](ENGINEERING-BASIS.md):
+C1 replacement in kind, C2 pump shutoff pressure against downstream design,
+C3 protection layer order, C4 temporary change clock, C5 relief basis,
+C6 trapped-liquid thermal expansion. The verdict is the most severe status
+among the checks that apply (BLOCK, then NEEDS_DATA, NEEDS_MOC, PASS).
+
+## One check, end to end
+1. The change lives on the work item as JSON in the issue property
+   `margin.change` (written by the panel form, the Rovo action or the MCP
+   tool, always through `parseChange`).
+2. `check.ts` reads it, loads the plant through `getPlant()` and calls
+   `checkRaw`, which returns an `Assessment`: status, whether approval may
+   proceed, a headline, the limits for the gauges, and one line per check.
+3. The run is stored as a verdict record, with hashes of the change and the
+   plant data, the engine and formula versions, so it can be replayed later
+   and an approval can be flagged when the change or the plant changed since.
+4. Each surface words the same Assessment: Jira's refusal message, the panel,
+   the Rovo and MCP answer, or the MOC package page.
+
+## Where data lives
+| Data | Store | Written by |
+|---|---|---|
+| Proposed change | Issue property `margin.change` | panel form, Rovo / MCP `check_change` |
+| Plant data (default) | `demo-plant/plant.json`, bundled into the app | `demo-plant/build_plant.py` |
+| Plant data (`MARGIN_PLANT_SOURCE=sql`) | Forge SQL table `equipment`, plus a register state in `@forge/kvs` (ready or importing, with the plant hash) | seeded at install; replaced from the admin page's CSV import |
+| Verdict history | Custom Entity Store entity `verdict`, indexed by work item and time; each plant data set once under `plant:<sha256>` | every engine run on a work item (only the app can write it) |
+| MOC package | Confluence page per change, linked from the item | panel button, `draft_moc_package` |
+| Equipment history | read live from the Teamwork Graph, as the viewing user | nothing (seeded demo records at install) |
+
+## Install and setup
+On install or upgrade, `setup.ts` finds or creates the MOC project, seeds six
+demo changes and the plant records around them (incident items, links, a
+datasheet page per equipment), and attaches the validator to every transition
+into a Done status in that project's workflows. With `MARGIN_PLANT_SOURCE=sql`
+it first seeds the SQL register from the demo plant. Every step logs and carries
+on; nothing is deleted, so a reinstall reuses what is there. See
+[apps/forge/INSTALL.md](../apps/forge/INSTALL.md).
+
+## Who acts as whom
+- The validator reads the change as the app, and records who made the
+  transition with the verdict.
+- Teamwork Graph reads always run as the viewing user, so the history shows
+  only what that person may see.
+- The MOC package is written as the user, and as the app only when
+  Confluence refuses the person (the page holds engine output only).
+- Only the admin page can call the register resolver, and Jira shows that
+  page to Jira administrators only.
 
 ## Layout
 | Path | What |
 |---|---|
-| `packages/engine` | Contracts, typed units, checks, `evaluate()` |
-| `apps/forge` | Forge app: manifest, resolvers, UI, Rovo, MCP, workflow |
-| `verification` | Independent Python verifiers |
-| `test-vectors` | Shared vectors |
-| `demo-plant` | Seed data for the demo site |
-| `docs` | Engineering basis, architecture, install and test guides |
+| `packages/engine` | Contracts, typed units, the six checks, `evaluate()` |
+| `apps/forge/backend/core` | Pure app logic: parsing, verdict wording, history and replay, maths, register CSV, MOC package, workflow wiring |
+| `apps/forge/backend` | Forge I/O: validator, resolvers, actions, setup, stores, Jira, Confluence and Teamwork Graph calls |
+| `apps/forge/src/frontend` | UI Kit: the panel, the context panel, the admin page |
+| `apps/forge/skills` | The Rovo skill (`SKILL.md`) |
+| `verification` | Independent Python verifiers and differential tests |
+| `test-vectors` | Shared vectors, one file per check |
+| `demo-plant` | The invented 50-item plant, 40 invented changes, the register CSV and the measured run ([MEASURED.md](MEASURED.md)) |
+| `docs` | Engineering basis, architecture, Teamwork Graph queries, measured results |
