@@ -173,9 +173,10 @@ E-101,exchanger,,reliefBasis.scenarios,fire; tube rupture,,,
 
 [`demo-plant/register.csv`](../../demo-plant/register.csv) is the whole demo
 plant in this format; start from it. **Check** reads it and lists every problem
-by line (an unknown unit, a relief valve that is not in the register, a value
-given twice) or what the import would add, change and remove. **Import** is
-offered only for a register with no problems, and replaces the whole register.
+by line (an unknown unit, a unit of the wrong kind such as a design pressure
+in metres, a relief valve that is not in the register, a value given twice)
+or what the import would add, change and remove. **Import** is offered only
+for a register with no problems, and replaces the whole register.
 While an import runs, and if one stops half way, every check refuses until an
 import completes. Whoever owns the plant's design data (usually process safety
 or document control) imports again after each change to the register; the page
