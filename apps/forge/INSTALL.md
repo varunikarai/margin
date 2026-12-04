@@ -151,7 +151,9 @@ npm run deploy
 
 The register's table is created on the next install, upgrade or check, and
 seeded from the bundled plant when it is empty, so verdicts do not change and
-recorded verdicts keep the same plant hash. After that, the register is the
+recorded verdicts keep the same plant hash. If that first fill is cut off part
+way, checks refuse rather than read the rows written so far, and the fill
+starts again by itself 15 minutes later. After that, the register is the
 source: an import changes the next verdict, and the panel flags approvals
 made against the old data. If the register cannot be read, the approval check
 refuses the transition rather than falling back to the bundled plant. Unset

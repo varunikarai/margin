@@ -15,6 +15,10 @@
  * replaced, then records the hash of what was written. getPlant refuses while
  * the marker says importing, or when the rows no longer hash to the recorded
  * value, so a half-written or edited-behind-our-back register fails closed.
+ * The first fill from the bundled plant is guarded the same way: a seed cut
+ * off part way leaves the marker, so checks refuse instead of reading the
+ * rows written so far as the whole plant, and the seed starts again once the
+ * marker is older than any Forge invocation can run.
  */
 
 import { kvs } from "@forge/kvs";
@@ -36,6 +40,13 @@ export interface RegisterState {
 }
 
 export const REGISTER_STATE_KEY = "register:state";
+
+/** Longer than any Forge invocation runs: a seed marker this old was cut off, not still running. */
+export const SEED_STALE_MS = 15 * 60 * 1000;
+
+function interruptedSeed(state: RegisterState | undefined, now: Date): boolean {
+  return state?.status === "importing" && state.how === "seed" && now.getTime() - Date.parse(state.at) > SEED_STALE_MS;
+}
 
 export class RegisterUnavailableError extends Error {
   override name = "RegisterUnavailableError";
@@ -72,15 +83,22 @@ async function readRows(): Promise<PlantRow[]> {
   return res.rows;
 }
 
-/** Seed the register from the bundled plant if it is empty. Returns how many items were written. */
-export async function seedPlantIfEmpty(): Promise<number> {
+/**
+ * Seed the register from the bundled plant if it is empty, or if an earlier
+ * seed was cut off part way. Returns how many items were written.
+ */
+export async function seedPlantIfEmpty(now = new Date()): Promise<number> {
   await ensurePlantSchema();
-  if ((await readRows()).length > 0) return 0;
+  const redo = interruptedSeed(await registerState(), now);
+  if ((await readRows()).length > 0 && !redo) return 0;
   const items = loadPlant();
+  const at = now.toISOString();
+  await kvs.set(REGISTER_STATE_KEY, { status: "importing", at, how: "seed" } satisfies RegisterState);
+  if (redo) await sql.executeRaw(DELETE_ALL);
   for (const [i, e] of items.entries()) {
     await sql.prepare(INSERT_ITEM).bindParams(...toParams(e, i)).execute();
   }
-  await kvs.set(REGISTER_STATE_KEY, { status: "ready", hash: hashOf(items), count: items.length, at: new Date().toISOString(), how: "seed" } satisfies RegisterState);
+  await kvs.set(REGISTER_STATE_KEY, { status: "ready", hash: hashOf(items), count: items.length, at, how: "seed" } satisfies RegisterState);
   return items.length;
 }
 
@@ -112,19 +130,20 @@ export async function replacePlant(items: Equipment[], by: string | undefined, n
 }
 
 /** The plant every check runs against. */
-export async function getPlant(): Promise<Equipment[]> {
+export async function getPlant(now = new Date()): Promise<Equipment[]> {
   if (plantSource() === "bundled") return loadPlant();
   await ensurePlantSchema();
   let rows = await readRows();
-  if (rows.length === 0) {
-    await seedPlantIfEmpty();
+  if (rows.length === 0 || interruptedSeed(await registerState(), now)) {
+    await seedPlantIfEmpty(now);
     rows = await readRows();
   }
   if (rows.length === 0) throw new Error("the Forge SQL equipment register is empty");
   const items = fromRows(rows);
   const state = await registerState();
   if (state?.status === "importing") {
-    throw new RegisterUnavailableError(`the equipment register is being replaced (import started ${state.at}); checks refuse until it finishes`);
+    const what = state.how === "seed" ? "filled from the bundled plant" : "replaced";
+    throw new RegisterUnavailableError(`the equipment register is being ${what} (started ${state.at}); checks refuse until it finishes`);
   }
   if (state?.hash && hashOf(items) !== state.hash) {
     throw new RegisterUnavailableError("the equipment register no longer matches its last import or seed; import it again before checking");
