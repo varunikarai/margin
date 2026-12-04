@@ -18,6 +18,10 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - name: Demo plant is generated from build_plant.py
+        run: python3 demo-plant/build_plant.py && git diff --exit-code demo-plant/plant.json
+      - name: Measured numbers are current
+        run: node --experimental-strip-types --no-warnings demo-plant/measure.ts --check
 
   forge:
     name: Forge app (build + manifest + lint)
