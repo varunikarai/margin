@@ -31,6 +31,13 @@ modules:
           entityPropertyExists:
             entity: issue
             propertyKey: margin.change
+  jira:adminPage:
+    - key: margin-register
+      title: Margin equipment register
+      resource: register
+      resolver:
+        function: register-resolver-fn
+      render: native
   action:
     - key: check_change
       name: Check a plant change
@@ -150,11 +157,15 @@ modules:
       handler: index.setup
     - key: glance-fn
       handler: index.glance
+    - key: register-resolver-fn
+      handler: index.registerResolver
 resources:
   - key: panel
     path: src/frontend/panel.tsx
   - key: context
     path: src/frontend/context.tsx
+  - key: register
+    path: src/frontend/register.tsx
 permissions:
   scopes:
     - read:jira-work

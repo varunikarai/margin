@@ -1,0 +1,211 @@
+/** Jira admin page: the equipment register the checks run against, and its CSV import. */
+import React, { useEffect, useState } from "react";
+import ForgeReconciler, {
+  Button,
+  ButtonGroup,
+  CodeBlock,
+  Heading,
+  Inline,
+  List,
+  ListItem,
+  LoadingButton,
+  Lozenge,
+  SectionMessage,
+  Spinner,
+  Stack,
+  Strong,
+  Text,
+  TextArea,
+} from "@forge/react";
+import { invoke } from "@forge/bridge";
+
+interface RegisterError {
+  line: number;
+  message: string;
+}
+interface Diff {
+  added: string[];
+  removed: string[];
+  changed: string[];
+  unchanged: number;
+}
+interface State {
+  status: "ready" | "importing";
+  count?: number;
+  at: string;
+  by?: string;
+  how: "seed" | "import";
+}
+interface Status {
+  source: "bundled" | "sql";
+  count?: number;
+  state?: State;
+  error?: string;
+}
+interface Check {
+  errors: RegisterError[];
+  count?: number;
+  diff?: Diff;
+  currentError?: string;
+  canImport: boolean;
+}
+
+const tags = (xs: string[]) => (xs.length > 12 ? `${xs.slice(0, 12).join(", ")} and ${xs.length - 12} more` : xs.join(", "));
+
+function StatusBox({ s }: { s: Status }) {
+  if (s.error) {
+    return (
+      <SectionMessage appearance="error" title="The checks cannot read the register">
+        <Text>{s.error}</Text>
+      </SectionMessage>
+    );
+  }
+  if (s.source === "bundled") {
+    return (
+      <SectionMessage appearance="information" title={`Demo plant in use (${s.count ?? 0} items)`}>
+        <Text>The checks read the plant bundled with the app. To keep your own register, set MARGIN_PLANT_SOURCE=sql and redeploy (see INSTALL.md); you can check a CSV here either way.</Text>
+      </SectionMessage>
+    );
+  }
+  const st = s.state;
+  return (
+    <SectionMessage appearance={st?.status === "importing" ? "warning" : "success"} title={`Equipment register in use (${s.count ?? 0} items)`}>
+      <Text>
+        {st
+          ? st.status === "importing"
+            ? `An import started ${st.at} has not finished; every check refuses until an import completes.`
+            : `Last ${st.how === "seed" ? "seeded from the demo plant" : "imported"} ${st.at}${st.by ? ` by account ${st.by}` : ""}.`
+          : "Seeded from the demo plant."}
+      </Text>
+    </SectionMessage>
+  );
+}
+
+function Register() {
+  const [status, setStatus] = useState<Status | undefined>();
+  const [csv, setCsv] = useState("");
+  const [checked, setChecked] = useState<{ text: string; result: Check } | undefined>();
+  const [busy, setBusy] = useState<"check" | "import" | "export" | undefined>();
+  const [done, setDone] = useState<string | undefined>();
+  const [exported, setExported] = useState<string | undefined>();
+  const [failure, setFailure] = useState<RegisterError[] | undefined>();
+
+  const refresh = () => invoke("registerStatus").then((s) => setStatus(s as Status));
+  useEffect(() => {
+    refresh();
+  }, []);
+
+  const check = async () => {
+    setBusy("check");
+    setDone(undefined);
+    setFailure(undefined);
+    setChecked({ text: csv, result: (await invoke("registerCheck", { csv })) as Check });
+    setBusy(undefined);
+  };
+  const doImport = async () => {
+    setBusy("import");
+    const r = (await invoke("registerImport", { csv })) as { errors: RegisterError[]; state?: State };
+    setBusy(undefined);
+    if (r.errors.length) setFailure(r.errors);
+    else {
+      setDone(`Imported ${r.state?.count ?? 0} items. Every check from now on runs against this register.`);
+      setChecked(undefined);
+      await refresh();
+    }
+  };
+  const doExport = async () => {
+    setBusy("export");
+    const r = (await invoke("registerExport")) as { csv?: string; error?: string };
+    setExported(r.csv ?? `Could not read the register: ${r.error}`);
+    setBusy(undefined);
+  };
+
+  const result = checked && checked.text === csv ? checked.result : undefined;
+  const ready = result && result.errors.length === 0;
+
+  return (
+    <Stack space="space.200">
+      <Heading as="h2">Margin equipment register</Heading>
+      <Text>
+        The design data every check runs against. Keep it current by exporting your equipment register (or editing the one below) as CSV with the columns
+        tag, kind, name, field, value, unit, source, ref: one row per value. Whoever owns the plant's design data (usually process safety or document
+        control) imports it here after each change to the register.
+      </Text>
+      {status ? <StatusBox s={status} /> : <Spinner />}
+      <TextArea name="csv" placeholder="tag,kind,name,field,value,unit,source,ref" value={csv} onChange={(e) => setCsv(e.target.value)} />
+      <ButtonGroup>
+        <LoadingButton appearance="primary" isLoading={busy === "check"} isDisabled={!csv.trim()} onClick={check}>
+          Check
+        </LoadingButton>
+        <LoadingButton
+          appearance="warning"
+          isLoading={busy === "import"}
+          isDisabled={!ready || !result?.canImport}
+          onClick={doImport}
+        >
+          Import
+        </LoadingButton>
+        <LoadingButton isLoading={busy === "export"} onClick={doExport}>
+          Show the register in use as CSV
+        </LoadingButton>
+      </ButtonGroup>
+      {done && (
+        <SectionMessage appearance="success" title="Imported">
+          <Text>{done}</Text>
+        </SectionMessage>
+      )}
+      {failure && (
+        <SectionMessage appearance="error" title="Not imported">
+          <List type="unordered">
+            {failure.map((e, i) => (
+              <ListItem key={i}>{e.line ? `Line ${e.line}: ${e.message}` : e.message}</ListItem>
+            ))}
+          </List>
+        </SectionMessage>
+      )}
+      {result && result.errors.length > 0 && (
+        <SectionMessage appearance="error" title={`${result.errors.length} problem${result.errors.length === 1 ? "" : "s"}: nothing will be imported`}>
+          <List type="unordered">
+            {result.errors.map((e, i) => (
+              <ListItem key={i}>{`Line ${e.line}: ${e.message}`}</ListItem>
+            ))}
+          </List>
+        </SectionMessage>
+      )}
+      {ready && result.diff && (
+        <SectionMessage appearance="information" title={`Reads cleanly: ${result.count} items`}>
+          <Stack space="space.050">
+            <Inline space="space.100">
+              <Lozenge appearance="success">{`${result.diff.added.length} added`}</Lozenge>
+              <Lozenge appearance="moved">{`${result.diff.changed.length} changed`}</Lozenge>
+              <Lozenge appearance="removed">{`${result.diff.removed.length} removed`}</Lozenge>
+              <Lozenge>{`${result.diff.unchanged} unchanged`}</Lozenge>
+            </Inline>
+            {result.diff.added.length > 0 && <Text>{`Added: ${tags(result.diff.added)}`}</Text>}
+            {result.diff.changed.length > 0 && <Text>{`Changed: ${tags(result.diff.changed)}`}</Text>}
+            {result.diff.removed.length > 0 && <Text>{`Removed: ${tags(result.diff.removed)}`}</Text>}
+            {result.currentError && <Text>{`The register in use could not be read (${result.currentError}), so every item counts as added.`}</Text>}
+            {!result.canImport && (
+              <Text>
+                <Strong>Import is off:</Strong> the checks read the bundled demo plant. Set MARGIN_PLANT_SOURCE=sql to import.
+              </Text>
+            )}
+            {result.canImport && <Text>Items approved before an import show "plant changed since approval" in their panel.</Text>}
+          </Stack>
+        </SectionMessage>
+      )}
+      {exported && <CodeBlock language="text" text={exported} />}
+      {exported && (
+        <Button appearance="subtle" onClick={() => setExported(undefined)}>
+          Hide
+        </Button>
+      )}
+    </Stack>
+  );
+}
+
+ForgeReconciler.render(
+  <React.StrictMode>
+    <Register />
+  </React.StrictMode>,
+);
