@@ -70,6 +70,7 @@ const demo = (slot: string) => structuredClone(DEMO_CHANGES.find((d) => d.slot =
 /** A tiny Confluence + Jira: pages by title, versions, and an optional refusal of the user. */
 function site(opts: { refuseUser?: number; pages?: { id: string; title: string; version: number; body?: string }[] } = {}) {
   const pages = opts.pages ?? [];
+  const links = new Map<string, unknown>();
   let next = 700;
   h.responder.fn = (c) => {
     if (c.as === "user" && opts.refuseUser && c.api === "confluence" && c.method !== "GET") {
@@ -77,7 +78,16 @@ function site(opts: { refuseUser?: number; pages?: { id: string; title: string; 
     }
     if (c.api === "jira" && c.path.startsWith("/rest/api/3/issue/MOC-13?")) return { id: "10013", key: "MOC-13", fields: { summary: "P-101 impeller", project: { id: "10202" } } };
     if (c.api === "jira" && c.path === "/rest/api/3/serverInfo") return { baseUrl: "https://x.atlassian.net" };
-    if (c.api === "jira" && c.path.endsWith("/remotelink")) return { id: 1 };
+    if (c.api === "jira" && c.path.includes("/remotelink?globalId=")) {
+      const l = links.get(decodeURIComponent(c.path.split("globalId=")[1]!));
+      if (!l) throw new JiraError("HTTP 404: no such link", 404);
+      return l;
+    }
+    if (c.api === "jira" && c.path.endsWith("/remotelink")) {
+      const b = c.body as { globalId: string };
+      links.set(b.globalId, b);
+      return { id: 1 };
+    }
     if (c.api === "confluence" && c.path.startsWith("/wiki/api/v2/spaces?keys=")) return { results: [{ id: "S1", key: "PLANT" }] };
     if (c.api === "confluence" && c.method === "GET" && c.path.startsWith("/wiki/api/v2/pages?")) {
       const title = decodeURIComponent(/title=([^&]*)/.exec(c.path)![1]!);
@@ -130,7 +140,7 @@ describe("writePackage", () => {
     expect(body).toContain("MOC-19");
     expect(body).toContain(r.recordId);
 
-    const link = calls.find((c) => c.path === "/rest/api/3/issue/MOC-13/remotelink")!;
+    const link = calls.find((c) => c.method === "POST" && c.path === "/rest/api/3/issue/MOC-13/remotelink")!;
     expect(link).toMatchObject({ method: "POST", as: "user" });
     expect(link.body).toMatchObject({ globalId: packageLinkId("MOC-13"), relationship: "MOC package", object: { url: r.url, title: r.title } });
 
@@ -145,6 +155,8 @@ describe("writePackage", () => {
       wroteAs: "user",
       verdict: "BLOCK",
       recordId: r.recordId,
+      version: 1,
+      warnings: [],
     });
     expect(vi.mocked(equipmentHistory)).toHaveBeenCalledWith({ cloudId: "cloud-1", issueId: "10013", issueKey: "MOC-13", projectId: "10202" }, "P-101");
   });
@@ -159,8 +171,9 @@ describe("writePackage", () => {
     expect(pages.filter((p) => p.title === PACKAGES_PARENT_TITLE)).toHaveLength(1);
     // The parent page is found, never rewritten.
     expect(calls.filter((c) => c.method === "PUT" && c.path === `/wiki/api/v2/pages/${pages.find((p) => p.title === PACKAGES_PARENT_TITLE)!.id}`)).toEqual([]);
-    const links = calls.filter((c) => c.path.endsWith("/remotelink")).map((c) => (c.body as { globalId: string }).globalId);
-    expect(links).toEqual([packageLinkId("MOC-13"), packageLinkId("MOC-13")]);
+    // Same page, same verdict: the link is already right, so the work item is not touched again.
+    const posts = calls.filter((c) => c.method === "POST" && c.path.endsWith("/remotelink")).map((c) => (c.body as { globalId: string }).globalId);
+    expect(posts).toEqual([packageLinkId("MOC-13")]);
     // The page now cites the second run, and its history lists both.
     const page = pages.find((p) => p.id === first.pageId)!;
     expect(page.body).toContain(second.recordId);
@@ -168,6 +181,17 @@ describe("writePackage", () => {
     expect(trail.match(/<td>MOC package<\/td>/g)).toHaveLength(2);
     const put = calls.find((c) => c.method === "PUT" && c.path === `/wiki/api/v2/pages/${first.pageId}`)!;
     expect((put.body as { version: { message: string } }).version.message).toBe(`Margin: BLOCK, verdict record ${second.recordId}`);
+  });
+
+  it("refreshes the link when the verdict on it changed, under the same globalId", async () => {
+    site();
+    await writePackage("MOC-13", ctx);
+    h.change = demo("change-2"); // P-102: NEEDS_MOC
+    await writePackage("MOC-13", ctx);
+    const posts = calls.filter((c) => c.method === "POST" && c.path.endsWith("/remotelink"));
+    expect(posts).toHaveLength(2);
+    expect(posts.map((c) => (c.body as { globalId: string }).globalId)).toEqual([packageLinkId("MOC-13"), packageLinkId("MOC-13")]);
+    expect((posts[1]!.body as { object: { summary: string } }).object.summary).toMatch(/^NEEDS_MOC: /);
   });
 
   it.each([403, 401, 404])("writes as the app when Confluence refuses the user with HTTP %s, and says so", async (status) => {
@@ -202,7 +226,7 @@ describe("writePackage", () => {
     site();
     const inner = h.responder.fn;
     h.responder.fn = (c) => {
-      if (c.path.endsWith("/remotelink")) throw new Error("HTTP 500");
+      if (c.path.includes("/remotelink")) throw new Error("HTTP 500");
       return inner(c);
     };
     vi.mocked(listRecords).mockRejectedValueOnce(new Error("storage down"));

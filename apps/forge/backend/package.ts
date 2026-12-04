@@ -125,6 +125,39 @@ async function packagesParent(space: Space): Promise<string | undefined> {
   }
 }
 
+interface LinkObject {
+  url: string;
+  title: string;
+  summary: string;
+}
+
+/**
+ * Add the work item's link to its package, or refresh it, only when it is
+ * missing or says something else. Writing a link changes the work item, and
+ * Jira then reloads the item view (the panel included, which loses what it was
+ * showing), so a rewrite of the same page with the same verdict leaves the
+ * item alone.
+ */
+export async function ensureLink(issueKey: string, object: LinkObject): Promise<"added" | "updated" | "unchanged"> {
+  const globalId = packageLinkId(issueKey);
+  let have: { object?: Partial<LinkObject> } | undefined;
+  try {
+    have = (await jiraJson<{ object?: Partial<LinkObject> }>(route`/rest/api/3/issue/${issueKey}/remotelink?globalId=${globalId}`, { as: "user" })).body;
+  } catch (err) {
+    if (!(err instanceof JiraError && err.status === 404)) throw err;
+  }
+  const o = have?.object;
+  if (o && o.url === object.url && o.title === object.title && o.summary === object.summary) return "unchanged";
+  await asUserThenApp("link", (as) =>
+    jiraJson(route`/rest/api/3/issue/${issueKey}/remotelink`, {
+      method: "POST",
+      as,
+      body: { globalId, relationship: "MOC package", object },
+    }),
+  );
+  return o ? "updated" : "added";
+}
+
 export interface WriteContext {
   /** The person asking. */
   who: Who;
@@ -179,17 +212,7 @@ export async function writePackage(issueKey: string, ctx: WriteContext): Promise
   );
 
   try {
-    await asUserThenApp("link", (as) =>
-      jiraJson(route`/rest/api/3/issue/${issue.key}/remotelink`, {
-        method: "POST",
-        as,
-        body: {
-          globalId: packageLinkId(issue.key),
-          relationship: "MOC package",
-          object: { url: page.value.url, title, summary: `${run.assessment.status}: ${run.assessment.headline}` },
-        },
-      }),
-    );
+    await ensureLink(issue.key, { url: page.value.url, title, summary: `${run.assessment.status}: ${run.assessment.headline}` });
   } catch (err) {
     warnings.push(`The page was written but the link on ${issue.key} could not be added: ${message(err)}`);
   }
@@ -203,6 +226,8 @@ export async function writePackage(issueKey: string, ctx: WriteContext): Promise
       wroteAs: page.as,
       verdict: run.assessment.status,
       recordId: run.record.id,
+      ...(page.value.version !== undefined ? { version: page.value.version } : {}),
+      warnings,
     });
   } catch (err) {
     warnings.push(`The panel could not store where the page is: ${message(err)}`);

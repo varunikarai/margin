@@ -68,6 +68,10 @@ export interface PackageRef {
   wroteAs: "user" | "app";
   verdict: string;
   recordId: string;
+  /** Confluence version of the page after this write. */
+  version?: number;
+  /** What went wrong around the write (history, graph, link), kept so the panel can show it after a reload. */
+  warnings?: string[];
 }
 
 export async function savePackageRef(issueKey: string, ref: PackageRef): Promise<void> {
