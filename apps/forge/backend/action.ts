@@ -10,6 +10,7 @@
  */
 
 import { checkIssueAndRecord, checkRaw } from "./check.ts";
+import { getPlant } from "./plantSource.ts";
 import type { Actor as Who } from "./core/history.ts";
 import { explain } from "./core/explain.ts";
 import { type ProposalInput, buildChange } from "./core/proposal.ts";
@@ -72,7 +73,7 @@ export async function checkChange(payload: CheckChangeInput & { context?: unknow
     // By key, the run is about a work item, so it goes into that item's history.
     const a = issueKey
       ? (await checkIssueAndRecord(issueKey, "user", { surface: "check_change", who: caller(payload, context) })).assessment
-      : checkRaw("proposed change", changeFromInputs(payload));
+      : checkRaw("proposed change", changeFromInputs(payload), await getPlant());
     console.log(`check_change ${issueKey || payload.assetTag}: ${a.status}`);
     return toolOutput(a);
   } catch (err) {

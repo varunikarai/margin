@@ -14,9 +14,9 @@
 import { route } from "@forge/api";
 import { DEMO_CHANGES } from "./core/demo.ts";
 import { hashOf } from "./core/history.ts";
-import { loadPlant } from "./core/plant.ts";
 import { DATASHEET_TAGS, DEMO_INCIDENTS, DEMO_LINKS, datasheetBody, datasheetTitle, slotsForTag } from "./core/records.ts";
 import { type Actor, JiraError, confluenceJson, jiraJson } from "./jira.ts";
+import { getPlant } from "./plantSource.ts";
 
 export const RECORDS_PROPERTY = "margin.records";
 
@@ -214,8 +214,9 @@ export async function seedDatasheets(state: RecordsState, keys: Record<string, s
   const server = await jiraJson<{ baseUrl: string }>(route`/rest/api/3/serverInfo`);
   const changeTags = Object.fromEntries(DEMO_CHANGES.map((d) => [d.slot, String(d.change["assetTag"])]));
   const summaries = Object.fromEntries([...DEMO_CHANGES, ...DEMO_INCIDENTS].map((d) => [d.slot, d.summary]));
+  const plant = await getPlant();
   for (const tag of DATASHEET_TAGS) {
-    const eq = loadPlant().find((e) => e.tag === tag);
+    const eq = plant.find((e) => e.tag === tag);
     if (!eq) continue;
     const slots = slotsForTag(tag, changeTags).filter((s) => keys[s]);
     const items = slots.map((s) => ({ key: keys[s]!, url: `${server.body.baseUrl}/browse/${keys[s]}`, summary: summaries[s] ?? "" }));

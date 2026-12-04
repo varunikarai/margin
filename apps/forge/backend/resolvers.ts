@@ -18,13 +18,13 @@ import {
   replay,
   viewRecordId,
 } from "./core/history.ts";
-import { loadPlant } from "./core/plant.ts";
 import { type ProposalInput, buildChange, equipmentOptions, proposalFromChange } from "./core/proposal.ts";
 import { checkRaw } from "./core/run.ts";
 import { type Assessment, nextStep } from "./core/verdict.ts";
 import { equipmentHistory } from "./graph.ts";
 import { readChangeProperty, writeChangeProperty } from "./jira.ts";
 import { writePackage } from "./package.ts";
+import { getPlant } from "./plantSource.ts";
 import { type PackageRef, getPackageRef, getPlantSnapshot, getRecord, listRecords } from "./store.ts";
 
 const resolver = new Resolver();
@@ -85,8 +85,8 @@ async function history(key: string): Promise<{ records: VerdictRecord[]; history
 }
 
 /** The verdict, what to do next, the approval notice and the history, for a change as it is now. */
-function view(key: string, raw: unknown, assessment: Assessment | null, records: VerdictRecord[], extra: { historyError?: string; recordError?: string }) {
-  const state = approvalState(records, changeHash(raw), hashOf(loadPlant()));
+async function view(key: string, raw: unknown, assessment: Assessment | null, records: VerdictRecord[], extra: { historyError?: string; recordError?: string }) {
+  const state = approvalState(records, changeHash(raw), hashOf(await getPlant()));
   const notice = assessment ? approvalNotice(state, assessment) : undefined;
   const warnings = [extra.historyError, extra.recordError && `This check could not be stored in the history: ${extra.recordError}`].filter(
     (w): w is string => Boolean(w),
@@ -103,7 +103,7 @@ function view(key: string, raw: unknown, assessment: Assessment | null, records:
 
 /** Everything the panel needs in one call. */
 export async function getPanel(key: string, context: unknown = {}) {
-  const equipment = equipmentOptions(loadPlant());
+  const equipment = equipmentOptions(await getPlant());
   const raw = await readChangeProperty(key, "user");
   const h = await history(key);
   let records = h.records;
@@ -125,7 +125,7 @@ export async function getPanel(key: string, context: unknown = {}) {
     equipment,
     proposal: raw === undefined ? null : proposalFromChange(raw),
     mocPackage: await packageRef(key),
-    ...view(key, raw, assessment, records, { historyError: h.historyError, recordError }),
+    ...(await view(key, raw, assessment, records, { historyError: h.historyError, recordError })),
   };
 }
 
@@ -158,10 +158,10 @@ export async function saveChange(key: string, proposal: ProposalInput, context: 
   const h = await history(key);
   return {
     proposal: proposalFromChange(raw),
-    ...view(key, raw, r.assessment, withNewest(h.records, r.recordError ? undefined : r.record), {
+    ...(await view(key, raw, r.assessment, withNewest(h.records, r.recordError ? undefined : r.record), {
       historyError: h.historyError,
       recordError: r.recordError,
-    }),
+    })),
   };
 }
 
@@ -172,10 +172,10 @@ export async function recheck(key: string, context: unknown = {}) {
   const h = await history(key);
   return {
     proposal: raw === undefined ? null : proposalFromChange(raw),
-    ...view(key, raw, raw === undefined ? null : r.assessment, withNewest(h.records, r.recordError ? undefined : r.record), {
+    ...(await view(key, raw, raw === undefined ? null : r.assessment, withNewest(h.records, r.recordError ? undefined : r.record), {
       historyError: h.historyError,
       recordError: r.recordError,
-    }),
+    })),
   };
 }
 
@@ -185,7 +185,7 @@ export async function replayRecord(key: string, id: string) {
   if (!rec || rec.issueKey !== key) return { error: `No verdict record ${id} on ${key}.` };
   const snapshot = await getPlantSnapshot(rec.plantHash);
   if (!snapshot) return { error: `The plant data this verdict used (${rec.plantHash.slice(0, 12)}) is not in the store, so it cannot be replayed.` };
-  return { id, at: rec.at, recorded: rec.status, ...replay(rec, snapshot, new Date(), loadPlant()) };
+  return { id, at: rec.at, recorded: rec.status, ...replay(rec, snapshot, new Date(), await getPlant()) };
 }
 
 /** Collapsed glance of the context panel: the verdict as a lozenge. Computes, never records. */
@@ -194,7 +194,7 @@ export async function glanceStatus(key: string) {
   if (raw === undefined) return { label: "No change recorded", type: "default" as const };
   const a = checkRaw(key, raw);
   const records = await listRecords(key).catch(() => [] as VerdictRecord[]);
-  const state = approvalState(records, changeHash(raw), hashOf(loadPlant()));
+  const state = approvalState(records, changeHash(raw), hashOf(await getPlant()));
   if (state.approved && state.changeEdited) return { label: "Edited after approval", type: "removed" as const };
   const type = { PASS: "success", NEEDS_MOC: "inprogress", NEEDS_DATA: "moved", BLOCK: "removed" }[a.status] as
     | "success"

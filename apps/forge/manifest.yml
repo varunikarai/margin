@@ -126,6 +126,9 @@ modules:
         - check_change
         - explain_verdict
         - draft_moc_package
+  sql:
+    - key: margin-plant
+      engine: mysql
   trigger:
     - key: margin-setup
       function: setup-fn

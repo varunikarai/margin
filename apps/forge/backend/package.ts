@@ -19,8 +19,8 @@ import { checkAndRecordRaw } from "./check.ts";
 import type { EquipmentHistory } from "./core/graph.ts";
 import type { Actor as Who, VerdictRecord } from "./core/history.ts";
 import { packageBody, packageTitle } from "./core/package.ts";
-import { loadPlant } from "./core/plant.ts";
 import { equipmentHistory } from "./graph.ts";
+import { getPlant } from "./plantSource.ts";
 import { type Actor, JiraError, confluenceJson, jiraJson, readChangeProperty } from "./jira.ts";
 import { type Space, findOrCreateSpace, upsertPage } from "./records.ts";
 import { listRecords, savePackageRef } from "./store.ts";
@@ -195,7 +195,7 @@ export async function writePackage(issueKey: string, ctx: WriteContext): Promise
   const body = packageBody({
     issue: { key: issue.key, url: `${server.body.baseUrl}/browse/${issue.key}`, summary: issue.fields.summary },
     raw,
-    equipment: loadPlant().find((e) => e.tag === tag),
+    equipment: (await getPlant()).find((e) => e.tag === tag),
     assessment: run.assessment,
     record: run.record,
     history,

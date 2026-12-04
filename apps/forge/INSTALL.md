@@ -138,3 +138,21 @@ What goes and what stays:
 Reinstalling finds the same project, the same six demo items and the check
 already on the workflow: no second project, no duplicate items, no second
 check.
+
+## Optional: plant data in Forge SQL
+
+By default the checks read the demo plant bundled with the app. To read the
+equipment register from Forge SQL instead:
+
+```bash
+forge variables set -e development MARGIN_PLANT_SOURCE sql
+npm run deploy
+```
+
+The register's table is created on the next install, upgrade or check, and
+seeded from the bundled plant when it is empty, so verdicts do not change and
+recorded verdicts keep the same plant hash. After that, the register is the
+source: an edit there changes the next verdict, and the panel flags approvals
+made against the old data. If the register cannot be read, the approval check
+refuses the transition rather than falling back to the bundled plant. Unset
+the variable to go back.
