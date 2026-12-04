@@ -13,8 +13,9 @@ design limit is exceeded, showing the arithmetic.
 | `jira:issuePanel` | `margin-verdict-panel` | The same view in the wide main column, arithmetic open. Added per item from the Apps menu, or for all items by a Jira admin (panel menu → *Show for all work items*). |
 | `action` | `check_change` | The same check for Rovo and MCP clients: by work item key, or by equipment tag plus the new values. |
 | `action` | `explain_verdict` | Plain-language explanation of a work item's result from a fixed template (no language model), next to the same verdict fields. |
-| `rovo:skill` | `review-plant-change` | Procedure for an agent: call `check_change`, relay the verdict and arithmetic exactly. |
-| `rovo:mcp` | `margin-mcp` | Exposes `check_change` and `explain_verdict` to external MCP clients. |
+| `action` | `draft_moc_package` | Writes or updates the MOC package page for a work item in Confluence and links it from the item; returns the page link and the verdict. |
+| `rovo:skill` | `review-plant-change` | Procedure for an agent: call `check_change`, relay the verdict and arithmetic exactly; write the package with `draft_moc_package` when asked. |
+| `rovo:mcp` | `margin-mcp` | Exposes `check_change`, `explain_verdict` and `draft_moc_package` to external MCP clients. |
 | `trigger` (install, upgrade) | `margin-setup` | Finds project `MOC` or creates it, seeds the six demo changes and the plant records around them (incidents, links, datasheet pages in Confluence), and attaches the validator to every transition into a Done status. |
 
 The panel also shows the equipment's history (incidents, other changes, the
@@ -23,10 +24,39 @@ datasheet) read from the Teamwork Graph API as the viewing user. See
 
 Every run of the engine on a work item (validator, panel save, re-check, a new
 version of the change seen by the panel, `check_change` or `explain_verdict` by
-key) is stored in the verdict history. See [Verdict history](#verdict-history).
+key, writing the MOC package) is stored in the verdict history. See [Verdict history](#verdict-history).
 
 No language model computes a verdict. No web triggers (they make the app
 ineligible for Runs on Atlassian).
+
+## MOC package
+
+**Write MOC package** in the panel, or the `draft_moc_package` tool, writes the
+review record for the change to the plant space in Confluence
+(`MARGIN_CONFLUENCE_SPACE`, default `PLANT`), under a page called *MOC
+packages*, as **MOC package · <key>**. It runs the check (recorded with
+surface `moc-package`, so the page cites its own verdict record) and holds:
+
+1. the change: equipment, type, end date of a temporary change, and each value on record next to the proposed one;
+2. the verdict, whether approval may proceed, and the record's change hash, plant-data hash and engine version;
+3. the limits, with the same headroom as the panel's gauge;
+4. each check with its arithmetic, formula version and estimate flag;
+5. the equipment history from the Teamwork Graph (incidents, other changes, datasheets);
+6. the verdict history with its hashes;
+7. an empty sign-off table, one row per MOC role.
+
+Everything on the page is engine output or a record read back; no language
+model writes any of it. Text from Jira is escaped, and only http(s) links are
+written as links.
+
+Writing it again updates the same page (a new Confluence version, found by
+its title) and refreshes the work item's link, which has the fixed globalId
+`margin-moc-package-<key>` and relationship *MOC package*. The page is written
+as the person who pressed the button, so Confluence names them and applies its
+own permissions. If Confluence refuses them (for example no write access in
+the plant space, which setup creates as the app), the app writes the page and
+the panel and tool say so. The change is always read as the person first, so
+someone who cannot see the work item cannot write its package.
 
 ## Where the change comes from
 
@@ -122,6 +152,11 @@ version until a site admin accepts the update (in development,
 A new deploy that changes the entity indexes cannot be installed until Forge
 has finished indexing (`forge storage entities indexes list -e development`).
 
+The installation link comes from the production environment:
+`npm run build && forge deploy --non-interactive -e production`, then share it
+from the developer console (*Distribution*). The Marketplace listing is a
+second app id with the same code: see [listing/README.md](listing/README.md).
+
 On install the app looks for a project with key `MOC` (set the
 `MARGIN_PROJECT_KEY` variable to use another). If there is none it creates a
 company-managed one named *Plant Changes*, led by the admin in the install or
@@ -136,5 +171,6 @@ makes the install also try both approvals as the app and log Jira's answers.
 
 The MCP server is off by default, per app and per site. A site admin enables it:
 admin.atlassian.com → Apps → Sites → *site* → Connected apps → View app details
-on Margin → Details → Tools → "Expose tools to MCP-compatible apps" → Enable tools. Enable tools before
-connecting the app to Confluence.
+on Margin → Details → Tools → "Expose tools to MCP-compatible apps" → Enable tools. Margin has two
+installations on a site (Jira and Confluence), each with its own switch: enable both, and check them again
+after an update that adds permissions (see INSTALL.md §4).

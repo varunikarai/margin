@@ -8,30 +8,52 @@
  */
 
 /**
- * Persisted Cypher queries, registered once for this app (Teamwork Graph
- * persisted queries are owned by the app; see docs/teamwork-graph.md). The
- * key is what the app sends; the Cypher is kept here so it can be re-registered.
+ * Persisted Cypher queries. The Cypher is kept here so it can be registered
+ * again; the app sends only the query key (see docs/TEAMWORK-GRAPH.md).
  */
-export const PERSISTED = {
-  linkedOut: {
-    key: "6692ea8d-1289-42bc-85f9-b6e6493e2d5f",
-    cypher: "MATCH (i:JiraWorkItem {ari: $id})-[:jira_work_item_links_jira_work_item]->(x:JiraWorkItem) RETURN x",
-  },
-  linkedIn: {
-    key: "f82e790f-05d8-417e-a102-cbfb11ab25b3",
-    cypher: "MATCH (x:JiraWorkItem)-[:jira_work_item_links_jira_work_item]->(i:JiraWorkItem {ari: $id}) RETURN x",
-  },
-  pages: {
-    key: "a837ed42-e07f-44d7-95e6-4a85ed8d72c3",
-    cypher: "MATCH (p:ConfluencePage)-[:content_entity_links_entity]->(i:JiraWorkItem {ari: $id}) RETURN p",
-  },
-  remoteLinks: {
-    key: "6cdb6768-3300-4b07-a118-7abf7220f658",
-    cypher: "MATCH (i:JiraWorkItem {ari: $id})-[:jira_work_item_links_jira_work_item_remote_link]->(x:JiraWorkItemRemoteLink) RETURN x",
-  },
+export const CYPHER = {
+  linkedOut: "MATCH (i:JiraWorkItem {ari: $id})-[:jira_work_item_links_jira_work_item]->(x:JiraWorkItem) RETURN x",
+  linkedIn: "MATCH (x:JiraWorkItem)-[:jira_work_item_links_jira_work_item]->(i:JiraWorkItem {ari: $id}) RETURN x",
+  pages: "MATCH (p:ConfluencePage)-[:content_entity_links_entity]->(i:JiraWorkItem {ari: $id}) RETURN p",
+  remoteLinks: "MATCH (i:JiraWorkItem {ari: $id})-[:jira_work_item_links_jira_work_item_remote_link]->(x:JiraWorkItemRemoteLink) RETURN x",
 } as const;
 
-export type PersistedName = keyof typeof PERSISTED;
+export type PersistedName = keyof typeof CYPHER;
+
+/**
+ * Query keys by app id (the uuid at the end of `ari:cloud:ecosystem::app/…`).
+ * A persisted query belongs to the app that registered it, so every app id
+ * the code is deployed under registers the four queries and adds its keys here.
+ * The keys are the same in every environment of that app.
+ */
+export const QUERY_KEYS: Readonly<Record<string, Readonly<Record<PersistedName, string>>>> = {
+  // The app id in manifest.yml.
+  "36fdee43-6895-4bb2-a518-7bd076fcc4b7": {
+    linkedOut: "6692ea8d-1289-42bc-85f9-b6e6493e2d5f",
+    linkedIn: "f82e790f-05d8-417e-a102-cbfb11ab25b3",
+    pages: "a837ed42-e07f-44d7-95e6-4a85ed8d72c3",
+    remoteLinks: "6cdb6768-3300-4b07-a118-7abf7220f658",
+  },
+  // The Marketplace listing app (apps/forge/listing/app.json).
+  "15a3aedc-7a3e-4c24-9591-07fd2f2a8a3e": {
+    linkedOut: "615dd0d5-129d-4737-a1dd-63422771decd",
+    linkedIn: "acba0e05-c250-47b3-9622-6072b4042f58",
+    pages: "1f34d834-ae9b-47f0-b5a5-210b941de964",
+    remoteLinks: "905da610-572f-4a0b-91ea-19fede316b95",
+  },
+};
+
+/** The key of one persisted query for this app id, or undefined when it has none. */
+export function queryKey(appId: string | undefined, name: PersistedName): string | undefined {
+  return appId ? QUERY_KEYS[appId]?.[name] : undefined;
+}
+
+/** The answer for a query this app id has no key for: shown as "not registered for this app". */
+export function unregistered(appId: string | undefined): GraphResponse<never> {
+  return {
+    errors: [{ message: `no persisted query key for app ${appId ?? "(unknown)"}`, extensions: { code: "QUERY_NOT_FOUND" } }],
+  };
+}
 
 const ITEM_FIELDS = "key summary issueType { name } status { name } createdAt webUrl";
 

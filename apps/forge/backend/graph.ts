@@ -5,6 +5,7 @@
  */
 
 import api from "@forge/api";
+import { appId } from "./app.ts";
 import {
   CUSTOM_QUERY,
   type CustomQueryData,
@@ -12,13 +13,14 @@ import {
   type GraphAnswers,
   type GraphResponse,
   MAX_SPACE_PAGES,
-  PERSISTED,
   type PersistedName,
   SPACE_QUERY,
   type SpaceQueryData,
   issueAri,
+  queryKey,
   shapeHistory,
   spaceAri,
+  unregistered,
 } from "./core/graph.ts";
 
 /** One GraphQL call. A transport failure becomes an error answer, never a throw. */
@@ -33,8 +35,11 @@ export async function requestGraph<T>(query: string, variables: Record<string, u
   }
 }
 
-function persisted(name: PersistedName, id: string) {
-  return requestGraph<CustomQueryData>(CUSTOM_QUERY, { key: PERSISTED[name].key, params: { id } });
+async function persisted(name: PersistedName, id: string): Promise<GraphResponse<CustomQueryData>> {
+  const app = appId();
+  const key = queryKey(app, name);
+  if (!key) return unregistered(app);
+  return requestGraph<CustomQueryData>(CUSTOM_QUERY, { key, params: { id } });
 }
 
 /** Read the space 25 items at a time, up to MAX_SPACE_PAGES pages. */

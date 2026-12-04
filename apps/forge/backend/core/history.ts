@@ -23,7 +23,8 @@ export type Surface =
   | "panel-recheck" // a person pressed Re-check
   | "panel-view" // the panel saw a version of the change it had not recorded yet
   | "check_change" // Rovo action or MCP tool, by work item key
-  | "explain_verdict"; // Rovo action or MCP tool, by work item key
+  | "explain_verdict" // Rovo action or MCP tool, by work item key
+  | "moc-package"; // the MOC package was written to Confluence (panel, Rovo action or MCP tool)
 
 export interface Actor {
   /** Atlassian account that triggered the run, when Jira tells us. */

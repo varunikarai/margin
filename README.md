@@ -17,6 +17,7 @@ exchanger is rated 16 barg, goes through.
 **Install it:** [apps/forge/INSTALL.md](apps/forge/INSTALL.md). It works on a
 site with no setup: the app creates its project, six demo changes and the
 approval check.
+Privacy: [PRIVACY.md](PRIVACY.md). Help: [SUPPORT.md](SUPPORT.md).
 
 ## What works today
 - **Engine:** typed physical units (adding a pressure to a length is an
@@ -29,9 +30,14 @@ approval check.
   propose a change, the arithmetic and the verdict history.
 - **Verdict history:** every run is stored with its inputs and hashes, and can
   be replayed.
-- **Agents:** a Rovo skill and two MCP tools (`check_change`,
-  `explain_verdict`) that pass on the engine's verdict unchanged.
-- **Tests:** 136 engine, 182 Forge app and 94 independent Python verifier
+- **MOC package:** one button (or the `draft_moc_package` tool) writes the
+  review record for a change to Confluence: the change, the verdict, each
+  check's arithmetic, the limits, the equipment history, the hash trail and an
+  empty sign-off table. Written again, it updates the same page.
+- **Agents:** a Rovo skill and three MCP tools (`check_change`,
+  `explain_verdict`, `draft_moc_package`) that pass on the engine's verdict
+  unchanged.
+- **Tests:** 136 engine, 238 Forge app and 94 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
@@ -60,7 +66,7 @@ Every check has an author and an independent verifier. The verifier re-derives
 the formula and writes a separate implementation in Python. Both run the same
 vectors in [`test-vectors/`](test-vectors/), and a differential test feeds both
 thousands of random changes. Today C1, C2, C4 and C5 each have their Python
-verifier and C3's is next; the open questions with each check's author are listed in
+verifier; C3 and C6 do not have theirs yet. The open questions with each check's author are listed in
 [verification/](verification/).
 
 ## Repository
