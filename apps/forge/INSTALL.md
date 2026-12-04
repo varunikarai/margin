@@ -124,9 +124,10 @@ admin.atlassian.com.)
 
 What goes and what stays:
 
-- **Goes:** the verdict history. Forge keeps an uninstalled app's storage
-  only for a limited period, and a reinstall is a new installation with a new,
-  empty history.
+- **Do not count on:** the verdict history. It is kept in the app's
+  properties in Jira, and Atlassian does not document whether those outlast an
+  uninstall. Runs from before that store, kept in Forge storage, go: Forge keeps
+  an uninstalled app's storage only for a limited period.
 - **Stays:** the project, its work items (incidents included) and their links,
   the Plant Engineering space and its datasheets, each item's `margin.change`,
   the `margin.demo` and `margin.records` records, and the *Margin design-limit check*

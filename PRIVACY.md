@@ -47,7 +47,9 @@ Margin never deletes anything on your site.
 ## What Margin stores in its own storage
 
 Every time the engine runs on a work item, Margin stores a verdict record in
-the app's Forge storage. A record holds:
+the app's own properties on your Jira site, which only the app can write
+(older records stay in the app's Forge storage). A record
+holds:
 
 - when the check ran, which part of the app ran it, and, when Jira provides
   one, the Atlassian account ID of the person whose action ran it;
@@ -69,16 +71,17 @@ these logs are visible to us, under its log-access rules for Forge apps.
 
 ## Where the data lives
 
-Forge storage is hosted by Atlassian in the Atlassian cloud and follows the
-data residency of your Atlassian site. Atlassian's own privacy policy and
+The app's properties in Jira and its Forge storage are hosted by Atlassian in
+the Atlassian cloud and follow the data residency of your Atlassian site. Atlassian's own privacy policy and
 security practices apply to it: <https://www.atlassian.com/legal/privacy-policy>
 and <https://www.atlassian.com/trust>.
 
 ## How long it is kept
 
 Verdict records are kept while Margin is installed, as an audit trail of each
-approval. When Margin is uninstalled, Atlassian deletes the app's storage for
-that site after Forge's retention period. Data Margin wrote to Jira or
+approval. When Margin is uninstalled, Atlassian deletes the app's Forge
+storage for that site after Forge's retention period; Atlassian does not say
+whether the app's properties in Jira go with it. Data Margin wrote to Jira or
 Confluence (work items, properties, pages, the workflow check) stays on your
 site until you remove it.
 

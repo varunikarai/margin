@@ -24,7 +24,7 @@ flowchart LR
   PS[(Plant data<br/>bundled demo plant, or<br/>Forge SQL register)] --> CK
   CK[check.ts<br/>checkRaw] --> E{{Engine<br/>evaluate, pure}}
   E --> AS[Assessment<br/>verdict, limits, arithmetic, maths]
-  AS --> H[(Verdict history<br/>Custom Entity Store)]
+  AS --> H[(Verdict history<br/>Jira app properties)]
   AS --> PKG[MOC package<br/>Confluence page]
   AP --> PS
   TWG[Teamwork Graph<br/>equipment history] --> PN
@@ -80,7 +80,8 @@ among the checks that apply (BLOCK, then NEEDS_DATA, NEEDS_MOC, PASS).
 | Proposed change | Issue property `margin.change` | panel form, Rovo / MCP `check_change` |
 | Plant data (default) | `demo-plant/plant.json`, bundled into the app | `demo-plant/build_plant.py` |
 | Plant data (`MARGIN_PLANT_SOURCE=sql`) | Forge SQL table `equipment`, plus a register state in `@forge/kvs` (ready or importing, with the plant hash) | seeded at install; replaced from the admin page's CSV import |
-| Verdict history | Custom Entity Store entity `verdict`, indexed by work item and time; each plant data set once under `plant:<sha256>` | every engine run on a work item (only the app can write it) |
+| Verdict history | Jira app properties: one per run, `margin.run.<key>.<time>.<id>`; each plant data set once under `margin.plant.<sha256>`. Older runs stay readable in the Custom Entity Store entity `verdict` | every engine run on a work item, from either installation (only the app can write it) |
+| MOC package link | Jira app property `margin.package.<key>` | panel button, `draft_moc_package` |
 | MOC package | Confluence page per change, linked from the item | panel button, `draft_moc_package` |
 | Equipment history | read live from the Teamwork Graph, as the viewing user | nothing (seeded demo records at install) |
 

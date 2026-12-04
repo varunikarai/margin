@@ -25,7 +25,8 @@ datasheet) read from the Teamwork Graph API as the viewing user. See
 
 Every run of the engine on a work item (validator, panel save, re-check, a new
 version of the change seen by the panel, `check_change` or `explain_verdict` by
-key, writing the MOC package) is stored in the verdict history. See [Verdict history](#verdict-history).
+key, writing the MOC package) is stored in the verdict history, whether it ran
+in Jira, in Rovo or over MCP. See [Verdict history](#verdict-history).
 
 No language model computes a verdict. No web triggers (they make the app
 ineligible for Runs on Atlassian).
@@ -102,18 +103,27 @@ REST), the panel shows *Edited after approval* with what the change checks as
 now, the collapsed glance says *Edited after approval*, and the new version is
 recorded the first time the panel sees it.
 
-**Where it is stored.** The Forge Custom Entity Store (`@forge/kvs`, entity
-`verdict`, index `by-issue` = work item + time). Why:
+**Where it is stored.** The app's properties in Jira
+(`/rest/forge/1/app/properties`, see `backend/appStore.ts` and
+`backend/store.ts`): one property per run, `margin.run.<key>.<time>.<id>`, each
+plant data set once under `margin.plant.<sha256>`, and the package link under
+`margin.package.<key>`. Why:
 
+- both of the app's installations reach it. Margin is installed in Jira and in
+  Confluence, and MCP tool calls run in the Confluence installation. Forge
+  storage (KVS, custom entities, Forge SQL) is separate for each installation,
+  so runs kept there over MCP never reached the panel. Every installation calls
+  Jira's REST API, so a Jira app property is one history for all of them;
 - only the app can write it. An issue property can be rewritten by anyone with
   edit rights on the item over REST, which is the wrong property for an audit
   trail of approvals;
-- one indexed query lists an item's history newest first;
-- it survives deploys and upgrades. It does **not** survive an uninstall:
-  Forge keeps an uninstalled app's data for a limited period and a reinstall is
-  a new installation (data can be relinked only through Atlassian support).
-  Forge SQL has the same lifecycle and needs a major-version consent of its own,
-  so it would not change this;
+- an item's history is one key listing, sorted by time; a value over Jira's
+  32 KB limit is gzipped and split into parts, with a hash, so a cut-off write
+  reads as missing, never as other data;
+- it survives deploys and upgrades. Atlassian does not document whether app
+  properties outlast an uninstall, so do not count on the history after one.
+  Runs recorded before this store, in the Forge storage of the installation
+  that ran them (entity `verdict`), are still read and shown, never written;
 - no record, no approval: if the record of an allowing check cannot be stored,
   the validator refuses the transition.
 
