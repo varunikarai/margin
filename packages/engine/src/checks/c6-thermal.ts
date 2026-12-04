@@ -18,7 +18,7 @@ import { EngineInputError } from "../contracts.ts";
 import { type Quantity, DIM, UnitError, fmt, q, sameDim, toDelta } from "../units.ts";
 
 export const C6_ID = "C6";
-export const C6_VERSION = "C6-1.0.0";
+export const C6_VERSION = "C6-1.1.0";
 export const C6_FORMULA = "p_final = p_blocked + (β / κ) · (T_max − T_blocked)";
 
 const REL_TOL = 1e-9;
@@ -145,28 +145,46 @@ export const C6: Check = {
       return done("NEEDS_DATA", [`${tag}: can be closed in, but ${missing.join(", ")} not on record.`], [`Add ${missing.join(", ")} for ${tag} and re-run.`]);
     }
 
+    // No warming means no rise, not a pass: a section closed in at or above
+    // its design pressure (say after the design pressure is derated) is still
+    // compared, with Δp = 0 and p_final = p_blocked (C6-1.1.0).
     const dT = t1!.si - t0!.si;
-    if (dT <= 0) {
-      return done("PASS", [`${tag}: maximum temperature ${fmt(t1!, "degC", 1)} ≤ blocked-in ${fmt(t0!, "degC", 1)} → the liquid does not warm after closing in.`]);
-    }
+    const warms = dT > 0;
     const rate = beta!.si / kappa!; // Pa per K
-    const dp = rate * dT;
+    const dp = warms ? rate * dT : 0;
     const pFinal = p0!.si + dp;
     outputs["pressureRise"] = { value: dp / 1e5, unit: "bar" };
     outputs["finalPressure"] = { value: (pFinal - ATM) / 1e5, unit: "barg" };
-    const arithmetic = [
-      `${tag}: β/κ = ${beta!.si.toExponential(3)} K⁻¹ / ${kappa!.toExponential(3)} Pa⁻¹ = ${(rate / 1e5).toFixed(3)} bar/K`,
-      `ΔT = ${fmt(t1!, "degC", 1)} − ${fmt(t0!, "degC", 1)} = ${toDelta({ si: dT, dim: DIM.temperature }, "K").toFixed(2)} K → Δp = ${(dp / 1e5).toFixed(3)} bar`,
-      `p_final = ${fmt(p0!, "barg", 3)} + ${(dp / 1e5).toFixed(3)} bar = ${((pFinal - ATM) / 1e5).toFixed(3)} barg`,
-    ];
+    const arithmetic = warms
+      ? [
+          `${tag}: β/κ = ${beta!.si.toExponential(3)} K⁻¹ / ${kappa!.toExponential(3)} Pa⁻¹ = ${(rate / 1e5).toFixed(3)} bar/K`,
+          `ΔT = ${fmt(t1!, "degC", 1)} − ${fmt(t0!, "degC", 1)} = ${toDelta({ si: dT, dim: DIM.temperature }, "K").toFixed(2)} K → Δp = ${(dp / 1e5).toFixed(3)} bar`,
+          `p_final = ${fmt(p0!, "barg", 3)} + ${(dp / 1e5).toFixed(3)} bar = ${((pFinal - ATM) / 1e5).toFixed(3)} barg`,
+        ]
+      : [
+          `${tag}: maximum temperature ${fmt(t1!, "degC", 1)} ≤ blocked-in ${fmt(t0!, "degC", 1)} → the liquid does not warm after closing in: Δp = 0, p_final = p_blocked = ${((pFinal - ATM) / 1e5).toFixed(3)} barg`,
+        ];
     const limitG = design!.si - ATM;
     if (pFinal - ATM >= limitG * (1 - REL_TOL)) {
-      arithmetic.push(`${((pFinal - ATM) / 1e5).toFixed(3)} barg ≥ design ${fmt(design!, "barg", 3)} → trapped liquid can exceed design pressure with no thermal relief.`);
+      arithmetic.push(
+        warms
+          ? `${((pFinal - ATM) / 1e5).toFixed(3)} barg ≥ design ${fmt(design!, "barg", 3)} → trapped liquid can exceed design pressure with no thermal relief.`
+          : `${((pFinal - ATM) / 1e5).toFixed(3)} barg ≥ design ${fmt(design!, "barg", 3)} → the section is closed in at or above its design pressure, before any warming.`,
+      );
       return {
-        ...done("BLOCK", arithmetic, [
-          `Add thermal relief to ${tag} (and list "thermal expansion" in its relief basis), or show it cannot be closed in while liquid-full.`,
-          "Screening estimate: rigid pipe and β at the hot end over-predict the rise.",
-        ]),
+        ...done(
+          "BLOCK",
+          arithmetic,
+          warms
+            ? [
+                `Add thermal relief to ${tag} (and list "thermal expansion" in its relief basis), or show it cannot be closed in while liquid-full.`,
+                "Screening estimate: rigid pipe and β at the hot end over-predict the rise.",
+              ]
+            : [
+                `${tag} would be closed in at or above its design pressure: keep the design pressure above the blocked-in pressure, lower the blocked-in pressure, or add relief.`,
+                "No warming is assumed here, so this does not depend on β or κ.",
+              ],
+        ),
         limitHit: {
           name: `${tag} design pressure`,
           limit: { value: limitG / 1e5, unit: "barg" },

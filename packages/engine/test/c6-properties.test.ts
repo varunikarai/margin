@@ -45,6 +45,28 @@ describe("C6 trapped-liquid thermal expansion, properties", () => {
     );
   });
 
+  it("with no warming, p_final is the blocked-in pressure and the verdict still follows it against design", () => {
+    fc.assert(
+      fc.property(liquid, fc.double({ min: 0, max: 20, noNaN: true }), (x, cool) => {
+        const t1 = x.t0 - cool;
+        const r = C6.run(touch({ maxTemperature: m(t1, "degC") }), [line({ ...x, t1 })], cfg);
+        expect(r.outputs["pressureRise"]!.value).toBe(0);
+        expect(r.outputs["finalPressure"]!.value).toBeCloseTo(x.p0, 9);
+        if (x.p0 >= x.design * (1 + 1e-6)) expect(r.status).toBe("BLOCK");
+        if (x.p0 <= x.design * (1 - 1e-6)) expect(r.status).toBe("PASS");
+      }),
+    );
+  });
+
+  it("a PASS never has p_final at or above design pressure, warming or not", () => {
+    fc.assert(
+      fc.property(liquid, fc.double({ min: -20, max: 40, noNaN: true }), (x, dT) => {
+        const r = C6.run(touch({ maxTemperature: m(x.t0 + dT, "degC") }), [line({ ...x, t1: x.t0 + dT })], cfg);
+        if (r.status === "PASS") expect(r.outputs["finalPressure"]!.value).toBeLessThan(x.design * (1 + 1e-9));
+      }),
+    );
+  });
+
   it("warming more never lowers the final pressure", () => {
     fc.assert(
       fc.property(liquid, fc.double({ min: 0.001, max: 10, noNaN: true }), (x, more) => {
