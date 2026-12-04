@@ -1,6 +1,6 @@
 {
   "check": "C6",
-  "formulaVersion": "C6-1.0.0",
+  "formulaVersion": "C6-1.1.0",
   "tolerance": {
     "relative": 1e-09
   },
@@ -585,6 +585,96 @@
       },
       "expected": {
         "status": "NEEDS_DATA"
+      }
+    },
+    {
+      "id": "c6-009",
+      "description": "Same as c6-007 (no warming), but the change derates the design pressure to 2 barg, below the 3 barg it is closed in at",
+      "plant": [
+        {
+          "tag": "L-101",
+          "kind": "line",
+          "name": "Cooling water line L-101",
+          "design": {
+            "canBeBlockedIn": true,
+            "blockedInPressure": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "blockedInTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "maxTemperature": {
+              "value": 30,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "thermalExpansionCoeff": {
+              "value": 0.000303,
+              "unit": "1/K",
+              "source": "DATASHEET"
+            },
+            "compressibility": {
+              "value": 4.48e-10,
+              "unit": "1/Pa",
+              "source": "DATASHEET"
+            },
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c6-009",
+        "assetTag": "L-101",
+        "type": "permanent",
+        "oldSpec": {
+          "designPressure": {
+            "value": 10.0,
+            "unit": "barg",
+            "source": "DATASHEET"
+          }
+        },
+        "newSpec": {
+          "maxTemperature": {
+            "value": 25,
+            "unit": "degC",
+            "source": "USER"
+          },
+          "designPressure": {
+            "value": 2.0,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "BLOCK",
+        "arithmeticContains": "closed in at or above its design pressure",
+        "outputs": {
+          "pressureRise": {
+            "value": 0,
+            "unit": "bar"
+          },
+          "finalPressure": {
+            "value": 3.0,
+            "unit": "barg"
+          }
+        }
       }
     }
   ]

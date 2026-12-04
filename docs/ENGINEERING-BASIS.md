@@ -411,7 +411,12 @@ their calculation.
 <a id="c6"></a>
 ## C6: Trapped-liquid thermal expansion
 
-**Version:** C6-1.0.0 (draft, awaiting verifier sign-off)
+**Version:** C6-1.1.0 (draft, awaiting verifier sign-off)
+
+**Changes:** C6-1.1.0 (2026-12-05): with no warming (T_max ≤ T_blocked) the
+check used to pass at once. It now takes Δp = 0, so p_final = p_blocked, and
+compares that with the design pressure like any other case: a line closed in at
+3 barg whose design pressure is derated to 2 barg is a BLOCK, not a PASS.
 
 ### Question
 If a liquid-full section can be closed in at both ends and then warms up
@@ -477,7 +482,7 @@ thermal relief or a reason it cannot be closed in", not "the pipe will fail".
 | `canBeBlockedIn` not recorded | **NEEDS_DATA**: say whether the section can be closed in |
 | The relief basis lists `thermal expansion` and its PSV is on record | **PASS**, with Δp shown and a note that the thermal relief valve, not this check, carries the case |
 | Any of pressure, temperatures, β, κ or design pressure missing | **NEEDS_DATA** |
-| T_max ≤ T_blocked | **PASS**: the liquid does not warm after closing in |
+| T_max ≤ T_blocked | no rise: Δp = 0 and p_final = p_blocked, compared below |
 | p_final at or above design pressure (within one part in 10⁹) | **BLOCK**: trapped liquid can exceed design pressure with no thermal relief |
 | Otherwise | **PASS**, with the margin |
 
@@ -499,5 +504,6 @@ apply).
 | Same, warms only 0.1 K | Δp ≈ 0.68 bar, p_final ≈ 3.68 barg | PASS |
 | Same, no β | | NEEDS_DATA |
 | Same, bulk modulus 2232 MPa given instead of κ | | BLOCK (κ = 1 / bulk modulus) |
-| Same, T_max = T_blocked | | PASS: no warming |
+| Same, T_max = T_blocked | | PASS: no warming, 3 barg < 10 |
+| Same, T_max = T_blocked, design pressure derated to 2 barg | | BLOCK: closed in at 3 barg ≥ 2, before any warming |
 | Same, `canBeBlockedIn` not recorded | | NEEDS_DATA |
