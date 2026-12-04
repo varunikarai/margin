@@ -139,7 +139,7 @@ describe("upsertPage", () => {
       return {};
     };
     const p = await upsertPage(space, "T", "<p>a</p>", undefined);
-    expect(p).toEqual({ id: "501", hash: hashOf("<p>a</p>"), url: "https://x.atlassian.net/wiki/spaces/PLANT/pages/501/T", changed: true });
+    expect(p).toEqual({ id: "501", hash: hashOf("<p>a</p>"), url: "https://x.atlassian.net/wiki/spaces/PLANT/pages/501/T", changed: true, version: 1 });
     expect(calls.find((c) => c.method === "POST")?.body).toMatchObject({ spaceId: "77", title: "T", body: { representation: "storage", value: "<p>a</p>" } });
   });
 

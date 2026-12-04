@@ -57,3 +57,27 @@ export async function getRecord(id: string): Promise<VerdictRecord | undefined> 
 export async function getPlantSnapshot(hash: string): Promise<Equipment[] | undefined> {
   return kvs.get<Equipment[]>(`plant:${hash}`);
 }
+
+/** Where a work item's MOC package lives, so the panel can link it before anyone writes it again. */
+export interface PackageRef {
+  url: string;
+  title: string;
+  pageId: string;
+  /** ISO instant it was last written. */
+  at: string;
+  wroteAs: "user" | "app";
+  verdict: string;
+  recordId: string;
+  /** Confluence version of the page after this write. */
+  version?: number;
+  /** What went wrong around the write (history, graph, link), kept so the panel can show it after a reload. */
+  warnings?: string[];
+}
+
+export async function savePackageRef(issueKey: string, ref: PackageRef): Promise<void> {
+  await kvs.set(`package:${issueKey}`, ref);
+}
+
+export async function getPackageRef(issueKey: string): Promise<PackageRef | undefined> {
+  return kvs.get<PackageRef>(`package:${issueKey}`);
+}

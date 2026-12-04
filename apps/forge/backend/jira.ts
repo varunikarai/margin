@@ -49,12 +49,16 @@ export async function writeChangeProperty(issueKey: string, value: unknown, acto
   if (!res.ok) throw new JiraError(`could not write ${CHANGE_PROPERTY} on ${issueKey} (HTTP ${res.status})`, res.status);
 }
 
-/** GET/POST helper for the setup code: JSON in, JSON out, errors carry the body. */
-export async function jiraJson<T>(
-  path: ReturnType<typeof route>,
-  init: { method?: string; body?: unknown } = {},
-): Promise<{ status: number; body: T }> {
-  const res = await api.asApp().requestJira(path, {
+/** Request options for jiraJson and confluenceJson. `as` defaults to the app. */
+export interface JsonInit {
+  method?: string;
+  body?: unknown;
+  as?: Actor;
+}
+
+/** GET/POST helper: JSON in, JSON out, errors carry the body. Runs as the app unless `as: "user"`. */
+export async function jiraJson<T>(path: ReturnType<typeof route>, init: JsonInit = {}): Promise<{ status: number; body: T }> {
+  const res = await requester(init.as ?? "app").requestJira(path, {
     method: init.method ?? "GET",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
@@ -72,12 +76,9 @@ export async function jiraJson<T>(
   return { status: res.status, body: body as T };
 }
 
-/** Same as jiraJson, for Confluence REST as the app. Needs the app installed in Confluence on the site. */
-export async function confluenceJson<T>(
-  path: ReturnType<typeof route>,
-  init: { method?: string; body?: unknown } = {},
-): Promise<{ status: number; body: T }> {
-  const res = await api.asApp().requestConfluence(path, {
+/** Same as jiraJson, for Confluence REST. Needs the app installed in Confluence on the site. */
+export async function confluenceJson<T>(path: ReturnType<typeof route>, init: JsonInit = {}): Promise<{ status: number; body: T }> {
+  const res = await requester(init.as ?? "app").requestConfluence(path, {
     method: init.method ?? "GET",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),

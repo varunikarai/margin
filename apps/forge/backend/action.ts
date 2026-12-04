@@ -14,6 +14,7 @@ import type { Actor as Who } from "./core/history.ts";
 import { explain } from "./core/explain.ts";
 import { type ProposalInput, buildChange } from "./core/proposal.ts";
 import type { Assessment } from "./core/verdict.ts";
+import { writePackage } from "./package.ts";
 
 export type CheckChangeInput = ProposalInput & { issueKey?: string };
 
@@ -44,6 +45,18 @@ export function toolOutput(a: Assessment) {
 interface InvocationContext {
   principal?: { accountId?: string };
   accountId?: string;
+  cloudId?: string;
+  /** "ari:cloud:jira::site/<cloudId>" */
+  installContext?: string;
+}
+
+/** The site id, from the invocation or its install context, for the Teamwork Graph. */
+export function siteOf(payload: { context?: unknown }, context?: InvocationContext): string | undefined {
+  const fromPayload = (payload.context as InvocationContext | undefined) ?? {};
+  const direct = context?.cloudId ?? fromPayload.cloudId;
+  if (direct) return direct;
+  const ari = context?.installContext ?? fromPayload.installContext;
+  return ari ? /site\/([^/]+)$/.exec(ari)?.[1] : undefined;
 }
 
 /** The person calling the tool, when the invocation says who. */
@@ -81,5 +94,42 @@ export async function explainVerdict(payload: { issueKey?: string; context?: unk
   } catch (err) {
     console.error(`explain_verdict failed: ${err instanceof Error ? err.stack : String(err)}`);
     return { verdict: "ERROR", error: err instanceof Error ? err.message : String(err), allowedOnApproval: false };
+  }
+}
+
+/**
+ * Rovo action `draft_moc_package`, also an MCP tool: writes (or refreshes) the
+ * MOC package page for a work item in Confluence and links it from the item.
+ * The page is built from the engine's output only; the tool returns where it
+ * is and the verdict it records.
+ */
+export async function draftMocPackage(payload: { issueKey?: string; context?: unknown }, context?: InvocationContext) {
+  const issueKey = typeof payload.issueKey === "string" ? payload.issueKey.trim() : "";
+  if (!issueKey) return { outcome: "ERROR", error: "issueKey is required, for example MOC-13" };
+  try {
+    const r = await writePackage(issueKey, { who: caller(payload, context), cloudId: siteOf(payload, context) });
+    return {
+      outcome: r.outcome,
+      page: { title: r.title, url: r.url, version: r.version },
+      issueKey: r.issueKey,
+      verdict: r.verdict,
+      allowedOnApproval: r.allowedOnApproval,
+      verdictRecord: r.recordId,
+      writtenAs: r.wroteAs === "user" ? "the requesting user" : "the Margin app (Confluence refused the requesting user)",
+      contents: [
+        "The change with values on record and proposed",
+        "The verdict and whether approval may proceed",
+        "Each check with its arithmetic, formula version and estimate flag",
+        "The design limits with headroom",
+        "Equipment history from the Teamwork Graph (incidents, other changes, datasheets)",
+        "The verdict history with change and plant-data hashes",
+        "An empty sign-off table for the MOC reviewers",
+      ],
+      warnings: r.warnings,
+      instructions: "Give the user the page link and the verdict exactly as returned. Do not summarise the page's numbers; the page holds them.",
+    };
+  } catch (err) {
+    console.error(`draft_moc_package failed: ${err instanceof Error ? err.stack : String(err)}`);
+    return { outcome: "ERROR", error: err instanceof Error ? err.message : String(err) };
   }
 }

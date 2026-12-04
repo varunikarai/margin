@@ -8,11 +8,12 @@ vi.mock("../backend/store.ts", () => ({
   listRecords: vi.fn(),
   getRecord: vi.fn(),
   getPlantSnapshot: vi.fn(),
+  getPackageRef: vi.fn(async () => undefined),
 }));
 
 import type { Equipment } from "@margin/engine";
 import { readChangeProperty, writeChangeProperty } from "../backend/jira.ts";
-import { getPlantSnapshot, getRecord, listRecords, saveRecord } from "../backend/store.ts";
+import { getPackageRef, getPlantSnapshot, getRecord, listRecords, saveRecord } from "../backend/store.ts";
 import { getPanel, glanceStatus, recheck, replayRecord, saveChange } from "../backend/resolvers.ts";
 import { run as validate } from "../backend/validator.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
@@ -114,6 +115,24 @@ describe("panel history", () => {
     const p = await getPanel("MOC-13", ctx);
     expect(p.assessment?.status).toBe("BLOCK");
     expect(p.warnings[0]).toContain("storage unavailable");
+  });
+});
+
+describe("MOC package link", () => {
+  it("shows where the package was last written, and nothing when it never was", async () => {
+    property = change("change-1");
+    expect((await getPanel("MOC-13", ctx)).mocPackage).toBeNull();
+    const ref = { url: "https://x/wiki/p/1", title: "MOC package · MOC-13", pageId: "1", at: "2026-12-04T10:00:00.000Z", wroteAs: "user" as const, verdict: "BLOCK", recordId: "r1" };
+    vi.mocked(getPackageRef).mockResolvedValueOnce(ref);
+    expect((await getPanel("MOC-13", ctx)).mocPackage).toEqual(ref);
+  });
+
+  it("a store outage hides the link but not the verdict", async () => {
+    property = change("change-1");
+    vi.mocked(getPackageRef).mockRejectedValueOnce(new Error("kvs down"));
+    const p = await getPanel("MOC-13", ctx);
+    expect(p.mocPackage).toBeNull();
+    expect(p.assessment?.status).toBe("BLOCK");
   });
 });
 
