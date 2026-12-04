@@ -89,7 +89,24 @@ interface Notice {
   text: string;
 }
 
+interface PackageRef {
+  url: string;
+  title: string;
+  at: string;
+  wroteAs: "user" | "app";
+  verdict: string;
+}
+
+interface PackageResult extends PackageRef {
+  outcome?: "created" | "updated" | "unchanged";
+  version?: number;
+  fallbackReason?: string;
+  warnings?: string[];
+  error?: string;
+}
+
 interface PanelData {
+  mocPackage?: PackageRef | null;
   equipment?: EquipmentOption[];
   proposal?: Proposal | null;
   assessment?: Assessment | null;
@@ -258,6 +275,7 @@ const SURFACES: Record<string, string> = {
   "panel-view": "New version seen",
   check_change: "Rovo / MCP check",
   explain_verdict: "Rovo / MCP explain",
+  "moc-package": "MOC package",
 };
 
 const utc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
@@ -307,18 +325,81 @@ const Arithmetic = ({ a }: { a: Assessment }) => (
   </Stack>
 );
 
+/**
+ * "Write MOC package": writes the review record for this change to Confluence
+ * (or refreshes it: the same page, a new version) and links it from the item.
+ */
+const MocPackage = ({ known, onWritten }: { known?: PackageRef | null; onWritten: () => void }) => {
+  const [writing, setWriting] = useState(false);
+  const [result, setResult] = useState<PackageResult | undefined>();
+  const write = async () => {
+    setWriting(true);
+    try {
+      const r = (await invoke("writePackage")) as PackageResult;
+      setResult(r);
+      if (!r.error) onWritten();
+    } catch (e) {
+      setResult({ error: String(e) } as PackageResult);
+    } finally {
+      setWriting(false);
+    }
+  };
+  const last = result && !result.error ? result : known;
+  return (
+    <Stack space="space.100">
+      <Inline space="space.100" alignBlock="center" shouldWrap>
+        <LoadingButton appearance="default" isLoading={writing} onClick={write}>
+          {last ? "Update MOC package" : "Write MOC package"}
+        </LoadingButton>
+        {last ? (
+          <Inline space="space.050" alignBlock="center">
+            <Link href={last.url} openNewTab>
+              {last.title}
+            </Link>
+            <Text>{`· ${last.verdict} · written ${utc(last.at)}`}</Text>
+          </Inline>
+        ) : (
+          <Text>The review record for sign-off, as a Confluence page.</Text>
+        )}
+      </Inline>
+      {result?.error ? (
+        <SectionMessage appearance="error" title="The MOC package was not written">
+          <Text>{result.error}</Text>
+        </SectionMessage>
+      ) : null}
+      {result && !result.error ? (
+        <SectionMessage appearance="success" title={result.outcome === "created" ? "MOC package written" : `MOC package updated${result.version ? ` (version ${result.version})` : ""}`}>
+          <Text>
+            <Link href={result.url} openNewTab>
+              {`Open ${result.title}`}
+            </Link>
+          </Text>
+          {result.wroteAs === "app" ? (
+            <Text>Confluence did not let your account write in the plant space, so the Margin app wrote the page for you.</Text>
+          ) : null}
+          {(result.warnings ?? []).map((w, i) => (
+            <Text key={i}>{w}</Text>
+          ))}
+        </SectionMessage>
+      ) : null}
+    </Stack>
+  );
+};
+
 const Verdict = ({
   data,
   mode,
   onEdit,
   onRecheck,
   rechecking,
+  onPackage,
 }: {
   data: PanelData;
   mode: Mode;
   onEdit: () => void;
   onRecheck: () => void;
   rechecking: boolean;
+  onPackage: () => void;
 }) => {
   const a = data.assessment!;
   const [showMaths, setShowMaths] = useState(mode === "panel");
@@ -360,6 +441,7 @@ const Verdict = ({
           </Button>
         ) : null}
       </ButtonGroup>
+      <MocPackage known={data.mocPackage} onWritten={onPackage} />
       {showMaths ? <Arithmetic a={a} /> : null}
     </Stack>
   );
@@ -623,12 +705,12 @@ export const Margin = ({ mode }: { mode: Mode }) => {
   const [editing, setEditing] = useState(false);
   const [rechecking, setRechecking] = useState(false);
 
+  const load = () =>
+    invoke("getPanel").then(
+      (r) => setData(r as PanelData),
+      (e: unknown) => setData({ error: String(e) }),
+    );
   useEffect(() => {
-    const load = () =>
-      invoke("getPanel").then(
-        (r) => setData(r as PanelData),
-        (e: unknown) => setData({ error: String(e) }),
-      );
     load();
     // A transition (or another edit) on the work item: show the new verdict and history entry.
     const sub = events.on("JIRA_ISSUE_CHANGED", () => {
@@ -693,7 +775,7 @@ export const Margin = ({ mode }: { mode: Mode }) => {
   }
   return (
     <Stack space="space.300">
-      <Verdict data={data} mode={mode} onEdit={() => setEditing(true)} onRecheck={onRecheck} rechecking={rechecking} />
+      <Verdict data={data} mode={mode} onEdit={() => setEditing(true)} onRecheck={onRecheck} rechecking={rechecking} onPackage={load} />
       {warnings}
       <EquipmentHistory tag={data.proposal?.assetTag} />
       {history}
