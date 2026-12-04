@@ -32,7 +32,7 @@ Privacy: [PRIVACY.md](PRIVACY.md). Help: [SUPPORT.md](SUPPORT.md).
   be replayed.
 - **Agents:** a Rovo skill and two MCP tools (`check_change`,
   `explain_verdict`) that pass on the engine's verdict unchanged.
-- **Tests:** 121 engine, 182 Forge app and 93 independent Python verifier
+- **Tests:** 121 engine, 186 Forge app and 93 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
