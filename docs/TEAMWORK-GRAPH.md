@@ -48,10 +48,16 @@ Things the gateway enforces (found on the dev site):
 
 ### Persisted queries
 
-A persisted query is registered once for the app and called by its key. The
-keys are in `PERSISTED` in `apps/forge/backend/core/graph.ts`, next to the
-Cypher they were registered with. A copy of the app registered under a new app
-id needs its own keys: register each Cypher there with the
+A persisted query belongs to the app that registered it, and the app calls it
+by its key. The Cypher is in `CYPHER` and the keys, by app id, in `QUERY_KEYS`
+(both in `apps/forge/backend/core/graph.ts`). At run time the app looks up
+its own id (`getAppContext()`), so one build serves every app id that has
+keys; the keys are the same in all environments of an app. Two app ids carry
+this code: the one in `manifest.yml`, and the Marketplace listing app
+(`apps/forge/listing/`).
+
+A new app id (a copy registered with `forge register`, or the listing app)
+registers the four queries for itself with the
 [query builder](https://teamwork-graph.atlassian.com/query-builder) or
 `POST https://<site>.atlassian.net/gateway/api/twg/cypher-queries`
 (signed in as a contributor on the app):
@@ -62,8 +68,10 @@ id needs its own keys: register each Cypher there with the
   "paramsSchema": [{ "name": "id", "type": "ARI", "required": true }] }
 ```
 
-then put the returned `queryKey` values in `PERSISTED`. Until then the panel
-says the graph query "is not registered for this app" and shows the rest.
+then adds an entry for its id to `QUERY_KEYS` with the returned `queryKey`
+values. Until then the panel says the graph query "is not registered for this
+app" and shows the rest (the work items that name the equipment come from a
+curated query, which needs no key).
 
 ## Scopes
 

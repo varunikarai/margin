@@ -17,7 +17,8 @@
  * The project key defaults to MOC (set MARGIN_PROJECT_KEY to change it).
  */
 
-import { getAppContext, route } from "@forge/api";
+import { route } from "@forge/api";
+import { appId } from "./app.ts";
 import { DEMO_CHANGES } from "./core/demo.ts";
 import { type ForgeRule, type StatusRead, type WfRead, findOurRule, withValidator } from "./core/workflow.ts";
 import { JiraError, jiraJson, writeChangeProperty } from "./jira.ts";
@@ -33,16 +34,6 @@ interface Project {
 
 function projectKey(): string {
   return (process.env["MARGIN_PROJECT_KEY"] ?? "MOC").trim();
-}
-
-function appId(): string | undefined {
-  try {
-    // ari:cloud:ecosystem::app/<uuid>
-    const ari = getAppContext().appAri.toString();
-    return ari.split("/").pop();
-  } catch {
-    return undefined;
-  }
 }
 
 function adf(text: string) {
