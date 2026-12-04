@@ -72,6 +72,7 @@ import { PlantDataError, fromRow, fromRows, toParams } from "../backend/core/pla
 import {
   REGISTER_STATE_KEY,
   RegisterUnavailableError,
+  SEED_STALE_MS,
   _resetPlantSourceForTests,
   getPlant,
   plantSource,
@@ -153,6 +154,37 @@ describe("plant source", () => {
     await seedPlantIfEmpty();
     store.delete(REGISTER_STATE_KEY);
     expect(await getPlant()).toEqual(loadPlant());
+  });
+
+  it("refuses a register whose first fill was cut off part way, then fills it again once that fill is stale", async () => {
+    process.env["MARGIN_PLANT_SOURCE"] = "sql";
+    const t0 = new Date("2026-12-05T10:00:00Z");
+    let inserts = 0;
+    const realPush = table.push.bind(table);
+    table.push = (...rows: unknown[][]) => {
+      if (++inserts > 20) throw new Error("invocation timed out");
+      return realPush(...rows);
+    };
+    await expect(seedPlantIfEmpty(t0)).rejects.toThrow("invocation timed out");
+    table.push = realPush;
+    expect(table).toHaveLength(20);
+    // A check during or right after the cut-off fill must not read 20 rows as the plant.
+    await expect(getPlant(new Date(t0.getTime() + 60_000))).rejects.toThrow(/being filled from the bundled plant/);
+    expect(table).toHaveLength(20);
+    // Once the marker is older than any invocation, the next check fills it again from scratch.
+    const later = new Date(t0.getTime() + SEED_STALE_MS + 1);
+    expect(await getPlant(later)).toEqual(loadPlant());
+    expect(table).toHaveLength(loadPlant().length);
+    expect(await registerState()).toMatchObject({ status: "ready", hash: hashOf(loadPlant()), how: "seed" });
+  });
+
+  it("does not seed over a register that holds an import", async () => {
+    process.env["MARGIN_PLANT_SOURCE"] = "sql";
+    await seedPlantIfEmpty();
+    const next = loadPlant().slice(0, 10);
+    await replacePlant(next, "user-1");
+    expect(await seedPlantIfEmpty(new Date(Date.now() + 2 * SEED_STALE_MS))).toBe(0);
+    expect(await getPlant()).toEqual(next);
   });
 
   it("throws on an SQL failure instead of falling back to the bundled plant", async () => {

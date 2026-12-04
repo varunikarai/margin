@@ -73,7 +73,9 @@ function StatusBox({ s }: { s: Status }) {
       <Text>
         {st
           ? st.status === "importing"
-            ? `An import started ${st.at} has not finished; every check refuses until an import completes.`
+            ? st.how === "seed"
+              ? `Filling the register from the demo plant started ${st.at} and has not finished; every check refuses until it does. A fill that was cut off starts again by itself 15 minutes after it began, or import a register now.`
+              : `An import started ${st.at} has not finished; every check refuses until an import completes.`
             : `Last ${st.how === "seed" ? "seeded from the demo plant" : "imported"} ${st.at}${st.by ? ` by account ${st.by}` : ""}.`
           : "Seeded from the demo plant."}
       </Text>
