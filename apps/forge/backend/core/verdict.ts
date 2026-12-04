@@ -16,6 +16,7 @@ import {
   evaluate,
 } from "@margin/engine";
 import { ChangeDataError } from "./change.ts";
+import { type Maths, NO_MATHS, mathsOf } from "./maths.ts";
 
 /** One line per check for the panel, the action and the refusal message. */
 export interface CheckLine {
@@ -25,6 +26,8 @@ export interface CheckLine {
   notes: string[];
   estimate: boolean;
   formulaVersion: string;
+  /** Formula, inputs with their sources, results and citations: the check redone by hand. */
+  maths: Maths;
 }
 
 /** The headline comparison when a check compared a value against a limit. */
@@ -148,6 +151,7 @@ export function assess(change: Change, plant: Equipment[], now?: Date): Assessme
       notes: r.notes,
       estimate: r.estimate,
       formulaVersion: r.formulaVersion,
+      maths: mathsOf(r),
     })),
     engineVersion: v.engineVersion,
     computedAt: v.computedAt,
@@ -167,7 +171,7 @@ export function inputProblem(changeId: string, assetTag: string, err: unknown, n
     allowed: false,
     headline: `${changeId}: ${msg}.`,
     limits: [],
-    checks: [{ checkId: "INPUT", status: "NEEDS_DATA", arithmetic: [msg], notes: [], estimate: false, formulaVersion: "" }],
+    checks: [{ checkId: "INPUT", status: "NEEDS_DATA", arithmetic: [msg], notes: [], estimate: false, formulaVersion: "", maths: NO_MATHS }],
     engineVersion: "",
     computedAt: now.toISOString(),
   };
