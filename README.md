@@ -69,6 +69,13 @@ thousands of random changes. Today C1, C2, C4 and C5 each have their Python
 verifier; C3 and C6 do not have theirs yet. The open questions with each check's author are listed in
 [verification/](verification/).
 
+## Measured
+On the invented 50-item demo plant, 40 invented MOC requests: the approval gate refuses 16 (9 BLOCK, 7 NEEDS_DATA), 16 go to MOC review and 8 pass.
+The plant and the requests are made up for the demo, not taken from a site, so
+this shows what the engine decides on a realistic mix, not a real-world rate.
+Every change and its verdict: [docs/MEASURED.md](docs/MEASURED.md). CI reruns
+it and fails if this page or that sentence drifts.
+
 ## Repository
 | Path | What |
 |---|---|
@@ -76,7 +83,7 @@ verifier; C3 and C6 do not have theirs yet. The open questions with each check's
 | [`apps/forge`](apps/forge) | Atlassian Forge app ([install](apps/forge/INSTALL.md)) |
 | [`verification`](verification) | Independent Python verifiers |
 | [`test-vectors`](test-vectors) | Shared test vectors |
-| [`demo-plant`](demo-plant) | Demo plant seed data |
+| [`demo-plant`](demo-plant) | The 50-item demo plant, its generator, 40 demo changes and the measurement |
 | [`docs`](docs) | Engineering basis, architecture |
 
 ## Team
