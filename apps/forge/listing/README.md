@@ -25,6 +25,10 @@ equipment history works (see `docs/TEAMWORK-GRAPH.md`).
 - `app.json`: the listing app's id and name.
 - `logo.svg` → `logo-144.png` (144 × 144, the Marketplace app logo).
 - `banner.svg` → `banner-1120x548.png` (the Marketplace banner).
+- `screenshots/`: the three highlight screenshots at the Marketplace's standard
+  size (920 × 450) with their 580 × 330 crops, taken from the listing app's
+  production build on a Jira site of its own: the refused approval on the
+  P-101 260 mm change, the panel's arithmetic, and the equipment history.
 
 Render the PNGs again after editing an SVG:
 
