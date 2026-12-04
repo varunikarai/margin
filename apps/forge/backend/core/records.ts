@@ -81,7 +81,8 @@ function esc(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-const LABELS: Record<string, string> = {
+/** Plain names for the design and change fields, shared with the MOC package page. */
+export const FIELD_LABELS: Record<string, string> = {
   suctionPressureMax: "Maximum suction pressure",
   densityMax: "Maximum liquid density",
   shutoffHead: "Shutoff head",
@@ -90,6 +91,9 @@ const LABELS: Record<string, string> = {
   speed: "Speed",
   designPressure: "Design pressure",
   setPressure: "Set pressure",
+  operatingPressureMax: "Maximum operating pressure",
+  alarmHigh: "High-pressure alarm (PAH)",
+  tripHighHigh: "High-high trip (PAHH)",
 };
 
 /**
@@ -101,7 +105,7 @@ export function datasheetBody(e: Equipment, items: { key: string; url: string; s
   const rows = Object.entries(e.design ?? {})
     .map(([k, v]) => {
       const source = [v.source, v.ref].filter(Boolean).join(", ");
-      return `<tr><td>${esc(LABELS[k] ?? k)}</td><td>${esc(`${v.value} ${v.unit}`)}</td><td>${esc(source)}</td></tr>`;
+      return `<tr><td>${esc(FIELD_LABELS[k] ?? k)}</td><td>${esc(`${v.value} ${v.unit}`)}</td><td>${esc(source)}</td></tr>`;
     })
     .join("");
   const notes: string[] = [];
