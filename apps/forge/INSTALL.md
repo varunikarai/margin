@@ -105,8 +105,14 @@ admin.atlassian.com → **Apps** → **Sites** → *your site* → **Connected a
 **View app details** on Margin → **Details** tab → **Tools** section →
 *Expose tools to MCP-compatible apps* → **Enable tools**.
 
-Turn the tools on before you connect the app to Confluence. Doing it the other
-way round can leave the tools refused with "not allowed to expose its tools".
+Margin is installed in Jira and in Confluence, and **each installation has its
+own Tools switch**: Connected apps lists Margin as a group with two rows. Turn
+the tools on in both. With only the Jira one on, an MCP client still gets
+"not allowed to expose its tools over the external MCP endpoint on this site".
+
+Check both again after accepting an update that adds permissions: on the dev
+site, the update that added the equipment history left both switches off
+(found 2026-12-04; tools worked again once both were turned back on).
 
 ## 5. Uninstall
 
