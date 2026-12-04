@@ -136,5 +136,6 @@ makes the install also try both approvals as the app and log Jira's answers.
 
 The MCP server is off by default, per app and per site. A site admin enables it:
 admin.atlassian.com → Apps → Sites → *site* → Connected apps → View app details
-on Margin → Details → Tools → "Expose tools to MCP-compatible apps" → Enable tools. Enable tools before
-connecting the app to Confluence.
+on Margin → Details → Tools → "Expose tools to MCP-compatible apps" → Enable tools. Margin has two
+installations on a site (Jira and Confluence), each with its own switch: enable both, and check them again
+after an update that adds permissions (see INSTALL.md §4).
