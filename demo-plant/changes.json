@@ -1,0 +1,615 @@
+{
+  "plant": "Demo Plant",
+  "now": "2026-12-05T00:00:00.000Z",
+  "note": "An invented change set for the demo plant, written to look like a year of ordinary MOC requests. It is not data from a real site.",
+  "changes": [
+    {
+      "id": "M-01",
+      "category": "Replacement in kind",
+      "summary": "P-201A seal job, impeller refitted at 300 mm, new supplier",
+      "change": {
+        "assetTag": "P-201A",
+        "type": "permanent",
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 300,
+            "unit": "mm"
+          },
+          "supplier": "Supplier B"
+        }
+      }
+    },
+    {
+      "id": "M-02",
+      "category": "Replacement in kind",
+      "summary": "P-301B impeller replaced like-for-like, 250 mm",
+      "change": {
+        "assetTag": "P-301B",
+        "type": "permanent",
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 250,
+            "unit": "mm"
+          },
+          "purchaseOrder": "PO-4471"
+        }
+      }
+    },
+    {
+      "id": "M-03",
+      "category": "Replacement in kind",
+      "summary": "P-501A impeller replaced like-for-like, 350 mm, new supplier",
+      "change": {
+        "assetTag": "P-501A",
+        "type": "permanent",
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 350,
+            "unit": "mm"
+          },
+          "supplier": "Supplier C"
+        }
+      }
+    },
+    {
+      "id": "M-04",
+      "category": "Replacement in kind",
+      "summary": "PSV-401 replaced in kind, set 10 barg",
+      "change": {
+        "assetTag": "PSV-401",
+        "type": "permanent",
+        "newSpec": {
+          "setPressure": {
+            "value": 10.0,
+            "unit": "barg"
+          },
+          "supplier": "Supplier D"
+        }
+      }
+    },
+    {
+      "id": "M-05",
+      "category": "Replacement in kind",
+      "summary": "PSV-201 replaced in kind, set 13.5 barg",
+      "change": {
+        "assetTag": "PSV-201",
+        "type": "permanent",
+        "newSpec": {
+          "setPressure": {
+            "value": 13.5,
+            "unit": "barg"
+          },
+          "purchaseOrder": "PO-4502"
+        }
+      }
+    },
+    {
+      "id": "M-06",
+      "category": "Replacement in kind",
+      "summary": "PT-201 transmitter replaced, same 0 to 25 barg range",
+      "change": {
+        "assetTag": "PT-201",
+        "type": "permanent",
+        "newSpec": {
+          "rangeMax": {
+            "value": 25,
+            "unit": "barg"
+          },
+          "rangeMin": {
+            "value": 0,
+            "unit": "barg"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-07",
+      "category": "Replacement in kind",
+      "summary": "TT-401 transmitter replaced, same 0 to 150 °C range",
+      "change": {
+        "assetTag": "TT-401",
+        "type": "permanent",
+        "newSpec": {
+          "rangeMax": {
+            "value": 150,
+            "unit": "degC"
+          },
+          "rangeMin": {
+            "value": 0,
+            "unit": "degC"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-08",
+      "category": "Replacement in kind",
+      "summary": "P-601 impeller replaced like-for-like, 160 mm, new supplier",
+      "change": {
+        "assetTag": "P-601",
+        "type": "permanent",
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 160,
+            "unit": "mm"
+          },
+          "supplier": "Supplier E"
+        }
+      }
+    },
+    {
+      "id": "M-09",
+      "category": "Pump change",
+      "summary": "P-201A impeller 300 → 315 mm, no vendor curve yet",
+      "change": {
+        "assetTag": "P-201A",
+        "type": "permanent",
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 315,
+            "unit": "mm"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-10",
+      "category": "Pump change",
+      "summary": "P-201A impeller 300 → 330 mm, vendor curve shutoff head 190 m",
+      "change": {
+        "assetTag": "P-201A",
+        "type": "permanent",
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 330,
+            "unit": "mm"
+          },
+          "shutoffHead": {
+            "value": 190,
+            "unit": "m",
+            "source": "VENDOR",
+            "ref": "vendor curve, 330 mm impeller"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-11",
+      "category": "Pump change",
+      "summary": "P-301A impeller 250 → 260 mm, no vendor curve yet",
+      "change": {
+        "assetTag": "P-301A",
+        "type": "permanent",
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 260,
+            "unit": "mm"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-12",
+      "category": "Pump change",
+      "summary": "P-401 impeller 200 → 230 mm, no vendor curve yet",
+      "change": {
+        "assetTag": "P-401",
+        "type": "permanent",
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 230,
+            "unit": "mm"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-13",
+      "category": "Pump change",
+      "summary": "P-501B variable-speed drive, 1475 → 1600 rpm",
+      "change": {
+        "assetTag": "P-501B",
+        "type": "permanent",
+        "newSpec": {
+          "speed": {
+            "value": 1600,
+            "unit": "rpm"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-14",
+      "category": "Pump change",
+      "summary": "P-101 variable-speed drive, 2950 → 3100 rpm",
+      "change": {
+        "assetTag": "P-101",
+        "type": "permanent",
+        "newSpec": {
+          "speed": {
+            "value": 3100,
+            "unit": "rpm"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-15",
+      "category": "Pump change",
+      "summary": "P-601 impeller 160 → 175 mm, no vendor curve yet",
+      "change": {
+        "assetTag": "P-601",
+        "type": "permanent",
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 175,
+            "unit": "mm"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-16",
+      "category": "Pump change",
+      "summary": "P-601 impeller 160 → 175 mm, vendor curve shutoff head 47 m",
+      "change": {
+        "assetTag": "P-601",
+        "type": "permanent",
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 175,
+            "unit": "mm"
+          },
+          "shutoffHead": {
+            "value": 47,
+            "unit": "m",
+            "source": "VENDOR",
+            "ref": "vendor curve, 175 mm impeller"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-17",
+      "category": "Process condition",
+      "summary": "P-201B heavier crude grade, density 900 → 950 kg/m3",
+      "change": {
+        "assetTag": "P-201B",
+        "type": "permanent",
+        "newSpec": {
+          "densityMax": {
+            "value": 950,
+            "unit": "kg/m3"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-18",
+      "category": "Process condition",
+      "summary": "P-301A higher suction pressure, 5.4 → 6.0 barg",
+      "change": {
+        "assetTag": "P-301A",
+        "type": "permanent",
+        "newSpec": {
+          "suctionPressureMax": {
+            "value": 6.0,
+            "unit": "barg"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-19",
+      "category": "Process condition",
+      "summary": "P-102 water flush service, density 850 → 1000 kg/m3",
+      "change": {
+        "assetTag": "P-102",
+        "type": "permanent",
+        "newSpec": {
+          "densityMax": {
+            "value": 1000,
+            "unit": "kg/m3"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-20",
+      "category": "Setpoint or relief set",
+      "summary": "V-201 high alarm 11 → 12.5 barg",
+      "change": {
+        "assetTag": "V-201",
+        "type": "permanent",
+        "newSpec": {
+          "alarmHigh": {
+            "value": 12.5,
+            "unit": "barg"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-21",
+      "category": "Setpoint or relief set",
+      "summary": "V-201 high-high trip 12 → 13 barg",
+      "change": {
+        "assetTag": "V-201",
+        "type": "permanent",
+        "newSpec": {
+          "tripHighHigh": {
+            "value": 13.0,
+            "unit": "barg"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-22",
+      "category": "Setpoint or relief set",
+      "summary": "V-301 operating max 3.0 → 3.8 barg",
+      "change": {
+        "assetTag": "V-301",
+        "type": "permanent",
+        "newSpec": {
+          "operatingPressureMax": {
+            "value": 3.8,
+            "unit": "barg"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-23",
+      "category": "Setpoint or relief set",
+      "summary": "V-501 operating max 7.5 → 7.8 barg",
+      "change": {
+        "assetTag": "V-501",
+        "type": "permanent",
+        "newSpec": {
+          "operatingPressureMax": {
+            "value": 7.8,
+            "unit": "barg"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-24",
+      "category": "Setpoint or relief set",
+      "summary": "PSV-502 set pressure 9.0 → 10.5 barg",
+      "change": {
+        "assetTag": "PSV-502",
+        "type": "permanent",
+        "newSpec": {
+          "setPressure": {
+            "value": 10.5,
+            "unit": "barg"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-25",
+      "category": "Setpoint or relief set",
+      "summary": "PSV-301 set pressure 5.0 → 4.8 barg",
+      "change": {
+        "assetTag": "PSV-301",
+        "type": "permanent",
+        "newSpec": {
+          "setPressure": {
+            "value": 4.8,
+            "unit": "barg"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-26",
+      "category": "Setpoint or relief set",
+      "summary": "V-601 high alarm 5 → 5.5 barg",
+      "change": {
+        "assetTag": "V-601",
+        "type": "permanent",
+        "newSpec": {
+          "alarmHigh": {
+            "value": 5.5,
+            "unit": "barg"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-27",
+      "category": "Setpoint or relief set",
+      "summary": "V-401 new high-high trip at 3.5 barg",
+      "change": {
+        "assetTag": "V-401",
+        "type": "permanent",
+        "newSpec": {
+          "tripHighHigh": {
+            "value": 3.5,
+            "unit": "barg"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-28",
+      "category": "Temporary change",
+      "summary": "E-201 temporary leak clamp on a flange, until 2026-12-20",
+      "change": {
+        "assetTag": "E-201",
+        "type": "temporary",
+        "newSpec": {
+          "notes": "temporary leak clamp"
+        },
+        "expiry": "2026-12-20"
+      }
+    },
+    {
+      "id": "M-29",
+      "category": "Temporary change",
+      "summary": "V-301 trip bypassed for transmitter repair, until 2026-12-08",
+      "change": {
+        "assetTag": "V-301",
+        "type": "temporary",
+        "newSpec": {
+          "notes": "PAHH bypassed for repair"
+        },
+        "expiry": "2026-12-08"
+      }
+    },
+    {
+      "id": "M-30",
+      "category": "Temporary change",
+      "summary": "L-501 temporary hose connection, approved until 2026-11-28",
+      "change": {
+        "assetTag": "L-501",
+        "type": "temporary",
+        "newSpec": {
+          "notes": "temporary hose connection"
+        },
+        "expiry": "2026-11-28"
+      }
+    },
+    {
+      "id": "M-31",
+      "category": "Temporary change",
+      "summary": "P-501A rental pump tie-in, no end date recorded",
+      "change": {
+        "assetTag": "P-501A",
+        "type": "temporary",
+        "newSpec": {
+          "notes": "rental pump tie-in"
+        }
+      }
+    },
+    {
+      "id": "M-32",
+      "category": "Temporary change",
+      "summary": "E-401 temporary bypass, until 2027-01-15",
+      "change": {
+        "assetTag": "E-401",
+        "type": "temporary",
+        "newSpec": {
+          "notes": "temporary bypass"
+        },
+        "expiry": "2027-01-15"
+      }
+    },
+    {
+      "id": "M-33",
+      "category": "Line valving or temperature",
+      "summary": "L-101 isolation valves added at both ends",
+      "change": {
+        "assetTag": "L-101",
+        "type": "permanent",
+        "newSpec": {
+          "canBeBlockedIn": true
+        }
+      }
+    },
+    {
+      "id": "M-34",
+      "category": "Line valving or temperature",
+      "summary": "L-301 hotter cooling water return, max 45 → 55 °C",
+      "change": {
+        "assetTag": "L-301",
+        "type": "permanent",
+        "newSpec": {
+          "maxTemperature": {
+            "value": 55,
+            "unit": "degC"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-35",
+      "category": "Line valving or temperature",
+      "summary": "L-401 block valve added at the storage end",
+      "change": {
+        "assetTag": "L-401",
+        "type": "permanent",
+        "newSpec": {
+          "canBeBlockedIn": true
+        }
+      }
+    },
+    {
+      "id": "M-36",
+      "category": "Line valving or temperature",
+      "summary": "L-601 isolation valve added",
+      "change": {
+        "assetTag": "L-601",
+        "type": "permanent",
+        "newSpec": {
+          "canBeBlockedIn": true
+        }
+      }
+    },
+    {
+      "id": "M-37",
+      "category": "Line valving or temperature",
+      "summary": "L-502 closed in at 5 barg instead of 4",
+      "change": {
+        "assetTag": "L-502",
+        "type": "permanent",
+        "newSpec": {
+          "blockedInPressure": {
+            "value": 5.0,
+            "unit": "barg"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-38",
+      "category": "Register update",
+      "summary": "L-201 re-rated after hydrotest, design pressure 20 → 25 barg",
+      "change": {
+        "assetTag": "L-201",
+        "type": "permanent",
+        "newSpec": {
+          "designPressure": {
+            "value": 25.0,
+            "unit": "barg",
+            "source": "DATASHEET",
+            "ref": "hydrotest certificate"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-39",
+      "category": "Pump change",
+      "summary": "P-401 impeller 240 mm proposed, casing maximum is 230 mm",
+      "change": {
+        "assetTag": "P-401",
+        "type": "permanent",
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 240,
+            "unit": "mm"
+          }
+        }
+      }
+    },
+    {
+      "id": "M-40",
+      "category": "Register update",
+      "summary": "PSV-402 certified capacity recorded, 60 m3/h",
+      "change": {
+        "assetTag": "PSV-402",
+        "type": "permanent",
+        "newSpec": {
+          "ratedCapacity": {
+            "value": 60,
+            "unit": "m3/h"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -138,6 +138,1272 @@
           "tube rupture"
         ]
       }
+    },
+    {
+      "tag": "PSV-102",
+      "kind": "psv",
+      "design": {
+        "setPressure": {
+          "value": 16.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet"
+        }
+      }
+    },
+    {
+      "tag": "L-101",
+      "kind": "line",
+      "name": "Cooling water supply to E-101",
+      "design": {
+        "designPressure": {
+          "value": 10.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "piping class"
+        },
+        "canBeBlockedIn": false,
+        "blockedInPressure": {
+          "value": 3.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "pump discharge at closing in"
+        },
+        "blockedInTemperature": {
+          "value": 25,
+          "unit": "degC",
+          "source": "DATASHEET",
+          "ref": "operating temperature"
+        },
+        "maxTemperature": {
+          "value": 30,
+          "unit": "degC",
+          "source": "DATASHEET",
+          "ref": "solar gain / adjacent heat"
+        },
+        "thermalExpansionCoeff": {
+          "value": 0.000303,
+          "unit": "1/K",
+          "source": "DATASHEET",
+          "ref": "water at 30 °C (IAPWS-95)"
+        },
+        "compressibility": {
+          "value": 4.48e-10,
+          "unit": "1/Pa",
+          "source": "DATASHEET",
+          "ref": "water at 30 °C (IAPWS-95)"
+        }
+      }
+    },
+    {
+      "tag": "PT-101",
+      "kind": "transmitter",
+      "name": "P-101 discharge pressure",
+      "design": {
+        "rangeMin": {
+          "value": 0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "instrument datasheet"
+        },
+        "rangeMax": {
+          "value": 16,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "instrument datasheet"
+        }
+      }
+    },
+    {
+      "tag": "P-201A",
+      "kind": "pump",
+      "name": "Crude charge pump P-201A",
+      "design": {
+        "suctionPressureMax": {
+          "value": 2.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "upstream vessel PSV set + max liquid level"
+        },
+        "densityMax": {
+          "value": 900,
+          "unit": "kg/m3",
+          "source": "DATASHEET",
+          "ref": "process datasheet, minimum operating temperature"
+        },
+        "shutoffHead": {
+          "value": 160.0,
+          "unit": "m",
+          "source": "VENDOR",
+          "ref": "vendor curve, 300 mm impeller"
+        },
+        "impellerDiameter": {
+          "value": 300,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "impellerDiameterMaxForCasing": {
+          "value": 330,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "speed": {
+          "value": 2950,
+          "unit": "rpm",
+          "source": "VENDOR"
+        },
+        "flowAtRelievingPressure": {
+          "value": 180,
+          "unit": "m3/h",
+          "source": "VENDOR",
+          "ref": "vendor curve at relieving pressure"
+        }
+      },
+      "downstream": [
+        "E-201",
+        "E-202"
+      ]
+    },
+    {
+      "tag": "P-201B",
+      "kind": "pump",
+      "name": "Crude charge pump P-201B (spare)",
+      "design": {
+        "suctionPressureMax": {
+          "value": 2.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "upstream vessel PSV set + max liquid level"
+        },
+        "densityMax": {
+          "value": 900,
+          "unit": "kg/m3",
+          "source": "DATASHEET",
+          "ref": "process datasheet, minimum operating temperature"
+        },
+        "shutoffHead": {
+          "value": 160.0,
+          "unit": "m",
+          "source": "VENDOR",
+          "ref": "vendor curve, 300 mm impeller"
+        },
+        "impellerDiameter": {
+          "value": 300,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "impellerDiameterMaxForCasing": {
+          "value": 330,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "speed": {
+          "value": 2950,
+          "unit": "rpm",
+          "source": "VENDOR"
+        },
+        "flowAtRelievingPressure": {
+          "value": 180,
+          "unit": "m3/h",
+          "source": "VENDOR",
+          "ref": "vendor curve at relieving pressure"
+        }
+      },
+      "downstream": [
+        "E-201",
+        "E-202"
+      ]
+    },
+    {
+      "tag": "E-201",
+      "kind": "exchanger",
+      "name": "Crude preheat exchanger E-201",
+      "design": {
+        "designPressure": {
+          "value": 20.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "nameplate"
+        }
+      },
+      "reliefBasis": {
+        "psvTag": "PSV-202",
+        "scenariosCovered": [
+          "fire",
+          "blocked outlet: P-201A",
+          "blocked outlet: P-201B"
+        ]
+      }
+    },
+    {
+      "tag": "E-202",
+      "kind": "exchanger",
+      "name": "Crude preheat exchanger E-202",
+      "design": {
+        "designPressure": {
+          "value": 18.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "nameplate"
+        }
+      },
+      "reliefBasis": {
+        "psvTag": "PSV-203",
+        "scenariosCovered": [
+          "fire",
+          "tube rupture"
+        ]
+      }
+    },
+    {
+      "tag": "PSV-202",
+      "kind": "psv",
+      "design": {
+        "setPressure": {
+          "value": 20.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet"
+        },
+        "ratedCapacity": {
+          "value": 200,
+          "unit": "m3/h",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet, certified capacity"
+        }
+      }
+    },
+    {
+      "tag": "PSV-203",
+      "kind": "psv",
+      "design": {
+        "setPressure": {
+          "value": 18.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet"
+        },
+        "ratedCapacity": {
+          "value": 40,
+          "unit": "m3/h",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet, certified capacity"
+        }
+      }
+    },
+    {
+      "tag": "V-201",
+      "kind": "vessel",
+      "name": "Desalter V-201",
+      "design": {
+        "designPressure": {
+          "value": 14.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "nameplate"
+        },
+        "operatingPressureMax": {
+          "value": 10.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "operating envelope"
+        },
+        "alarmHigh": {
+          "value": 11.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "alarm list"
+        },
+        "tripHighHigh": {
+          "value": 12.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "SIS cause and effect"
+        }
+      },
+      "reliefBasis": {
+        "psvTag": "PSV-201",
+        "scenariosCovered": [
+          "fire"
+        ]
+      }
+    },
+    {
+      "tag": "PSV-201",
+      "kind": "psv",
+      "design": {
+        "setPressure": {
+          "value": 13.5,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet"
+        }
+      }
+    },
+    {
+      "tag": "L-201",
+      "kind": "line",
+      "name": "Crude transfer E-201 to E-202",
+      "design": {
+        "designPressure": {
+          "value": 20.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "piping class"
+        },
+        "canBeBlockedIn": false
+      }
+    },
+    {
+      "tag": "PT-201",
+      "kind": "transmitter",
+      "name": "V-201 pressure",
+      "design": {
+        "rangeMin": {
+          "value": 0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "instrument datasheet"
+        },
+        "rangeMax": {
+          "value": 25,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "instrument datasheet"
+        }
+      }
+    },
+    {
+      "tag": "V-301",
+      "kind": "vessel",
+      "name": "Overhead reflux drum V-301",
+      "design": {
+        "designPressure": {
+          "value": 5.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "nameplate"
+        },
+        "operatingPressureMax": {
+          "value": 3.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "operating envelope"
+        },
+        "alarmHigh": {
+          "value": 3.5,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "alarm list"
+        },
+        "tripHighHigh": {
+          "value": 4.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "SIS cause and effect"
+        }
+      },
+      "reliefBasis": {
+        "psvTag": "PSV-301",
+        "scenariosCovered": [
+          "fire",
+          "cooling failure"
+        ]
+      }
+    },
+    {
+      "tag": "PSV-301",
+      "kind": "psv",
+      "design": {
+        "setPressure": {
+          "value": 5.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet"
+        },
+        "ratedCapacity": {
+          "value": 30,
+          "unit": "m3/h",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet, certified capacity"
+        }
+      }
+    },
+    {
+      "tag": "P-301A",
+      "kind": "pump",
+      "name": "Reflux pump P-301A",
+      "design": {
+        "suctionPressureMax": {
+          "value": 5.4,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "upstream vessel PSV set + max liquid level"
+        },
+        "densityMax": {
+          "value": 700,
+          "unit": "kg/m3",
+          "source": "DATASHEET",
+          "ref": "process datasheet, minimum operating temperature"
+        },
+        "shutoffHead": {
+          "value": 120.0,
+          "unit": "m",
+          "source": "VENDOR",
+          "ref": "vendor curve, 250 mm impeller"
+        },
+        "impellerDiameter": {
+          "value": 250,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "impellerDiameterMaxForCasing": {
+          "value": 280,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "speed": {
+          "value": 2950,
+          "unit": "rpm",
+          "source": "VENDOR"
+        },
+        "flowAtRelievingPressure": {
+          "value": 60,
+          "unit": "m3/h",
+          "source": "VENDOR",
+          "ref": "vendor curve at relieving pressure"
+        }
+      },
+      "downstream": [
+        "E-302"
+      ]
+    },
+    {
+      "tag": "P-301B",
+      "kind": "pump",
+      "name": "Reflux pump P-301B (spare)",
+      "design": {
+        "suctionPressureMax": {
+          "value": 5.4,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "upstream vessel PSV set + max liquid level"
+        },
+        "densityMax": {
+          "value": 700,
+          "unit": "kg/m3",
+          "source": "DATASHEET",
+          "ref": "process datasheet, minimum operating temperature"
+        },
+        "shutoffHead": {
+          "value": 120.0,
+          "unit": "m",
+          "source": "VENDOR",
+          "ref": "vendor curve, 250 mm impeller"
+        },
+        "impellerDiameter": {
+          "value": 250,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "impellerDiameterMaxForCasing": {
+          "value": 280,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "speed": {
+          "value": 2950,
+          "unit": "rpm",
+          "source": "VENDOR"
+        },
+        "flowAtRelievingPressure": {
+          "value": 60,
+          "unit": "m3/h",
+          "source": "VENDOR",
+          "ref": "vendor curve at relieving pressure"
+        }
+      },
+      "downstream": [
+        "E-302"
+      ]
+    },
+    {
+      "tag": "E-301",
+      "kind": "exchanger",
+      "name": "Overhead condenser E-301",
+      "design": {
+        "designPressure": {
+          "value": 5.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "nameplate"
+        }
+      },
+      "reliefBasis": {
+        "psvTag": "PSV-301",
+        "scenariosCovered": [
+          "fire"
+        ]
+      }
+    },
+    {
+      "tag": "E-302",
+      "kind": "exchanger",
+      "name": "Reflux trim cooler E-302",
+      "design": {
+        "designPressure": {
+          "value": 16.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "nameplate"
+        }
+      },
+      "reliefBasis": {
+        "psvTag": "PSV-302",
+        "scenariosCovered": [
+          "fire",
+          "tube rupture"
+        ]
+      }
+    },
+    {
+      "tag": "PSV-302",
+      "kind": "psv",
+      "design": {
+        "setPressure": {
+          "value": 16.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet"
+        },
+        "ratedCapacity": {
+          "value": 20,
+          "unit": "m3/h",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet, certified capacity"
+        }
+      }
+    },
+    {
+      "tag": "L-301",
+      "kind": "line",
+      "name": "Cooling water return from E-301",
+      "design": {
+        "designPressure": {
+          "value": 10.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "piping class"
+        },
+        "canBeBlockedIn": true,
+        "blockedInPressure": {
+          "value": 2.5,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "pump discharge at closing in"
+        },
+        "blockedInTemperature": {
+          "value": 35,
+          "unit": "degC",
+          "source": "DATASHEET",
+          "ref": "operating temperature"
+        },
+        "maxTemperature": {
+          "value": 45,
+          "unit": "degC",
+          "source": "DATASHEET",
+          "ref": "solar gain / adjacent heat"
+        },
+        "thermalExpansionCoeff": {
+          "value": 0.000422,
+          "unit": "1/K",
+          "source": "DATASHEET",
+          "ref": "water: β at 45 °C, κ at its lowest in 35 to 45 °C (IAPWS-95)"
+        },
+        "compressibility": {
+          "value": 4.42e-10,
+          "unit": "1/Pa",
+          "source": "DATASHEET",
+          "ref": "water: β at 45 °C, κ at its lowest in 35 to 45 °C (IAPWS-95)"
+        }
+      },
+      "reliefBasis": {
+        "psvTag": "TRV-301",
+        "scenariosCovered": [
+          "thermal expansion"
+        ]
+      }
+    },
+    {
+      "tag": "TRV-301",
+      "kind": "psv",
+      "design": {
+        "setPressure": {
+          "value": 10.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet"
+        },
+        "ratedCapacity": {
+          "value": 0.1,
+          "unit": "m3/h",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet, certified capacity"
+        }
+      },
+      "name": "Thermal relief valve on L-301"
+    },
+    {
+      "tag": "PT-301",
+      "kind": "transmitter",
+      "name": "V-301 pressure",
+      "design": {
+        "rangeMin": {
+          "value": 0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "instrument datasheet"
+        },
+        "rangeMax": {
+          "value": 6,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "instrument datasheet"
+        }
+      }
+    },
+    {
+      "tag": "P-401",
+      "kind": "pump",
+      "name": "Product rundown pump P-401",
+      "design": {
+        "suctionPressureMax": {
+          "value": 0.5,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "upstream vessel PSV set + max liquid level"
+        },
+        "densityMax": {
+          "value": 780,
+          "unit": "kg/m3",
+          "source": "DATASHEET",
+          "ref": "process datasheet, minimum operating temperature"
+        },
+        "shutoffHead": {
+          "value": 70.0,
+          "unit": "m",
+          "source": "VENDOR",
+          "ref": "vendor curve, 200 mm impeller"
+        },
+        "impellerDiameter": {
+          "value": 200,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "impellerDiameterMaxForCasing": {
+          "value": 230,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "speed": {
+          "value": 2950,
+          "unit": "rpm",
+          "source": "VENDOR"
+        },
+        "flowAtRelievingPressure": {
+          "value": 45,
+          "unit": "m3/h",
+          "source": "VENDOR",
+          "ref": "vendor curve at relieving pressure"
+        }
+      },
+      "downstream": [
+        "E-401",
+        "V-401"
+      ]
+    },
+    {
+      "tag": "E-401",
+      "kind": "exchanger",
+      "name": "Product cooler E-401",
+      "design": {
+        "designPressure": {
+          "value": 10.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "nameplate"
+        }
+      },
+      "reliefBasis": {
+        "psvTag": "PSV-401",
+        "scenariosCovered": [
+          "fire",
+          "tube rupture"
+        ]
+      }
+    },
+    {
+      "tag": "PSV-401",
+      "kind": "psv",
+      "design": {
+        "setPressure": {
+          "value": 10.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet"
+        },
+        "ratedCapacity": {
+          "value": 15,
+          "unit": "m3/h",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet, certified capacity"
+        }
+      }
+    },
+    {
+      "tag": "V-401",
+      "kind": "vessel",
+      "name": "Rundown drum V-401",
+      "design": {
+        "designPressure": {
+          "value": 7.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "nameplate"
+        },
+        "operatingPressureMax": {
+          "value": 2.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "operating envelope"
+        },
+        "alarmHigh": {
+          "value": 3.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "alarm list"
+        }
+      },
+      "reliefBasis": {
+        "psvTag": "PSV-402",
+        "scenariosCovered": [
+          "fire",
+          "blocked outlet: P-401"
+        ]
+      }
+    },
+    {
+      "tag": "PSV-402",
+      "kind": "psv",
+      "design": {
+        "setPressure": {
+          "value": 7.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet"
+        }
+      }
+    },
+    {
+      "tag": "L-401",
+      "kind": "line",
+      "name": "Product rundown line to storage",
+      "design": {
+        "designPressure": {
+          "value": 19.6,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "piping class"
+        },
+        "blockedInPressure": {
+          "value": 5.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "pump discharge at closing in"
+        },
+        "blockedInTemperature": {
+          "value": 30,
+          "unit": "degC",
+          "source": "DATASHEET",
+          "ref": "operating temperature"
+        },
+        "maxTemperature": {
+          "value": 45,
+          "unit": "degC",
+          "source": "DATASHEET",
+          "ref": "solar gain / adjacent heat"
+        },
+        "thermalExpansionCoeff": {
+          "value": 0.001,
+          "unit": "1/K",
+          "source": "DATASHEET",
+          "ref": "product datasheet at 45 °C"
+        },
+        "bulkModulus": {
+          "value": 1100,
+          "unit": "MPa",
+          "source": "DATASHEET",
+          "ref": "product datasheet at 45 °C"
+        }
+      }
+    },
+    {
+      "tag": "L-402",
+      "kind": "line",
+      "name": "E-401 bypass",
+      "design": {
+        "designPressure": {
+          "value": 10.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "piping class"
+        },
+        "canBeBlockedIn": false
+      }
+    },
+    {
+      "tag": "TT-401",
+      "kind": "transmitter",
+      "name": "Product rundown temperature",
+      "design": {
+        "rangeMin": {
+          "value": 0,
+          "unit": "degC",
+          "source": "DATASHEET",
+          "ref": "instrument datasheet"
+        },
+        "rangeMax": {
+          "value": 150,
+          "unit": "degC",
+          "source": "DATASHEET",
+          "ref": "instrument datasheet"
+        }
+      }
+    },
+    {
+      "tag": "P-501A",
+      "kind": "pump",
+      "name": "Cooling water pump P-501A",
+      "design": {
+        "suctionPressureMax": {
+          "value": 0.3,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "upstream vessel PSV set + max liquid level"
+        },
+        "densityMax": {
+          "value": 1000,
+          "unit": "kg/m3",
+          "source": "DATASHEET",
+          "ref": "process datasheet, minimum operating temperature"
+        },
+        "shutoffHead": {
+          "value": 45.0,
+          "unit": "m",
+          "source": "VENDOR",
+          "ref": "vendor curve, 350 mm impeller"
+        },
+        "impellerDiameter": {
+          "value": 350,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "impellerDiameterMaxForCasing": {
+          "value": 400,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "speed": {
+          "value": 1475,
+          "unit": "rpm",
+          "source": "VENDOR"
+        },
+        "flowAtRelievingPressure": {
+          "value": 900,
+          "unit": "m3/h",
+          "source": "VENDOR",
+          "ref": "vendor curve at relieving pressure"
+        }
+      },
+      "downstream": [
+        "E-501"
+      ]
+    },
+    {
+      "tag": "P-501B",
+      "kind": "pump",
+      "name": "Cooling water pump P-501B (spare)",
+      "design": {
+        "suctionPressureMax": {
+          "value": 0.3,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "upstream vessel PSV set + max liquid level"
+        },
+        "densityMax": {
+          "value": 1000,
+          "unit": "kg/m3",
+          "source": "DATASHEET",
+          "ref": "process datasheet, minimum operating temperature"
+        },
+        "shutoffHead": {
+          "value": 45.0,
+          "unit": "m",
+          "source": "VENDOR",
+          "ref": "vendor curve, 350 mm impeller"
+        },
+        "impellerDiameter": {
+          "value": 350,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "impellerDiameterMaxForCasing": {
+          "value": 400,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "speed": {
+          "value": 1475,
+          "unit": "rpm",
+          "source": "VENDOR"
+        },
+        "flowAtRelievingPressure": {
+          "value": 900,
+          "unit": "m3/h",
+          "source": "VENDOR",
+          "ref": "vendor curve at relieving pressure"
+        }
+      },
+      "downstream": [
+        "E-501"
+      ]
+    },
+    {
+      "tag": "E-501",
+      "kind": "exchanger",
+      "name": "Lube oil cooler E-501",
+      "design": {
+        "designPressure": {
+          "value": 7.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "nameplate"
+        }
+      },
+      "reliefBasis": {
+        "psvTag": "PSV-501",
+        "scenariosCovered": [
+          "fire",
+          "tube rupture"
+        ]
+      }
+    },
+    {
+      "tag": "PSV-501",
+      "kind": "psv",
+      "design": {
+        "setPressure": {
+          "value": 7.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet"
+        },
+        "ratedCapacity": {
+          "value": 5,
+          "unit": "m3/h",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet, certified capacity"
+        }
+      }
+    },
+    {
+      "tag": "V-501",
+      "kind": "vessel",
+      "name": "Instrument air receiver V-501",
+      "design": {
+        "designPressure": {
+          "value": 10.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "nameplate"
+        },
+        "operatingPressureMax": {
+          "value": 7.5,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "operating envelope"
+        },
+        "alarmHigh": {
+          "value": 8.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "alarm list"
+        }
+      },
+      "reliefBasis": {
+        "psvTag": "PSV-502",
+        "scenariosCovered": [
+          "fire",
+          "regulator failure"
+        ]
+      }
+    },
+    {
+      "tag": "PSV-502",
+      "kind": "psv",
+      "design": {
+        "setPressure": {
+          "value": 9.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet"
+        }
+      }
+    },
+    {
+      "tag": "L-501",
+      "kind": "line",
+      "name": "Cooling water header",
+      "design": {
+        "designPressure": {
+          "value": 7.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "piping class"
+        },
+        "canBeBlockedIn": false
+      }
+    },
+    {
+      "tag": "L-502",
+      "kind": "line",
+      "name": "Cooling water branch to E-501",
+      "design": {
+        "designPressure": {
+          "value": 7.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "piping class"
+        },
+        "canBeBlockedIn": true,
+        "blockedInPressure": {
+          "value": 4.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "pump discharge at closing in"
+        },
+        "blockedInTemperature": {
+          "value": 28,
+          "unit": "degC",
+          "source": "DATASHEET",
+          "ref": "operating temperature"
+        },
+        "maxTemperature": {
+          "value": 40,
+          "unit": "degC",
+          "source": "DATASHEET",
+          "ref": "solar gain / adjacent heat"
+        },
+        "thermalExpansionCoeff": {
+          "value": 0.000385,
+          "unit": "1/K",
+          "source": "DATASHEET",
+          "ref": "water: β at 40 °C, κ at its lowest in 28 to 40 °C (IAPWS-95)"
+        },
+        "compressibility": {
+          "value": 4.42e-10,
+          "unit": "1/Pa",
+          "source": "DATASHEET",
+          "ref": "water: β at 40 °C, κ at its lowest in 28 to 40 °C (IAPWS-95)"
+        }
+      },
+      "reliefBasis": {
+        "psvTag": "TRV-502",
+        "scenariosCovered": [
+          "thermal expansion"
+        ]
+      }
+    },
+    {
+      "tag": "TRV-502",
+      "kind": "psv",
+      "design": {
+        "setPressure": {
+          "value": 7.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet"
+        },
+        "ratedCapacity": {
+          "value": 0.1,
+          "unit": "m3/h",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet, certified capacity"
+        }
+      },
+      "name": "Thermal relief valve on L-502"
+    },
+    {
+      "tag": "PT-501",
+      "kind": "transmitter",
+      "name": "Cooling water header pressure",
+      "design": {
+        "rangeMin": {
+          "value": 0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "instrument datasheet"
+        },
+        "rangeMax": {
+          "value": 10,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "instrument datasheet"
+        }
+      }
+    },
+    {
+      "tag": "P-601",
+      "kind": "pump",
+      "name": "Caustic transfer pump P-601",
+      "design": {
+        "suctionPressureMax": {
+          "value": 0.2,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "upstream vessel PSV set + max liquid level"
+        },
+        "densityMax": {
+          "value": 1530,
+          "unit": "kg/m3",
+          "source": "DATASHEET",
+          "ref": "process datasheet, minimum operating temperature"
+        },
+        "shutoffHead": {
+          "value": 40.0,
+          "unit": "m",
+          "source": "VENDOR",
+          "ref": "vendor curve, 160 mm impeller"
+        },
+        "impellerDiameter": {
+          "value": 160,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "impellerDiameterMaxForCasing": {
+          "value": 180,
+          "unit": "mm",
+          "source": "VENDOR"
+        },
+        "speed": {
+          "value": 2950,
+          "unit": "rpm",
+          "source": "VENDOR"
+        },
+        "flowAtRelievingPressure": {
+          "value": 10,
+          "unit": "m3/h",
+          "source": "VENDOR",
+          "ref": "vendor curve at relieving pressure"
+        }
+      },
+      "downstream": [
+        "V-601"
+      ]
+    },
+    {
+      "tag": "V-601",
+      "kind": "vessel",
+      "name": "Caustic dosing drum V-601",
+      "design": {
+        "designPressure": {
+          "value": 8.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "nameplate"
+        },
+        "operatingPressureMax": {
+          "value": 4.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "operating envelope"
+        },
+        "alarmHigh": {
+          "value": 5.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "alarm list"
+        },
+        "tripHighHigh": {
+          "value": 6.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "SIS cause and effect"
+        }
+      },
+      "reliefBasis": {
+        "psvTag": "PSV-601",
+        "scenariosCovered": [
+          "fire",
+          "blocked outlet: P-601"
+        ]
+      }
+    },
+    {
+      "tag": "PSV-601",
+      "kind": "psv",
+      "design": {
+        "setPressure": {
+          "value": 8.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet"
+        },
+        "ratedCapacity": {
+          "value": 12,
+          "unit": "m3/h",
+          "source": "DATASHEET",
+          "ref": "PSV datasheet, certified capacity"
+        }
+      }
+    },
+    {
+      "tag": "L-601",
+      "kind": "line",
+      "name": "Caustic dosing line",
+      "design": {
+        "designPressure": {
+          "value": 10.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "piping class"
+        },
+        "canBeBlockedIn": false,
+        "blockedInPressure": {
+          "value": 6.0,
+          "unit": "barg",
+          "source": "DATASHEET",
+          "ref": "pump discharge at closing in"
+        },
+        "blockedInTemperature": {
+          "value": 25,
+          "unit": "degC",
+          "source": "DATASHEET",
+          "ref": "operating temperature"
+        },
+        "maxTemperature": {
+          "value": 40,
+          "unit": "degC",
+          "source": "DATASHEET",
+          "ref": "solar gain / adjacent heat"
+        },
+        "bulkModulus": {
+          "value": 2900,
+          "unit": "MPa",
+          "source": "DATASHEET",
+          "ref": "50% NaOH, supplier data"
+        }
+      }
     }
   ]
 }
