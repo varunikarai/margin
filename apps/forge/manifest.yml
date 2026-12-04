@@ -99,6 +99,17 @@ modules:
           type: string
           required: true
           description: Key of a work item that records the change, for example MOC-3
+    - key: draft_moc_package
+      name: Write the MOC package for a plant change
+      function: draft-moc-package-fn
+      actionVerb: CREATE
+      description: Writes or updates the review record page in Confluence for the change on a work item and links it from the item. The page holds the deterministic check result and its arithmetic. Returns the page link and the verdict.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: true
+          description: Key of a work item that records the change, for example MOC-13
   rovo:skill:
     - key: review-plant-change
       source:
@@ -107,12 +118,14 @@ modules:
         tools:
           - check_change
           - explain_verdict
+          - draft_moc_package
   rovo:mcp:
     - key: margin-mcp
       name: Margin
       tools:
         - check_change
         - explain_verdict
+        - draft_moc_package
   trigger:
     - key: margin-setup
       function: setup-fn
@@ -126,6 +139,8 @@ modules:
       handler: index.checkChange
     - key: explain-verdict-fn
       handler: index.explainVerdict
+    - key: draft-moc-package-fn
+      handler: index.draftMocPackage
     - key: panel-resolver-fn
       handler: index.panelResolver
     - key: setup-fn
