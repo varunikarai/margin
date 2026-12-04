@@ -433,7 +433,13 @@ expansion of blocked-in liquid among the causes of overpressure.
   temperature (water: about 2.1 × 10⁻⁴ K⁻¹ at 20 °C, about 4.6 × 10⁻⁴ K⁻¹ at
   50 °C). The basis asks for β at T_max, which over-predicts the rise over the
   whole range. A β taken at the cold end would under-predict it.
-- **κ** changes little over this range and is taken as given.
+- **κ at its lowest point in the range.** κ changes much less than β, but
+  the direction matters: a smaller κ gives a larger Δp. Water's κ falls as it
+  warms up to about 46 °C (its minimum, about 4.42 × 10⁻¹⁰ Pa⁻¹) and rises
+  above it. The basis asks for κ at whichever end of the range it is lowest:
+  T_max when the whole range is below about 46 °C, T_blocked when it is
+  above, and the minimum itself when the range spans it. For other liquids,
+  use the datasheet value at the end that gives the smaller κ.
 
 So C6 is a screening check: a PASS is a real pass; a BLOCK means "this needs
 thermal relief or a reason it cannot be closed in", not "the pipe will fail".
@@ -446,7 +452,8 @@ thermal relief or a reason it cannot be closed in", not "the pipe will fail".
 - `blockedInTemperature`, `maxTemperature`: the liquid temperature when
   closed in, and the highest it can reach afterwards.
 - `thermalExpansionCoeff` (1/K) at `maxTemperature`.
-- `compressibility` (1/Pa), or `bulkModulus` (Pa) as its inverse.
+- `compressibility` (1/Pa), or `bulkModulus` (Pa) as its inverse, at the
+  point in the range where κ is lowest (bulk modulus highest), as above.
 - `designPressure`.
 - `reliefBasis` with a scenario `thermal expansion` (case and spacing
   ignored) and a PSV on record: the section has thermal relief.
@@ -480,6 +487,6 @@ apply).
 | Same, `canBeBlockedIn` false | | PASS: nothing to trap |
 | Same, warms only 0.1 K | Δp ≈ 0.68 bar, p_final ≈ 3.68 barg | PASS |
 | Same, no β | | NEEDS_DATA |
-| Same, bulk modulus 2232 MPa given instead of κ | | BLOCK (κ = 1/K) |
+| Same, bulk modulus 2232 MPa given instead of κ | | BLOCK (κ = 1 / bulk modulus) |
 | Same, T_max = T_blocked | | PASS: no warming |
 | Same, `canBeBlockedIn` not recorded | | NEEDS_DATA |
