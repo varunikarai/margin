@@ -106,9 +106,16 @@ describe("C3 setpoint ordering, properties", () => {
     expect(C3.run(touch("V-1", "alarmHigh", 6.5), p, { g: m(9.81, "m/s2"), estimateBand: 0.1 }).status).toBe("NEEDS_DATA");
   });
 
-  it("says so when a value is proposed on the wrong item", () => {
-    const r = C3.run(touch("V-1", "setPressure", 9.5), plant([5, 6, 7, 8, 9]), { g: m(9.81, "m/s2"), estimateBand: 0.1 });
-    expect(r.notes[0]).toMatch(/^Ignored: setPressure belongs on its relief valve, not on V-1/);
+  it("never passes a value proposed on the wrong item, since it was not compared", () => {
+    const cfg = { g: m(9.81, "m/s2"), estimateBand: 0.1 };
+    const r = C3.run(touch("V-1", "setPressure", 30), plant([5, 6, 7, 8, 9]), cfg);
+    expect(r.status).toBe("NEEDS_DATA");
+    expect(r.notes[0]).toMatch(/^Not checked: setPressure belongs on its relief valve, not on V-1/);
+    expect(C3.run(touch("PSV-1", "alarmHigh", 30), plant([5, 6, 7, 8, 9]), cfg).status).toBe("NEEDS_DATA");
+    // A real break elsewhere still decides.
+    const p = plant([5, 6, 7, 8, 9]);
+    p[0]!.design["alarmHigh"] = m(7.5, "barg");
+    expect(C3.run(touch("V-1", "setPressure", 30), p, cfg).status).toBe("BLOCK");
   });
 
   it("runs inside evaluate() next to C1", () => {

@@ -189,7 +189,13 @@ that review has to look at.
 <a id="c3"></a>
 ## C3: Setpoint ordering
 
-**Version:** C3-1.0.0 (draft, awaiting verifier sign-off)
+**Version:** C3-1.1.0 (draft, awaiting verifier sign-off)
+
+**Changes:** C3-1.1.0 (2026-12-05): a value proposed on the wrong item (a set
+pressure on the vessel, or an alarm on its relief valve) used to be ignored
+with a note, and the check passed on the values on record. Through Rovo or MCP
+that let a 30 barg set pressure written on a 14 barg vessel reach approval. It
+is still not compared, but now gives NEEDS_DATA.
 
 ### Question
 After a change to an operating limit, an alarm, a trip, a relief valve set
@@ -230,7 +236,8 @@ Where the values come from:
   `reliefBasis.psvTag`.
 - A value the change proposes (in `newSpec` or `proposedSetpoints`) replaces
   the value on record for the asset being changed. A set pressure proposed on
-  a vessel, or a vessel's value proposed on a PSV, is ignored with a note
+  a vessel, or a vessel's value proposed on a PSV, is not compared: the
+  result is NEEDS_DATA (unless another pair already gives BLOCK), with a note
   saying where it belongs.
 
 When the change is to a PSV, every item whose relief basis names that PSV is
@@ -251,6 +258,7 @@ taken as absent and listed in a note. Two things are required:
 | No protected item: a PSV that no item's relief basis names | **NEEDS_DATA** |
 | Any pair of the values on record out of order | **BLOCK**, listing every pair that is, even if another value is missing |
 | Design pressure missing, or the named PSV has no set pressure | **NEEDS_DATA** |
+| A value proposed on the wrong item (set pressure on the vessel, a vessel's value on the PSV) | **NEEDS_DATA**: not compared, propose it on the right item |
 | Every pair in order | **PASS**, noting any layer not on record |
 
 **Note only, never a BLOCK:** relief valve makers recommend keeping normal
@@ -281,6 +289,7 @@ not applied: C3 uses the single-valve rule, set ≤ design.
 | PSV-301 set 9.9 → 10.0 barg | design 10.0 barg | PASS (set may equal design) |
 | V-303 alarm 4.0 → 5.0 barg | no trip, no relief device, design 6.0 | PASS, notes: no relief device; trip not on record |
 | V-304 alarm → 6.0 barg | relief basis names PSV-304, no set pressure on record | NEEDS_DATA |
+| V-301 set pressure → 30 barg, proposed on the vessel | set 10.0 barg on PSV-301 | NEEDS_DATA: belongs on PSV-301, not compared |
 
 <a id="c4"></a>
 ## C4: Temporary-change clock
