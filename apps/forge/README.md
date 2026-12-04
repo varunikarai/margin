@@ -8,7 +8,8 @@ design limit is exceeded, showing the arithmetic.
 
 | Module | Key | What it does |
 |---|---|---|
-| `jira:workflowValidator` | `margin-change-validator` | Runs the engine before the approval transition. `BLOCK` and `NEEDS_DATA` are refused with the arithmetic; `PASS` and `NEEDS_MOC` may proceed. Fails closed if the check cannot run, and refuses an approval it cannot record in the history. |
+| `jira:workflowValidator` | `margin-change-validator` | Runs the engine before the approval transition (*Approve* on the MOC workflow; every transition into Done on any other workflow). `BLOCK` and `NEEDS_DATA` are refused with the arithmetic; `PASS` and `NEEDS_MOC` may proceed. Fails closed if the check cannot run, and refuses an approval it cannot record in the history. |
+| `jira:workflowValidator` | `margin-close-validator` | On *Close* in the MOC workflow: refuses a temporary change past its approved end (C4) or with no end on record, and names the two decisions (*Close: temporary change removed*, *Extend: new review*). Recorded in the history as a close check. Fails closed. |
 | `jira:issueContext` | `margin-verdict-context` | On every work item in project `MOC` (or any item with a change recorded), with no setup: the verdict as a lozenge on the collapsed glance, and when opened the verdict, what to do next, the change form, "show the maths" (each check's arithmetic, and on demand its formula and version, every input with unit, source and reference, the results and citations) and the verdict history. |
 | `jira:issuePanel` | `margin-verdict-panel` | The same view in the wide main column, arithmetic open. Added per item from the Apps menu, or for all items by a Jira admin (panel menu → *Show for all work items*). |
 | `action` | `check_change` | The same check for Rovo and MCP clients: by work item key, or by equipment tag plus the new values. |
@@ -17,7 +18,7 @@ design limit is exceeded, showing the arithmetic.
 | `rovo:skill` | `review-plant-change` | Procedure for an agent: call `check_change`, relay the verdict and arithmetic exactly; write the package with `draft_moc_package` when asked. |
 | `rovo:mcp` | `margin-mcp` | Exposes `check_change`, `explain_verdict` and `draft_moc_package` to external MCP clients. |
 | `jira:adminPage` | `margin-register` | The equipment register: check a pasted CSV register line by line, import it into the Forge SQL register, or copy out the register in use ([INSTALL.md](INSTALL.md#import-your-own-equipment-register)). |
-| `trigger` (install, upgrade) | `margin-setup` | Finds project `MOC` or creates it, seeds the six demo changes and the plant records around them (incidents, links, datasheet pages in Confluence), and attaches the validator to every transition into a Done status. |
+| `trigger` (install, upgrade) | `margin-setup` | Finds project `MOC` or creates it, seeds the six demo changes and the plant records around them (incidents, links, datasheet pages in Confluence), creates the Margin MOC workflow with both checks on it, and moves the project's change work type onto it when the project still has its template workflow (`backend/mocSetup.ts`). On any other workflow of the project it attaches the design-limit check to every transition into a Done status. |
 
 The panel also shows the equipment's history (incidents, other changes, the
 datasheet) read from the Teamwork Graph API as the viewing user. See
