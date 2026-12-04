@@ -9,7 +9,7 @@ design limit is exceeded, showing the arithmetic.
 | Module | Key | What it does |
 |---|---|---|
 | `jira:workflowValidator` | `margin-change-validator` | Runs the engine before the approval transition. `BLOCK` and `NEEDS_DATA` are refused with the arithmetic; `PASS` and `NEEDS_MOC` may proceed. Fails closed if the check cannot run, and refuses an approval it cannot record in the history. |
-| `jira:issueContext` | `margin-verdict-context` | On every work item in project `MOC` (or any item with a change recorded), with no setup: the verdict as a lozenge on the collapsed glance, and when opened the verdict, what to do next, the change form, the arithmetic and the verdict history. |
+| `jira:issueContext` | `margin-verdict-context` | On every work item in project `MOC` (or any item with a change recorded), with no setup: the verdict as a lozenge on the collapsed glance, and when opened the verdict, what to do next, the change form, "show the maths" (each check's arithmetic, and on demand its formula and version, every input with unit, source and reference, the results and citations) and the verdict history. |
 | `jira:issuePanel` | `margin-verdict-panel` | The same view in the wide main column, arithmetic open. Added per item from the Apps menu, or for all items by a Jira admin (panel menu → *Show for all work items*). |
 | `action` | `check_change` | The same check for Rovo and MCP clients: by work item key, or by equipment tag plus the new values. |
 | `action` | `explain_verdict` | Plain-language explanation of a work item's result from a fixed template (no language model), next to the same verdict fields. |

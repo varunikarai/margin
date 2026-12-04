@@ -10,6 +10,7 @@ import {
   Box,
   Button,
   ButtonGroup,
+  Code,
   DatePicker,
   EmptyState,
   Heading,
@@ -42,7 +43,7 @@ interface Assessment {
   allowed: boolean;
   headline: string;
   limits: { checkId: string; name: string; value: number; limit: number; unit: string; exceeded: boolean }[];
-  checks: { checkId: string; status: Status; arithmetic: string[]; notes: string[]; estimate: boolean; formulaVersion: string }[];
+  checks: { checkId: string; status: Status; arithmetic: string[]; notes: string[]; estimate: boolean; formulaVersion: string; maths?: Maths }[];
   engineVersion: string;
   computedAt: string;
 }
@@ -55,6 +56,24 @@ interface EquipmentOption {
 }
 
 type Proposal = Record<string, string | undefined>;
+
+type Source = "VENDOR" | "DATASHEET" | "ESTIMATE" | "USER";
+
+interface MathsValue {
+  name: string;
+  value: string;
+  unit: string;
+  source?: Source;
+  ref?: string;
+}
+
+/** One check redone by hand: backend/core/maths.ts. */
+interface Maths {
+  formula: string;
+  inputs: MathsValue[];
+  results: MathsValue[];
+  citations: string[];
+}
 
 interface LimitLine {
   checkId: string;
@@ -305,24 +324,101 @@ const LimitGauge = ({ l }: { l: LimitLine }) => {
   );
 };
 
+const SOURCE_LOOK: Record<Source, { appearance: "success" | "default" | "moved" | "new"; text: string }> = {
+  VENDOR: { appearance: "success", text: "vendor" },
+  DATASHEET: { appearance: "default", text: "datasheet" },
+  ESTIMATE: { appearance: "moved", text: "estimate" },
+  USER: { appearance: "new", text: "entered" },
+};
+
+const valueText = (v: MathsValue) => `${v.value} ${v.unit}`.trim();
+
+/** The formula, every input with where it came from, the results and the sources: enough to redo the check by hand. */
+const MathsDetail = ({ m, version }: { m: Maths; version: string }) => (
+  <Stack space="space.100">
+    {m.formula ? (
+      <Text>
+        <Strong>Formula: </Strong>
+        <Code>{m.formula}</Code>
+      </Text>
+    ) : null}
+    {m.inputs.length ? (
+      <Stack space="space.050">
+        <Text>
+          <Strong>Inputs</Strong>
+        </Text>
+        {m.inputs.map((v) => (
+          <Inline key={v.name} space="space.100" alignBlock="center" shouldWrap>
+            <Code>{v.name}</Code>
+            <Text>{valueText(v)}</Text>
+            {v.source ? <Lozenge appearance={SOURCE_LOOK[v.source].appearance}>{SOURCE_LOOK[v.source].text}</Lozenge> : null}
+            {v.ref ? <Text>{v.ref}</Text> : null}
+          </Inline>
+        ))}
+      </Stack>
+    ) : null}
+    {m.results.length ? (
+      <Stack space="space.050">
+        <Text>
+          <Strong>Results</Strong>
+        </Text>
+        {m.results.map((v) => (
+          <Inline key={v.name} space="space.100" alignBlock="center" shouldWrap>
+            <Code>{v.name}</Code>
+            <Text>{valueText(v)}</Text>
+          </Inline>
+        ))}
+      </Stack>
+    ) : null}
+    {m.citations.length ? (
+      <Stack space="space.050">
+        <Text>
+          <Strong>Rests on</Strong>
+        </Text>
+        <List type="unordered">
+          {m.citations.map((c, i) => (
+            <ListItem key={i}>{c}</ListItem>
+          ))}
+        </List>
+      </Stack>
+    ) : null}
+    {version ? <Text>{`Formula version ${version}. Inputs are as recorded; results to six significant figures.`}</Text> : null}
+  </Stack>
+);
+
+const CheckMaths = ({ c }: { c: Assessment["checks"][number] }) => {
+  const [open, setOpen] = useState(false);
+  const m = c.maths;
+  const hasDetail = !!m && (m.formula !== "" || m.inputs.length > 0 || m.citations.length > 0);
+  return (
+    <Box>
+      <Inline space="space.100" alignBlock="center">
+        <Heading size="xsmall">{`${c.checkId} · ${CHECK_NAMES[c.checkId] ?? c.checkId}`}</Heading>
+        <Lozenge appearance={APPEARANCE[c.status]}>{c.status}</Lozenge>
+        {c.estimate ? <Lozenge>estimate</Lozenge> : null}
+      </Inline>
+      <List type="ordered">
+        {c.arithmetic.map((s, i) => (
+          <ListItem key={i}>{s}</ListItem>
+        ))}
+      </List>
+      {c.notes.map((n, i) => (
+        <Text key={i}>{n}</Text>
+      ))}
+      {hasDetail ? (
+        <Button appearance="subtle" spacing="compact" onClick={() => setOpen(!open)}>
+          {open ? "Hide inputs and sources" : `Inputs and sources${m!.inputs.length ? ` (${m!.inputs.length})` : ""}`}
+        </Button>
+      ) : null}
+      {open && m ? <MathsDetail m={m} version={c.formulaVersion} /> : null}
+    </Box>
+  );
+};
+
 const Arithmetic = ({ a }: { a: Assessment }) => (
   <Stack space="space.150">
     {a.checks.map((c) => (
-      <Box key={c.checkId}>
-        <Inline space="space.100" alignBlock="center">
-          <Heading size="xsmall">{`${c.checkId} · ${CHECK_NAMES[c.checkId] ?? c.checkId}`}</Heading>
-          <Lozenge appearance={APPEARANCE[c.status]}>{c.status}</Lozenge>
-          {c.estimate ? <Lozenge>estimate</Lozenge> : null}
-        </Inline>
-        <List type="ordered">
-          {c.arithmetic.map((s, i) => (
-            <ListItem key={i}>{s}</ListItem>
-          ))}
-        </List>
-        {c.notes.map((n, i) => (
-          <Text key={i}>{n}</Text>
-        ))}
-      </Box>
+      <CheckMaths key={c.checkId} c={c} />
     ))}
     <Text>{`Engine ${a.engineVersion} · computed ${a.computedAt}`}</Text>
   </Stack>
@@ -447,7 +543,7 @@ const Verdict = ({
         </LoadingButton>
         {mode === "context" ? (
           <Button appearance="subtle" onClick={() => setShowMaths(!showMaths)}>
-            {showMaths ? "Hide arithmetic" : "Arithmetic"}
+            {showMaths ? "Hide the maths" : "Show the maths"}
           </Button>
         ) : null}
       </ButtonGroup>
