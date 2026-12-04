@@ -70,8 +70,9 @@ Each work item stores its proposed change in the issue property `margin.change`:
 }
 ```
 
-Plant data comes from `demo-plant/plant.json`, bundled at build time, until the
-Forge SQL equipment register replaces it.
+Plant data comes from `demo-plant/plant.json` (50 items), bundled at build time.
+With `MARGIN_PLANT_SOURCE=sql` it is read from a Forge SQL equipment register
+instead, seeded from the same file when empty ([INSTALL.md](INSTALL.md)).
 
 ## Verdict history
 
