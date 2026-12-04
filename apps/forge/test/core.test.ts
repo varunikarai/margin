@@ -146,6 +146,14 @@ describe("nextStep", () => {
   });
 });
 
+describe("BLOCK headlines without a design-pressure line", () => {
+  it("names an overdue temporary change as overdue", () => {
+    const a = assess(parseChange("MOC-5", demo("change-5")), loadPlant(), new Date("2026-12-10T00:00:00Z"));
+    expect(a.status).toBe("BLOCK");
+    expect(a.headline).toBe("E-101: C4 temporary change past its approved end.");
+  });
+});
+
 describe("C3 through the app", () => {
   it("refuses a relief set pressure raised above design, and says to restore the order", () => {
     const c = parseChange("MOC-30", { assetTag: "PSV-101", newSpec: { setPressure: { value: 10.5, unit: "barg" } } });
@@ -156,6 +164,13 @@ describe("C3 through the app", () => {
     expect(c3.status).toBe("BLOCK");
     expect(c3.arithmetic.join("\n")).toContain("relief set 10.500 barg > design 10.000 barg");
     expect(nextStep(a)).toMatch(/out of order/);
+  });
+
+  it("headlines an alarm moved above its trip as out of order, not as a design limit", () => {
+    const c = parseChange("MOC-31", { assetTag: "V-201", newSpec: { alarmHigh: { value: 12.5, unit: "barg" } } });
+    const a = assess(c, loadPlant(), new Date("2026-12-05T00:00:00Z"));
+    expect(a.status).toBe("BLOCK");
+    expect(a.headline).toBe("V-201: C3 protection layers out of order.");
   });
 
   it("leaves the pump demo changes alone: C3 does not run on them", () => {
