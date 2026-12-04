@@ -97,7 +97,8 @@ items, and puts their demo inputs back.
 
 ## 4. Let MCP clients use Margin (optional)
 
-Margin exposes two tools, `check_change` and `explain_verdict`, to MCP clients
+Margin exposes three tools, `check_change`, `explain_verdict` and
+`draft_moc_package`, to MCP clients
 such as Claude Code. Atlassian keeps an app's MCP tools off on every site
 until an admin turns them on:
 
