@@ -38,10 +38,11 @@ test reports any disagreement:
   design data; a relief basis set in newSpec replaces the line's.
 - Compressibility wins over bulk modulus at the same level; a change setting
   either one overrides the record's value of both.
-- "thermal expansion" matches ignoring case and runs of whitespace, as a
-  whole scenario, not as part of a longer one.
+- "thermal expansion" matches ignoring case and all whitespace (as C5 reads
+  "spacing ignored"), as a whole scenario, not as part of a longer one.
 - "PSV on record" means the relief basis names a tag that is in the plant.
-- Invalid beta or kappa is rejected whenever it is given, before any rule.
+- Invalid beta or kappa is rejected once the section can be closed in,
+  before the relief row: the first two rows decide without the numbers.
 - The result is never an estimate (the basis does not mark one).
 """
 
@@ -81,7 +82,7 @@ def pressure_rise(beta: float, kappa: float, dT: float) -> float:
 
 
 def covers_thermal(scenarios: list[str]) -> bool:
-    return any(re.sub(r"\s+", " ", s).strip().lower() == "thermal expansion" for s in scenarios)
+    return any(re.sub(r"\s+", "", s).lower() == "thermalexpansion" for s in scenarios)
 
 
 def _at_or_above(value_abs: float, limit_abs: float) -> bool:
@@ -115,17 +116,16 @@ def verify(vector: dict[str, Any]) -> C6Result | None:
     def field(name: str):
         return new[name] if new.get(name) is not None else design.get(name)
 
-    beta_f = field("thermalExpansionCoeff")
-    beta = si(beta_f)
-    if beta is not None and beta < 0:
-        raise Rejected(f"expansion coefficient cannot be negative, got {beta}")
-    kappa = _kappa(new, design)
-
     blockable = field("canBeBlockedIn")
     if blockable is False:
         return C6Result("PASS", "nothing to trap")
     if blockable is not True:
         return C6Result("NEEDS_DATA", "not recorded whether it can be closed in")
+
+    beta = si(field("thermalExpansionCoeff"))
+    if beta is not None and beta < 0:
+        raise Rejected(f"expansion coefficient cannot be negative, got {beta}")
+    kappa = _kappa(new, design)
 
     p_b = si(field("blockedInPressure"))
     t_b = si(field("blockedInTemperature"))

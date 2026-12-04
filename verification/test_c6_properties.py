@@ -146,10 +146,18 @@ def test_no_warming_compares_the_closed_in_pressure_with_design(p, dp, tb, coole
 
 # --- inputs -----------------------------------------------------------------
 
-@given(beta=st.floats(min_value=-1e-3, max_value=-1e-12), blockable=st.booleans())
-def test_negative_beta_is_rejected(beta, blockable):
+@given(beta=st.floats(min_value=-1e-3, max_value=-1e-12), relief=st.booleans())
+def test_negative_beta_is_rejected_once_the_section_can_be_closed_in(beta, relief):
     with pytest.raises(Rejected):
-        verify(case(design(beta=beta, blockable=blockable)))
+        verify(case(design(beta=beta), relief=["thermal expansion"] if relief else None))
+    # The first two rows decide without reading the numbers.
+    assert verify(case(design(beta=beta, blockable=False))).status == "PASS"
+    assert verify(case(design(beta=beta, blockable=None))).status == "NEEDS_DATA"
+
+
+def test_zero_beta_is_accepted_and_gives_no_rise():
+    r = verify(case(design(beta=0.0, p=3.0, dp=10.0)))
+    assert r.status == "PASS" and r.pressure_rise_bar == 0.0
 
 
 @given(kappa=st.floats(min_value=-1e-9, max_value=0.0))
