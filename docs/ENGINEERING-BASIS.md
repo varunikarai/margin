@@ -14,7 +14,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | [C3 Setpoint ordering](#c3) | draft, awaiting verifier; engine done, vectors c3-001..012 | Varunika | Aeshvarya |
 | [C4 Temporary-change clock](#c4) | draft, awaiting verifier; engine done, vectors c4-001..006 | Aeshvarya | Varunika |
 | [C5 Relief basis](#c5) | draft, awaiting verifier; engine done, vectors c5-001..009 | Aeshvarya | Varunika |
-| [C6 Trapped-liquid thermal expansion](#c6) | not written | Varunika | Aeshvarya |
+| [C6 Trapped-liquid thermal expansion](#c6) | draft, awaiting verifier; engine done, vectors c6-001..008 | Varunika | Aeshvarya |
 
 ---
 
@@ -399,4 +399,94 @@ their calculation.
 
 <a id="c6"></a>
 ## C6: Trapped-liquid thermal expansion
-Not written yet.
+
+**Version:** C6-1.0.0 (draft, awaiting verifier sign-off)
+
+### Question
+If a liquid-full section can be closed in at both ends and then warms up
+(sun, steam tracing, a hot neighbour, a process change), can its pressure
+rise past the design pressure?
+
+### Physics
+A closed volume of liquid that is heated by ΔT wants to grow by β ΔT of its
+volume (β, the volumetric expansion coefficient); a rigid container does not
+let it, so the liquid is compressed instead. With κ the liquid's isothermal
+compressibility (1/bulk modulus), constant volume means
+
+  0 = dV/V = β dT − κ dp  ⇒  Δp = (β / κ) · ΔT
+
+and the pressure after warming is
+
+  p_final = p_blocked + (β / κ) · (T_max − T_blocked)
+
+For water near 20 °C, β ≈ 2.1 × 10⁻⁴ K⁻¹ and κ ≈ 4.6 × 10⁻¹⁰ Pa⁻¹, so the
+rise is about **4.5 bar per kelvin**: a few degrees of sunshine on a closed-in
+line is enough to pass a 10 barg design pressure. That is why short closed-in
+sections carry small thermal relief valves. API 521 lists hydraulic (thermal)
+expansion of blocked-in liquid among the causes of overpressure.
+
+### Why the estimate is conservative
+- **Rigid wall.** The pipe swells a little under pressure and grows with
+  temperature, which both make room for the liquid. Leaving them out gives a
+  higher Δp than the real one.
+- **β at the hot end.** For water and most hydrocarbons β rises with
+  temperature (water: about 2.1 × 10⁻⁴ K⁻¹ at 20 °C, about 4.6 × 10⁻⁴ K⁻¹ at
+  50 °C). The basis asks for β at T_max, which over-predicts the rise over the
+  whole range. A β taken at the cold end would under-predict it.
+- **κ at its lowest point in the range.** κ changes much less than β, but
+  the direction matters: a smaller κ gives a larger Δp. Water's κ falls as it
+  warms up to about 46 °C (its minimum, about 4.42 × 10⁻¹⁰ Pa⁻¹) and rises
+  above it. The basis asks for κ at whichever end of the range it is lowest:
+  T_max when the whole range is below about 46 °C, T_blocked when it is
+  above, and the minimum itself when the range spans it. For other liquids,
+  use the datasheet value at the end that gives the smaller κ.
+
+So C6 is a screening check: a PASS is a real pass; a BLOCK means "this needs
+thermal relief or a reason it cannot be closed in", not "the pipe will fail".
+
+### Inputs (on the `line`, overridable by the change)
+- `canBeBlockedIn`: true if valves can close the section at both ends while
+  it is liquid-full. False: the check passes with nothing to trap.
+- `blockedInPressure` (gauge): the pressure when it is closed in (typically
+  the pump discharge or settle-out pressure).
+- `blockedInTemperature`, `maxTemperature`: the liquid temperature when
+  closed in, and the highest it can reach afterwards.
+- `thermalExpansionCoeff` (1/K) at `maxTemperature`.
+- `compressibility` (1/Pa), or `bulkModulus` (Pa) as its inverse, at the
+  point in the range where κ is lowest (bulk modulus highest), as above.
+- `designPressure`.
+- `reliefBasis` with a scenario `thermal expansion` (case and spacing
+  ignored) and a PSV on record: the section has thermal relief.
+
+### Verdict
+| Condition | Status |
+|---|---|
+| The change sets none of the inputs above on a line | check does not apply |
+| `canBeBlockedIn` is false | **PASS**: nothing can be trapped |
+| `canBeBlockedIn` not recorded | **NEEDS_DATA**: say whether the section can be closed in |
+| The relief basis lists `thermal expansion` and its PSV is on record | **PASS**, with Δp shown and a note that the thermal relief valve, not this check, carries the case |
+| Any of pressure, temperatures, β, κ or design pressure missing | **NEEDS_DATA** |
+| T_max ≤ T_blocked | **PASS**: the liquid does not warm after closing in |
+| p_final at or above design pressure (within one part in 10⁹) | **BLOCK**: trapped liquid can exceed design pressure with no thermal relief |
+| Otherwise | **PASS**, with the margin |
+
+Negative β (water between 0 and 4 °C) or non-positive κ are rejected as
+input: the formula above is not the right model there.
+
+### What C6 does not do
+It does not size a thermal relief valve, model the pipe's elasticity or the
+temperature dependence of β and κ across the range, or handle two-phase or
+gas-filled sections (gas is far more compressible; this formula does not
+apply).
+
+### Reference cases
+| Section | Data | Expected |
+|---|---|---|
+| L-101 cooling water, blockable, no TRV | 3 barg at 25 °C, sun to 30 °C, β 3.03e-4 /K and κ 4.48e-10 /Pa (water at 30 °C), design 10 barg | BLOCK: Δp ≈ 33.8 bar, p_final ≈ 36.8 barg ≥ 10 |
+| Same, relief basis lists `thermal expansion`, TRV-101 on record | | PASS, note: TRV carries the case |
+| Same, `canBeBlockedIn` false | | PASS: nothing to trap |
+| Same, warms only 0.1 K | Δp ≈ 0.68 bar, p_final ≈ 3.68 barg | PASS |
+| Same, no β | | NEEDS_DATA |
+| Same, bulk modulus 2232 MPa given instead of κ | | BLOCK (κ = 1 / bulk modulus) |
+| Same, T_max = T_blocked | | PASS: no warming |
+| Same, `canBeBlockedIn` not recorded | | NEEDS_DATA |

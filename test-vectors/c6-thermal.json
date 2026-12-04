@@ -1,0 +1,591 @@
+{
+  "check": "C6",
+  "formulaVersion": "C6-1.0.0",
+  "tolerance": {
+    "relative": 1e-09
+  },
+  "notes": "Expected statuses follow docs/ENGINEERING-BASIS.md#c6. Water data at 30 C: beta 3.03e-4 1/K, kappa 4.48e-10 1/Pa.",
+  "vectors": [
+    {
+      "id": "c6-001",
+      "description": "L-101 closed in at 3 barg, 25 C, sun to 30 C, no thermal relief",
+      "plant": [
+        {
+          "tag": "L-101",
+          "kind": "line",
+          "name": "Cooling water line L-101",
+          "design": {
+            "canBeBlockedIn": true,
+            "blockedInPressure": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "blockedInTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "maxTemperature": {
+              "value": 30,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "thermalExpansionCoeff": {
+              "value": 0.000303,
+              "unit": "1/K",
+              "source": "DATASHEET"
+            },
+            "compressibility": {
+              "value": 4.48e-10,
+              "unit": "1/Pa",
+              "source": "DATASHEET"
+            },
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c6-001",
+        "assetTag": "L-101",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "maxTemperature": {
+            "value": 30,
+            "unit": "degC",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "BLOCK",
+        "arithmeticContains": "36.817 barg ≥ design 10.000 barg",
+        "outputs": {
+          "pressureRise": {
+            "value": 33.816964285714285,
+            "unit": "bar"
+          },
+          "finalPressure": {
+            "value": 36.816964285714285,
+            "unit": "barg"
+          }
+        }
+      }
+    },
+    {
+      "id": "c6-002",
+      "description": "Same, relief basis lists thermal expansion and TRV-101 is on record",
+      "plant": [
+        {
+          "tag": "L-101",
+          "kind": "line",
+          "name": "Cooling water line L-101",
+          "design": {
+            "canBeBlockedIn": true,
+            "blockedInPressure": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "blockedInTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "maxTemperature": {
+              "value": 30,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "thermalExpansionCoeff": {
+              "value": 0.000303,
+              "unit": "1/K",
+              "source": "DATASHEET"
+            },
+            "compressibility": {
+              "value": 4.48e-10,
+              "unit": "1/Pa",
+              "source": "DATASHEET"
+            },
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "TRV-101",
+            "scenariosCovered": [
+              "Thermal  Expansion"
+            ]
+          }
+        },
+        {
+          "tag": "TRV-101",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c6-002",
+        "assetTag": "L-101",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "maxTemperature": {
+            "value": 30,
+            "unit": "degC",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "PASS",
+        "arithmeticContains": "thermal relief carries the case"
+      }
+    },
+    {
+      "id": "c6-003",
+      "description": "Same, the section cannot be closed in",
+      "plant": [
+        {
+          "tag": "L-101",
+          "kind": "line",
+          "name": "Cooling water line L-101",
+          "design": {
+            "canBeBlockedIn": false,
+            "blockedInPressure": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "blockedInTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "maxTemperature": {
+              "value": 30,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "thermalExpansionCoeff": {
+              "value": 0.000303,
+              "unit": "1/K",
+              "source": "DATASHEET"
+            },
+            "compressibility": {
+              "value": 4.48e-10,
+              "unit": "1/Pa",
+              "source": "DATASHEET"
+            },
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c6-003",
+        "assetTag": "L-101",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "maxTemperature": {
+            "value": 30,
+            "unit": "degC",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "PASS",
+        "arithmeticContains": "nothing to trap"
+      }
+    },
+    {
+      "id": "c6-004",
+      "description": "Same, warms only 0.1 K",
+      "plant": [
+        {
+          "tag": "L-101",
+          "kind": "line",
+          "name": "Cooling water line L-101",
+          "design": {
+            "canBeBlockedIn": true,
+            "blockedInPressure": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "blockedInTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "maxTemperature": {
+              "value": 30,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "thermalExpansionCoeff": {
+              "value": 0.000303,
+              "unit": "1/K",
+              "source": "DATASHEET"
+            },
+            "compressibility": {
+              "value": 4.48e-10,
+              "unit": "1/Pa",
+              "source": "DATASHEET"
+            },
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c6-004",
+        "assetTag": "L-101",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "maxTemperature": {
+            "value": 25.1,
+            "unit": "degC",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "PASS",
+        "outputs": {
+          "pressureRise": {
+            "value": 0.6763392857145,
+            "unit": "bar"
+          }
+        }
+      }
+    },
+    {
+      "id": "c6-005",
+      "description": "Same, no expansion coefficient on record",
+      "plant": [
+        {
+          "tag": "L-101",
+          "kind": "line",
+          "name": "Cooling water line L-101",
+          "design": {
+            "canBeBlockedIn": true,
+            "blockedInPressure": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "blockedInTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "maxTemperature": {
+              "value": 30,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "compressibility": {
+              "value": 4.48e-10,
+              "unit": "1/Pa",
+              "source": "DATASHEET"
+            },
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c6-005",
+        "assetTag": "L-101",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "maxTemperature": {
+            "value": 30,
+            "unit": "degC",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "NEEDS_DATA"
+      }
+    },
+    {
+      "id": "c6-006",
+      "description": "Same, bulk modulus 2232.142857 MPa given instead of compressibility",
+      "plant": [
+        {
+          "tag": "L-101",
+          "kind": "line",
+          "name": "Cooling water line L-101",
+          "design": {
+            "canBeBlockedIn": true,
+            "blockedInPressure": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "blockedInTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "maxTemperature": {
+              "value": 30,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "thermalExpansionCoeff": {
+              "value": 0.000303,
+              "unit": "1/K",
+              "source": "DATASHEET"
+            },
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "bulkModulus": {
+              "value": 2232.142857142857,
+              "unit": "MPa",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c6-006",
+        "assetTag": "L-101",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "maxTemperature": {
+            "value": 30,
+            "unit": "degC",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "BLOCK",
+        "outputs": {
+          "pressureRise": {
+            "value": 33.816964285714285,
+            "unit": "bar"
+          }
+        }
+      }
+    },
+    {
+      "id": "c6-007",
+      "description": "Same, maximum temperature equal to the blocked-in temperature",
+      "plant": [
+        {
+          "tag": "L-101",
+          "kind": "line",
+          "name": "Cooling water line L-101",
+          "design": {
+            "canBeBlockedIn": true,
+            "blockedInPressure": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "blockedInTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "maxTemperature": {
+              "value": 30,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "thermalExpansionCoeff": {
+              "value": 0.000303,
+              "unit": "1/K",
+              "source": "DATASHEET"
+            },
+            "compressibility": {
+              "value": 4.48e-10,
+              "unit": "1/Pa",
+              "source": "DATASHEET"
+            },
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c6-007",
+        "assetTag": "L-101",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "maxTemperature": {
+            "value": 25,
+            "unit": "degC",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "PASS",
+        "arithmeticContains": "does not warm"
+      }
+    },
+    {
+      "id": "c6-008",
+      "description": "Same, not recorded whether it can be closed in",
+      "plant": [
+        {
+          "tag": "L-101",
+          "kind": "line",
+          "name": "Cooling water line L-101",
+          "design": {
+            "blockedInPressure": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "blockedInTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "maxTemperature": {
+              "value": 30,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "thermalExpansionCoeff": {
+              "value": 0.000303,
+              "unit": "1/K",
+              "source": "DATASHEET"
+            },
+            "compressibility": {
+              "value": 4.48e-10,
+              "unit": "1/Pa",
+              "source": "DATASHEET"
+            },
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c6-008",
+        "assetTag": "L-101",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "maxTemperature": {
+            "value": 30,
+            "unit": "degC",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "NEEDS_DATA"
+      }
+    }
+  ]
+}

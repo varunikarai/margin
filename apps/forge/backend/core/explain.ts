@@ -23,6 +23,7 @@ export const CHECK_NAMES: Record<string, string> = {
   C3: "Setpoint ordering",
   C4: "Temporary-change clock",
   C5: "Relief basis",
+  C6: "Trapped-liquid thermal expansion",
   INPUT: "Input",
 };
 
