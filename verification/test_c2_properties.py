@@ -30,8 +30,9 @@ def make_vector(d_old=240.0, d_new=260.0, h0=95.0, rho=850.0, ps=1.5,
         "densityMax": {"value": rho, "unit": "kg/m3", "source": "DATASHEET"},
         "shutoffHead": {"value": h0, "unit": "m", "source": "VENDOR"},
         "impellerDiameter": {"value": d_old, "unit": "mm", "source": "VENDOR"},
-        "speed": {"value": n_old, "unit": "rpm", "source": "VENDOR"},
     }
+    if n_old is not None:
+        pump_design["speed"] = {"value": n_old, "unit": "rpm", "source": "VENDOR"}
     if d_max is not None:
         pump_design["impellerDiameterMaxForCasing"] = {"value": d_max, "unit": "mm", "source": "VENDOR"}
     new = {"impellerDiameter": {"value": d_new, "unit": "mm", "source": "USER"}}
@@ -167,6 +168,54 @@ def test_lowest_downstream_design_pressure_binds():
     v["plant"][0]["downstream"].append("E-2")
     r = verify(v)
     assert r.limit_tag == "E-2" and r.status == "BLOCK"
+
+
+# Vendor head cross-check (C2-1.1.0) ----------------------------------------
+# With the impeller and speed unchanged the affinity estimate is the reference
+# head itself, so an integer reference head 4k and a vendor head 3k or 5k sit
+# exactly 25% away, with no rounding in the relative difference.
+
+@given(k=st.integers(min_value=1, max_value=100), up=st.booleans())
+def test_vendor_head_exactly_25_percent_away_is_consistent(k, up):
+    r = verify(make_vector(d_new=240.0, h0=4.0 * k, vendor_h=(5.0 if up else 3.0) * k, design_p=1e6))
+    assert not r.vendor_head_unconfirmed
+    assert (r.status, r.estimate) == ("PASS", False)
+
+
+@given(d=diam, h=head, k=factor, rho=dens, ps=st.floats(min_value=0, max_value=20),
+       off=st.floats(min_value=0.26, max_value=3.0), up=st.booleans())
+def test_vendor_head_beyond_25_percent_never_passes(d, h, k, rho, ps, off, up):
+    """Never PASS, and p_max still comes from the vendor head."""
+    h_aff = shutoff_head(h, d, k * d)
+    vendor = h_aff * (1 + off) if up else h_aff * (1 - min(off, 1.0))
+    r = verify(make_vector(d_old=d, d_new=k * d, h0=h, rho=rho, ps=ps, vendor_h=vendor, design_p=1e6))
+    assert r.vendor_head_unconfirmed
+    assert r.status == "NEEDS_DATA"
+    assert r.shutoff_head_m == pytest.approx(vendor)
+
+
+@given(d=diam, h=head, k=factor, rho=dens, ps=st.floats(min_value=0, max_value=20),
+       off=st.floats(min_value=0.26, max_value=3.0), below=st.floats(min_value=0.05, max_value=0.95))
+def test_vendor_head_beyond_25_percent_still_blocks_on_an_exceeded_limit(d, h, k, rho, ps, off, below):
+    """A limit the vendor head already exceeds blocks, unconfirmed or not."""
+    vendor = shutoff_head(h, d, k * d) * (1 + off)
+    p = ps + rho * G * vendor / 1e5  # barg
+    r = verify(make_vector(d_old=d, d_new=k * d, h0=h, rho=rho, ps=ps, vendor_h=vendor, design_p=p * below))
+    assert r.vendor_head_unconfirmed
+    assert r.status == "BLOCK"
+
+
+def test_vendor_head_cross_check_scales_with_speed():
+    """98 m is within 25% of 99.0 m at the same speed, but not of 99.0 x 1.2^2."""
+    assert verify(make_vector(d_new=245.0, vendor_h=98.0, design_p=1e6)).status == "PASS"
+    r = verify(make_vector(d_new=245.0, n_new=2950.0 * 1.2, vendor_h=98.0, design_p=1e6))
+    assert r.vendor_head_unconfirmed and r.status == "NEEDS_DATA"
+
+
+def test_vendor_head_cross_check_skipped_for_a_new_speed_with_no_reference_speed():
+    r = verify(make_vector(d_new=245.0, n_old=None, n_new=3550.0, vendor_h=8.0, design_p=1e6))
+    assert not r.vendor_head_unconfirmed
+    assert r.status == "PASS"
 
 
 @pytest.mark.parametrize("kwargs", [
