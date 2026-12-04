@@ -280,7 +280,7 @@ const SURFACES: Record<string, string> = {
   "moc-package": "MOC package",
 };
 
-const utc = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+const utc = (iso?: string) => (typeof iso === "string" && iso.length >= 16 ? `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` : "at an unknown time");
 
 const limitText = (l: LimitLine) =>
   `${l.checkId}: ${l.value.toFixed(2)} ${l.unit} vs ${l.name} ${l.limit.toFixed(2)} ${l.unit}${l.exceeded ? " (exceeded)" : ""}`;

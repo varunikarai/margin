@@ -15,6 +15,7 @@ const result: PackageResult = {
   pageId: "9",
   outcome: "updated",
   version: 3,
+  at: "2026-12-04T08:00:00.000Z",
   wroteAs: "user",
   verdict: "BLOCK",
   allowedOnApproval: false,

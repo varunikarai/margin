@@ -130,6 +130,8 @@ describe("writePackage", () => {
     const r = await writePackage("MOC-13", ctx);
     expect(r).toMatchObject({ issueKey: "MOC-13", title: "MOC package · MOC-13", outcome: "created", wroteAs: "user", verdict: "BLOCK", allowedOnApproval: false, version: 1 });
     expect(r.url).toBe(`https://x.atlassian.net/wiki/spaces/PLANT/pages/${r.pageId}`);
+    // The panel shows when it was written straight from this result (a missing value crashed it, found by hand).
+    expect(r.at).toBe((h.records[0] as { at: string }).at);
     expect(r.warnings).toEqual([]);
 
     const parent = pages.find((p) => p.title === PACKAGES_PARENT_TITLE)!;

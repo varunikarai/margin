@@ -43,6 +43,8 @@ export interface PackageResult {
   /** "created" on the first write, "updated" after (a new version of the same page). */
   outcome: "created" | "updated" | "unchanged";
   version?: number;
+  /** ISO instant of the run the page was written from. */
+  at: string;
   /** Who Confluence recorded as the writer: the person, or the app when Confluence refused the person. */
   wroteAs: Actor;
   /** Why the page was written as the app, when it was. */
@@ -242,6 +244,7 @@ export async function writePackage(issueKey: string, ctx: WriteContext): Promise
     pageId: page.value.id,
     outcome,
     version: page.value.version,
+    at: run.record.at,
     wroteAs: page.as,
     ...(page.reason ? { fallbackReason: page.reason } : {}),
     verdict: run.assessment.status,
