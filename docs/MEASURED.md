@@ -63,17 +63,17 @@ The approval gate refuses 16 of 40 (BLOCK and NEEDS_DATA); 6 rest on an estimate
 | M-17 | P-201B heavier crude grade, density 900 → 950 kg/m3 | NEEDS_MOC | C1 NEEDS_MOC, C2 PASS, C5 PASS | P-201B: not a replacement in kind; MOC review required. C2 16.91 barg < E-202 design pressure 18.00 barg. |
 | M-18 | P-301A higher suction pressure, 5.4 → 6.0 barg | NEEDS_MOC | C1 NEEDS_MOC, C2 PASS, C5 PASS | P-301A: not a replacement in kind; MOC review required. C2 14.24 barg < E-302 design pressure 16.00 barg. |
 | M-19 | P-102 water flush service, density 850 → 1000 kg/m3 | NEEDS_MOC | C1 NEEDS_MOC, C2 PASS, C5 PASS | P-102: not a replacement in kind; MOC review required. C2 10.82 barg < E-102 design pressure 16.00 barg. |
-| M-20 | V-201 high alarm 11 → 12.5 barg | BLOCK | C1 NEEDS_MOC, C3 BLOCK | V-201: exceeds a design limit. |
+| M-20 | V-201 high alarm 11 → 12.5 barg | BLOCK | C1 NEEDS_MOC, C3 BLOCK | V-201: C3 protection layers out of order. |
 | M-21 | V-201 high-high trip 12 → 13 barg | NEEDS_MOC | C1 NEEDS_MOC, C3 PASS | V-201: not a replacement in kind; MOC review required. |
-| M-22 | V-301 operating max 3.0 → 3.8 barg | BLOCK | C1 NEEDS_MOC, C3 BLOCK | V-301: exceeds a design limit. |
+| M-22 | V-301 operating max 3.0 → 3.8 barg | BLOCK | C1 NEEDS_MOC, C3 BLOCK | V-301: C3 protection layers out of order. |
 | M-23 | V-501 operating max 7.5 → 7.8 barg | NEEDS_MOC | C1 NEEDS_MOC, C3 PASS | V-501: not a replacement in kind; MOC review required. |
-| M-24 | PSV-502 set pressure 9.0 → 10.5 barg | BLOCK | C1 NEEDS_MOC, C3 BLOCK | PSV-502: exceeds a design limit. |
+| M-24 | PSV-502 set pressure 9.0 → 10.5 barg | BLOCK | C1 NEEDS_MOC, C3 BLOCK | PSV-502: C3 protection layers out of order. |
 | M-25 | PSV-301 set pressure 5.0 → 4.8 barg | NEEDS_MOC | C1 NEEDS_MOC, C3 PASS | PSV-301: not a replacement in kind; MOC review required. |
 | M-26 | V-601 high alarm 5 → 5.5 barg | NEEDS_MOC | C1 NEEDS_MOC, C3 PASS | V-601: not a replacement in kind; MOC review required. |
 | M-27 | V-401 new high-high trip at 3.5 barg | NEEDS_DATA | C1 NEEDS_DATA, C3 PASS | V-401: cannot be confirmed with the data on record. |
 | M-28 | E-201 temporary leak clamp on a flange, until 2026-12-20 | NEEDS_MOC | C1 NEEDS_MOC, C4 PASS | E-201: not a replacement in kind; MOC review required. |
 | M-29 | V-301 trip bypassed for transmitter repair, until 2026-12-08 | NEEDS_MOC | C1 NEEDS_MOC, C4 PASS | V-301: not a replacement in kind; MOC review required. |
-| M-30 | L-501 temporary hose connection, approved until 2026-11-28 | BLOCK | C1 NEEDS_MOC, C4 BLOCK | L-501: exceeds a design limit. |
+| M-30 | L-501 temporary hose connection, approved until 2026-11-28 | BLOCK | C1 NEEDS_MOC, C4 BLOCK | L-501: C4 temporary change past its approved end. |
 | M-31 | P-501A rental pump tie-in, no end date recorded | NEEDS_DATA | C1 NEEDS_MOC, C4 NEEDS_DATA | P-501A: cannot be confirmed with the data on record. |
 | M-32 | E-401 temporary bypass, until 2027-01-15 | NEEDS_MOC | C1 NEEDS_MOC, C4 PASS | E-401: not a replacement in kind; MOC review required. |
 | M-33 | L-101 isolation valves added at both ends | BLOCK | C1 NEEDS_MOC, C6 BLOCK | L-101: C6 36.82 barg ≥ L-101 design pressure 10.00 barg. |

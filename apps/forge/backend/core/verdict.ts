@@ -105,10 +105,25 @@ function limitLine(r: CheckResult): LimitLine | undefined {
   return best;
 }
 
+/**
+ * What a BLOCK means when no design-pressure line is exceeded: a broken
+ * setpoint order or an overdue temporary change is not a design limit.
+ */
+const BLOCK_WORDS: Record<string, string> = {
+  C3: "protection layers out of order",
+  C4: "temporary change past its approved end",
+  C5: "relief basis does not cover this change",
+  C6: "trapped liquid can pass design pressure",
+};
+
 function headlineFor(change: Change, v: Verdict, limits: LimitLine[]): string {
   const hit = limits.find((l) => l.exceeded);
   if (v.status === "BLOCK" && hit) {
     return `${change.assetTag}: ${hit.checkId} ${round(hit.value)} ${hit.unit} ≥ ${hit.name} ${round(hit.limit)} ${hit.unit}.`;
+  }
+  if (v.status === "BLOCK") {
+    const words = v.results.filter((r) => r.status === "BLOCK").map((r) => `${r.checkId} ${BLOCK_WORDS[r.checkId] ?? "blocks"}`);
+    if (words.length) return `${change.assetTag}: ${words.join("; ")}.`;
   }
   const first = limits[0];
   const cmp = first ? ` ${first.checkId} ${round(first.value)} ${first.unit} < ${first.name} ${round(first.limit)} ${first.unit}.` : "";
