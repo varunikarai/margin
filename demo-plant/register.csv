@@ -1,0 +1,207 @@
+tag,kind,name,field,value,unit,source,ref
+P-101,pump,Feed pump P-101,suctionPressureMax,1.5,barg,DATASHEET,upstream vessel PSV set + max liquid level
+P-101,pump,,densityMax,850,kg/m3,DATASHEET,"process datasheet, minimum operating temperature"
+P-101,pump,,shutoffHead,95,m,VENDOR,"vendor curve, 240 mm impeller"
+P-101,pump,,impellerDiameter,240,mm,VENDOR,
+P-101,pump,,impellerDiameterMaxForCasing,270,mm,VENDOR,
+P-101,pump,,speed,2950,rpm,VENDOR,
+P-101,pump,,downstream,E-101,,,
+E-101,exchanger,Exchanger E-101,designPressure,10,barg,DATASHEET,nameplate
+E-101,exchanger,,reliefBasis.psvTag,PSV-101,,,
+E-101,exchanger,,reliefBasis.scenarios,fire; tube rupture,,,
+PSV-101,psv,,setPressure,10,barg,DATASHEET,PSV datasheet
+P-102,pump,Feed pump P-102,suctionPressureMax,1.5,barg,DATASHEET,upstream vessel PSV set + max liquid level
+P-102,pump,,densityMax,850,kg/m3,DATASHEET,"process datasheet, minimum operating temperature"
+P-102,pump,,shutoffHead,95,m,VENDOR,"vendor curve, 240 mm impeller"
+P-102,pump,,impellerDiameter,240,mm,VENDOR,
+P-102,pump,,impellerDiameterMaxForCasing,270,mm,VENDOR,
+P-102,pump,,speed,2950,rpm,VENDOR,
+P-102,pump,,downstream,E-102,,,
+E-102,exchanger,Exchanger E-102,designPressure,16,barg,DATASHEET,nameplate
+E-102,exchanger,,reliefBasis.psvTag,PSV-102,,,
+E-102,exchanger,,reliefBasis.scenarios,fire; tube rupture,,,
+PSV-102,psv,,setPressure,16,barg,DATASHEET,PSV datasheet
+L-101,line,Cooling water supply to E-101,designPressure,10,barg,DATASHEET,piping class
+L-101,line,,canBeBlockedIn,false,,,
+L-101,line,,blockedInPressure,3,barg,DATASHEET,pump discharge at closing in
+L-101,line,,blockedInTemperature,25,degC,DATASHEET,operating temperature
+L-101,line,,maxTemperature,30,degC,DATASHEET,solar gain / adjacent heat
+L-101,line,,thermalExpansionCoeff,0.000303,1/K,DATASHEET,water at 30 °C (IAPWS-95)
+L-101,line,,compressibility,4.48e-10,1/Pa,DATASHEET,water at 30 °C (IAPWS-95)
+PT-101,transmitter,P-101 discharge pressure,rangeMin,0,barg,DATASHEET,instrument datasheet
+PT-101,transmitter,,rangeMax,16,barg,DATASHEET,instrument datasheet
+P-201A,pump,Crude charge pump P-201A,suctionPressureMax,2,barg,DATASHEET,upstream vessel PSV set + max liquid level
+P-201A,pump,,densityMax,900,kg/m3,DATASHEET,"process datasheet, minimum operating temperature"
+P-201A,pump,,shutoffHead,160,m,VENDOR,"vendor curve, 300 mm impeller"
+P-201A,pump,,impellerDiameter,300,mm,VENDOR,
+P-201A,pump,,impellerDiameterMaxForCasing,330,mm,VENDOR,
+P-201A,pump,,speed,2950,rpm,VENDOR,
+P-201A,pump,,flowAtRelievingPressure,180,m3/h,VENDOR,vendor curve at relieving pressure
+P-201A,pump,,downstream,E-201; E-202,,,
+P-201B,pump,Crude charge pump P-201B (spare),suctionPressureMax,2,barg,DATASHEET,upstream vessel PSV set + max liquid level
+P-201B,pump,,densityMax,900,kg/m3,DATASHEET,"process datasheet, minimum operating temperature"
+P-201B,pump,,shutoffHead,160,m,VENDOR,"vendor curve, 300 mm impeller"
+P-201B,pump,,impellerDiameter,300,mm,VENDOR,
+P-201B,pump,,impellerDiameterMaxForCasing,330,mm,VENDOR,
+P-201B,pump,,speed,2950,rpm,VENDOR,
+P-201B,pump,,flowAtRelievingPressure,180,m3/h,VENDOR,vendor curve at relieving pressure
+P-201B,pump,,downstream,E-201; E-202,,,
+E-201,exchanger,Crude preheat exchanger E-201,designPressure,20,barg,DATASHEET,nameplate
+E-201,exchanger,,reliefBasis.psvTag,PSV-202,,,
+E-201,exchanger,,reliefBasis.scenarios,fire; blocked outlet: P-201A; blocked outlet: P-201B,,,
+E-202,exchanger,Crude preheat exchanger E-202,designPressure,18,barg,DATASHEET,nameplate
+E-202,exchanger,,reliefBasis.psvTag,PSV-203,,,
+E-202,exchanger,,reliefBasis.scenarios,fire; tube rupture,,,
+PSV-202,psv,,setPressure,20,barg,DATASHEET,PSV datasheet
+PSV-202,psv,,ratedCapacity,200,m3/h,DATASHEET,"PSV datasheet, certified capacity"
+PSV-203,psv,,setPressure,18,barg,DATASHEET,PSV datasheet
+PSV-203,psv,,ratedCapacity,40,m3/h,DATASHEET,"PSV datasheet, certified capacity"
+V-201,vessel,Desalter V-201,designPressure,14,barg,DATASHEET,nameplate
+V-201,vessel,,operatingPressureMax,10,barg,DATASHEET,operating envelope
+V-201,vessel,,alarmHigh,11,barg,DATASHEET,alarm list
+V-201,vessel,,tripHighHigh,12,barg,DATASHEET,SIS cause and effect
+V-201,vessel,,reliefBasis.psvTag,PSV-201,,,
+V-201,vessel,,reliefBasis.scenarios,fire,,,
+PSV-201,psv,,setPressure,13.5,barg,DATASHEET,PSV datasheet
+L-201,line,Crude transfer E-201 to E-202,designPressure,20,barg,DATASHEET,piping class
+L-201,line,,canBeBlockedIn,false,,,
+PT-201,transmitter,V-201 pressure,rangeMin,0,barg,DATASHEET,instrument datasheet
+PT-201,transmitter,,rangeMax,25,barg,DATASHEET,instrument datasheet
+V-301,vessel,Overhead reflux drum V-301,designPressure,5,barg,DATASHEET,nameplate
+V-301,vessel,,operatingPressureMax,3,barg,DATASHEET,operating envelope
+V-301,vessel,,alarmHigh,3.5,barg,DATASHEET,alarm list
+V-301,vessel,,tripHighHigh,4,barg,DATASHEET,SIS cause and effect
+V-301,vessel,,reliefBasis.psvTag,PSV-301,,,
+V-301,vessel,,reliefBasis.scenarios,fire; cooling failure,,,
+PSV-301,psv,,setPressure,5,barg,DATASHEET,PSV datasheet
+PSV-301,psv,,ratedCapacity,30,m3/h,DATASHEET,"PSV datasheet, certified capacity"
+P-301A,pump,Reflux pump P-301A,suctionPressureMax,5.4,barg,DATASHEET,upstream vessel PSV set + max liquid level
+P-301A,pump,,densityMax,700,kg/m3,DATASHEET,"process datasheet, minimum operating temperature"
+P-301A,pump,,shutoffHead,120,m,VENDOR,"vendor curve, 250 mm impeller"
+P-301A,pump,,impellerDiameter,250,mm,VENDOR,
+P-301A,pump,,impellerDiameterMaxForCasing,280,mm,VENDOR,
+P-301A,pump,,speed,2950,rpm,VENDOR,
+P-301A,pump,,flowAtRelievingPressure,60,m3/h,VENDOR,vendor curve at relieving pressure
+P-301A,pump,,downstream,E-302,,,
+P-301B,pump,Reflux pump P-301B (spare),suctionPressureMax,5.4,barg,DATASHEET,upstream vessel PSV set + max liquid level
+P-301B,pump,,densityMax,700,kg/m3,DATASHEET,"process datasheet, minimum operating temperature"
+P-301B,pump,,shutoffHead,120,m,VENDOR,"vendor curve, 250 mm impeller"
+P-301B,pump,,impellerDiameter,250,mm,VENDOR,
+P-301B,pump,,impellerDiameterMaxForCasing,280,mm,VENDOR,
+P-301B,pump,,speed,2950,rpm,VENDOR,
+P-301B,pump,,flowAtRelievingPressure,60,m3/h,VENDOR,vendor curve at relieving pressure
+P-301B,pump,,downstream,E-302,,,
+E-301,exchanger,Overhead condenser E-301,designPressure,5,barg,DATASHEET,nameplate
+E-301,exchanger,,reliefBasis.psvTag,PSV-301,,,
+E-301,exchanger,,reliefBasis.scenarios,fire,,,
+E-302,exchanger,Reflux trim cooler E-302,designPressure,16,barg,DATASHEET,nameplate
+E-302,exchanger,,reliefBasis.psvTag,PSV-302,,,
+E-302,exchanger,,reliefBasis.scenarios,fire; tube rupture,,,
+PSV-302,psv,,setPressure,16,barg,DATASHEET,PSV datasheet
+PSV-302,psv,,ratedCapacity,20,m3/h,DATASHEET,"PSV datasheet, certified capacity"
+L-301,line,Cooling water return from E-301,designPressure,10,barg,DATASHEET,piping class
+L-301,line,,canBeBlockedIn,true,,,
+L-301,line,,blockedInPressure,2.5,barg,DATASHEET,pump discharge at closing in
+L-301,line,,blockedInTemperature,35,degC,DATASHEET,operating temperature
+L-301,line,,maxTemperature,45,degC,DATASHEET,solar gain / adjacent heat
+L-301,line,,thermalExpansionCoeff,0.000422,1/K,DATASHEET,"water: β at 45 °C, κ at its lowest in 35 to 45 °C (IAPWS-95)"
+L-301,line,,compressibility,4.42e-10,1/Pa,DATASHEET,"water: β at 45 °C, κ at its lowest in 35 to 45 °C (IAPWS-95)"
+L-301,line,,reliefBasis.psvTag,TRV-301,,,
+L-301,line,,reliefBasis.scenarios,thermal expansion,,,
+TRV-301,psv,Thermal relief valve on L-301,setPressure,10,barg,DATASHEET,PSV datasheet
+TRV-301,psv,,ratedCapacity,0.1,m3/h,DATASHEET,"PSV datasheet, certified capacity"
+PT-301,transmitter,V-301 pressure,rangeMin,0,barg,DATASHEET,instrument datasheet
+PT-301,transmitter,,rangeMax,6,barg,DATASHEET,instrument datasheet
+P-401,pump,Product rundown pump P-401,suctionPressureMax,0.5,barg,DATASHEET,upstream vessel PSV set + max liquid level
+P-401,pump,,densityMax,780,kg/m3,DATASHEET,"process datasheet, minimum operating temperature"
+P-401,pump,,shutoffHead,70,m,VENDOR,"vendor curve, 200 mm impeller"
+P-401,pump,,impellerDiameter,200,mm,VENDOR,
+P-401,pump,,impellerDiameterMaxForCasing,230,mm,VENDOR,
+P-401,pump,,speed,2950,rpm,VENDOR,
+P-401,pump,,flowAtRelievingPressure,45,m3/h,VENDOR,vendor curve at relieving pressure
+P-401,pump,,downstream,E-401; V-401,,,
+E-401,exchanger,Product cooler E-401,designPressure,10,barg,DATASHEET,nameplate
+E-401,exchanger,,reliefBasis.psvTag,PSV-401,,,
+E-401,exchanger,,reliefBasis.scenarios,fire; tube rupture,,,
+PSV-401,psv,,setPressure,10,barg,DATASHEET,PSV datasheet
+PSV-401,psv,,ratedCapacity,15,m3/h,DATASHEET,"PSV datasheet, certified capacity"
+V-401,vessel,Rundown drum V-401,designPressure,7,barg,DATASHEET,nameplate
+V-401,vessel,,operatingPressureMax,2,barg,DATASHEET,operating envelope
+V-401,vessel,,alarmHigh,3,barg,DATASHEET,alarm list
+V-401,vessel,,reliefBasis.psvTag,PSV-402,,,
+V-401,vessel,,reliefBasis.scenarios,fire; blocked outlet: P-401,,,
+PSV-402,psv,,setPressure,7,barg,DATASHEET,PSV datasheet
+L-401,line,Product rundown line to storage,designPressure,19.6,barg,DATASHEET,piping class
+L-401,line,,blockedInPressure,5,barg,DATASHEET,pump discharge at closing in
+L-401,line,,blockedInTemperature,30,degC,DATASHEET,operating temperature
+L-401,line,,maxTemperature,45,degC,DATASHEET,solar gain / adjacent heat
+L-401,line,,thermalExpansionCoeff,0.001,1/K,DATASHEET,product datasheet at 45 °C
+L-401,line,,bulkModulus,1100,MPa,DATASHEET,product datasheet at 45 °C
+L-402,line,E-401 bypass,designPressure,10,barg,DATASHEET,piping class
+L-402,line,,canBeBlockedIn,false,,,
+TT-401,transmitter,Product rundown temperature,rangeMin,0,degC,DATASHEET,instrument datasheet
+TT-401,transmitter,,rangeMax,150,degC,DATASHEET,instrument datasheet
+P-501A,pump,Cooling water pump P-501A,suctionPressureMax,0.3,barg,DATASHEET,upstream vessel PSV set + max liquid level
+P-501A,pump,,densityMax,1000,kg/m3,DATASHEET,"process datasheet, minimum operating temperature"
+P-501A,pump,,shutoffHead,45,m,VENDOR,"vendor curve, 350 mm impeller"
+P-501A,pump,,impellerDiameter,350,mm,VENDOR,
+P-501A,pump,,impellerDiameterMaxForCasing,400,mm,VENDOR,
+P-501A,pump,,speed,1475,rpm,VENDOR,
+P-501A,pump,,flowAtRelievingPressure,900,m3/h,VENDOR,vendor curve at relieving pressure
+P-501A,pump,,downstream,E-501,,,
+P-501B,pump,Cooling water pump P-501B (spare),suctionPressureMax,0.3,barg,DATASHEET,upstream vessel PSV set + max liquid level
+P-501B,pump,,densityMax,1000,kg/m3,DATASHEET,"process datasheet, minimum operating temperature"
+P-501B,pump,,shutoffHead,45,m,VENDOR,"vendor curve, 350 mm impeller"
+P-501B,pump,,impellerDiameter,350,mm,VENDOR,
+P-501B,pump,,impellerDiameterMaxForCasing,400,mm,VENDOR,
+P-501B,pump,,speed,1475,rpm,VENDOR,
+P-501B,pump,,flowAtRelievingPressure,900,m3/h,VENDOR,vendor curve at relieving pressure
+P-501B,pump,,downstream,E-501,,,
+E-501,exchanger,Lube oil cooler E-501,designPressure,7,barg,DATASHEET,nameplate
+E-501,exchanger,,reliefBasis.psvTag,PSV-501,,,
+E-501,exchanger,,reliefBasis.scenarios,fire; tube rupture,,,
+PSV-501,psv,,setPressure,7,barg,DATASHEET,PSV datasheet
+PSV-501,psv,,ratedCapacity,5,m3/h,DATASHEET,"PSV datasheet, certified capacity"
+V-501,vessel,Instrument air receiver V-501,designPressure,10,barg,DATASHEET,nameplate
+V-501,vessel,,operatingPressureMax,7.5,barg,DATASHEET,operating envelope
+V-501,vessel,,alarmHigh,8,barg,DATASHEET,alarm list
+V-501,vessel,,reliefBasis.psvTag,PSV-502,,,
+V-501,vessel,,reliefBasis.scenarios,fire; regulator failure,,,
+PSV-502,psv,,setPressure,9,barg,DATASHEET,PSV datasheet
+L-501,line,Cooling water header,designPressure,7,barg,DATASHEET,piping class
+L-501,line,,canBeBlockedIn,false,,,
+L-502,line,Cooling water branch to E-501,designPressure,7,barg,DATASHEET,piping class
+L-502,line,,canBeBlockedIn,true,,,
+L-502,line,,blockedInPressure,4,barg,DATASHEET,pump discharge at closing in
+L-502,line,,blockedInTemperature,28,degC,DATASHEET,operating temperature
+L-502,line,,maxTemperature,40,degC,DATASHEET,solar gain / adjacent heat
+L-502,line,,thermalExpansionCoeff,0.000385,1/K,DATASHEET,"water: β at 40 °C, κ at its lowest in 28 to 40 °C (IAPWS-95)"
+L-502,line,,compressibility,4.42e-10,1/Pa,DATASHEET,"water: β at 40 °C, κ at its lowest in 28 to 40 °C (IAPWS-95)"
+L-502,line,,reliefBasis.psvTag,TRV-502,,,
+L-502,line,,reliefBasis.scenarios,thermal expansion,,,
+TRV-502,psv,Thermal relief valve on L-502,setPressure,7,barg,DATASHEET,PSV datasheet
+TRV-502,psv,,ratedCapacity,0.1,m3/h,DATASHEET,"PSV datasheet, certified capacity"
+PT-501,transmitter,Cooling water header pressure,rangeMin,0,barg,DATASHEET,instrument datasheet
+PT-501,transmitter,,rangeMax,10,barg,DATASHEET,instrument datasheet
+P-601,pump,Caustic transfer pump P-601,suctionPressureMax,0.2,barg,DATASHEET,upstream vessel PSV set + max liquid level
+P-601,pump,,densityMax,1530,kg/m3,DATASHEET,"process datasheet, minimum operating temperature"
+P-601,pump,,shutoffHead,40,m,VENDOR,"vendor curve, 160 mm impeller"
+P-601,pump,,impellerDiameter,160,mm,VENDOR,
+P-601,pump,,impellerDiameterMaxForCasing,180,mm,VENDOR,
+P-601,pump,,speed,2950,rpm,VENDOR,
+P-601,pump,,flowAtRelievingPressure,10,m3/h,VENDOR,vendor curve at relieving pressure
+P-601,pump,,downstream,V-601,,,
+V-601,vessel,Caustic dosing drum V-601,designPressure,8,barg,DATASHEET,nameplate
+V-601,vessel,,operatingPressureMax,4,barg,DATASHEET,operating envelope
+V-601,vessel,,alarmHigh,5,barg,DATASHEET,alarm list
+V-601,vessel,,tripHighHigh,6,barg,DATASHEET,SIS cause and effect
+V-601,vessel,,reliefBasis.psvTag,PSV-601,,,
+V-601,vessel,,reliefBasis.scenarios,fire; blocked outlet: P-601,,,
+PSV-601,psv,,setPressure,8,barg,DATASHEET,PSV datasheet
+PSV-601,psv,,ratedCapacity,12,m3/h,DATASHEET,"PSV datasheet, certified capacity"
+L-601,line,Caustic dosing line,designPressure,10,barg,DATASHEET,piping class
+L-601,line,,canBeBlockedIn,false,,,
+L-601,line,,blockedInPressure,6,barg,DATASHEET,pump discharge at closing in
+L-601,line,,blockedInTemperature,25,degC,DATASHEET,operating temperature
+L-601,line,,maxTemperature,40,degC,DATASHEET,solar gain / adjacent heat
+L-601,line,,bulkModulus,2900,MPa,DATASHEET,"50% NaOH, supplier data"

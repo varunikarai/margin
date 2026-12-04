@@ -1,0 +1,243 @@
+/**
+ * The equipment register as CSV, and back. Pure: no Forge APIs.
+ *
+ * One row per value, so any field, its unit and where it came from fit the
+ * same eight columns a spreadsheet or a maintenance system can export:
+ *
+ *   tag,kind,name,field,value,unit,source,ref
+ *   P-101,pump,Feed pump P-101,shutoffHead,95,m,VENDOR,"vendor curve, 240 mm impeller"
+ *   P-101,pump,,downstream,E-101,,,
+ *   E-101,exchanger,Exchanger E-101,reliefBasis.psvTag,PSV-101,,,
+ *   E-101,exchanger,,reliefBasis.scenarios,fire; tube rupture,,,
+ *   L-101,line,,canBeBlockedIn,false,,,
+ *
+ * - A design value needs a number and a unit the engine knows; `source` is
+ *   VENDOR, DATASHEET, ESTIMATE or USER (DATASHEET if blank).
+ * - true / false with no unit is a yes/no fact (for example canBeBlockedIn).
+ * - `downstream` and `reliefBasis.scenarios` take a list separated by ";".
+ * - A row with no field only declares the item.
+ *
+ * Reading fails closed: any bad row is reported with its line number and
+ * nothing is imported, so a half-read register never reaches the checks.
+ */
+
+import type { DataSource, Equipment, EquipmentKind, Measured } from "@margin/engine";
+import { units } from "@margin/engine";
+import { hashOf } from "./history.ts";
+
+export const REGISTER_COLUMNS = ["tag", "kind", "name", "field", "value", "unit", "source", "ref"] as const;
+export const MAX_REGISTER_ROWS = 10_000;
+
+const KINDS: ReadonlySet<string> = new Set<EquipmentKind>(["pump", "exchanger", "vessel", "psv", "transmitter", "line"]);
+const SOURCES: ReadonlySet<string> = new Set<DataSource>(["VENDOR", "DATASHEET", "ESTIMATE", "USER"]);
+const TAG = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/;
+const FIELD = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
+const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+
+export interface RegisterError {
+  line: number;
+  message: string;
+}
+
+export interface RegisterRead {
+  items: Equipment[];
+  errors: RegisterError[];
+}
+
+/** Split CSV text into rows of cells (RFC 4180: quotes, doubled quotes, CRLF). */
+export function parseCsv(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let quoted = false;
+  let i = 0;
+  const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text; // drop a spreadsheet's BOM
+  while (i < src.length) {
+    const ch = src[i]!;
+    if (quoted) {
+      if (ch === '"') {
+        if (src[i + 1] === '"') {
+          cell += '"';
+          i += 2;
+          continue;
+        }
+        quoted = false;
+      } else cell += ch;
+      i++;
+      continue;
+    }
+    if (ch === '"' && cell === "") quoted = true;
+    else if (ch === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (ch === "\n" || ch === "\r") {
+      row.push(cell);
+      rows.push(row);
+      row = [];
+      cell = "";
+      if (ch === "\r" && src[i + 1] === "\n") i++;
+    } else cell += ch;
+    i++;
+  }
+  if (cell !== "" || row.length) {
+    row.push(cell);
+    rows.push(row);
+  }
+  return rows;
+}
+
+function list(s: string): string[] {
+  return s
+    .split(";")
+    .map((x) => x.trim())
+    .filter(Boolean);
+}
+
+/** Read a register. `items` is empty whenever `errors` is not. */
+export function readRegister(text: string): RegisterRead {
+  const errors: RegisterError[] = [];
+  const fail = (line: number, message: string) => {
+    if (errors.length < 50) errors.push({ line, message });
+  };
+  const rows = parseCsv(text);
+  if (rows.length === 0) return { items: [], errors: [{ line: 1, message: "the file is empty" }] };
+  const header = rows[0]!.map((h) => h.trim().toLowerCase());
+  if (header.join(",") !== REGISTER_COLUMNS.join(",")) {
+    return { items: [], errors: [{ line: 1, message: `the first line must be exactly: ${REGISTER_COLUMNS.join(",")}` }] };
+  }
+  if (rows.length - 1 > MAX_REGISTER_ROWS) {
+    return { items: [], errors: [{ line: MAX_REGISTER_ROWS + 2, message: `more than ${MAX_REGISTER_ROWS} rows` }] };
+  }
+
+  const byTag = new Map<string, Equipment & { line: number }>();
+  const seen = new Set<string>();
+  const psvLine = new Map<string, number>();
+  const downLine = new Map<string, number>();
+
+  rows.slice(1).forEach((cells, idx) => {
+    const line = idx + 2;
+    if (cells.every((c) => c.trim() === "")) return; // blank line
+    if (cells.length !== REGISTER_COLUMNS.length) {
+      fail(line, `expected ${REGISTER_COLUMNS.length} columns, found ${cells.length}`);
+      return;
+    }
+    const [tag, kind, name, field, value, unit, source, ref] = cells.map((c) => c.trim()) as [string, string, string, string, string, string, string, string];
+    if (!TAG.test(tag)) return fail(line, `tag "${tag}" is not a valid tag`);
+    let item = byTag.get(tag);
+    if (!item) {
+      if (!KINDS.has(kind)) return fail(line, `${tag}: kind "${kind}" must be one of ${[...KINDS].join(", ")}`);
+      item = { tag, kind: kind as EquipmentKind, design: {}, line };
+      byTag.set(tag, item);
+    } else if (kind && kind !== item.kind) {
+      return fail(line, `${tag}: kind "${kind}" contradicts "${item.kind}" on line ${item.line}`);
+    }
+    if (name) {
+      if (item.name !== undefined && item.name !== name) return fail(line, `${tag}: name "${name}" contradicts "${item.name}"`);
+      item.name = name;
+    }
+    if (!field) return;
+    const key = `${tag}\u0000${field}`;
+    if (seen.has(key)) return fail(line, `${tag}.${field} is given twice`);
+    seen.add(key);
+
+    if (field === "downstream") {
+      item.downstream = list(value);
+      downLine.set(tag, line);
+      return;
+    }
+    if (field === "reliefBasis.psvTag") {
+      if (!TAG.test(value)) return fail(line, `${tag}: relief valve tag "${value}" is not a valid tag`);
+      item.reliefBasis = { psvTag: value, scenariosCovered: item.reliefBasis?.scenariosCovered ?? [] };
+      psvLine.set(tag, line);
+      return;
+    }
+    if (field === "reliefBasis.scenarios") {
+      item.reliefBasis = { psvTag: item.reliefBasis?.psvTag ?? "", scenariosCovered: list(value) };
+      return;
+    }
+    if (!FIELD.test(field)) return fail(line, `${tag}: field "${field}" is not a valid field name`);
+    if (!unit && (value === "true" || value === "false")) {
+      (item.design as Record<string, unknown>)[field] = value === "true";
+      return;
+    }
+    if (!NUMBER.test(value) || !Number.isFinite(Number(value))) return fail(line, `${tag}.${field}: "${value}" is not a number`);
+    if (!unit) return fail(line, `${tag}.${field}: a number needs a unit`);
+    try {
+      units.q(Number(value), unit);
+    } catch (err) {
+      return fail(line, `${tag}.${field}: ${(err as Error).message}`);
+    }
+    const src = source ? source.toUpperCase() : "DATASHEET";
+    if (!SOURCES.has(src)) return fail(line, `${tag}.${field}: source "${source}" must be one of ${[...SOURCES].join(", ")}`);
+    const m: Measured = { value: Number(value), unit, source: src as DataSource };
+    if (ref) m.ref = ref;
+    item.design[field] = m;
+  });
+
+  for (const item of byTag.values()) {
+    const rb = item.reliefBasis;
+    if (rb && !rb.psvTag) fail(item.line, `${item.tag}: relief scenarios are given but no reliefBasis.psvTag`);
+    if (rb?.psvTag) {
+      const psv = byTag.get(rb.psvTag);
+      if (!psv) fail(psvLine.get(item.tag) ?? item.line, `${item.tag}: relief valve ${rb.psvTag} is not in the register`);
+      else if (psv.kind !== "psv") fail(psvLine.get(item.tag) ?? item.line, `${item.tag}: ${rb.psvTag} is a ${psv.kind}, not a relief valve`);
+    }
+    for (const t of item.downstream ?? []) {
+      if (!byTag.has(t)) fail(downLine.get(item.tag) ?? item.line, `${item.tag}: downstream ${t} is not in the register`);
+    }
+  }
+  if (byTag.size === 0 && errors.length === 0) fail(2, "the register has no equipment");
+  if (errors.length) return { items: [], errors };
+  return {
+    items: [...byTag.values()].map(({ line: _line, ...e }) => e as Equipment),
+    errors: [],
+  };
+}
+
+function csvCell(s: string): string {
+  return /[",\r\n]/.test(s) || s !== s.trim() ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
+/** Write a register in the same format readRegister reads. */
+export function writeRegister(items: Equipment[]): string {
+  const out: string[][] = [[...REGISTER_COLUMNS]];
+  for (const e of items) {
+    const first = { kind: e.kind, name: e.name ?? "" };
+    const row = (field: string, value: string, unit = "", source = "", ref = "") => {
+      out.push([e.tag, first.kind, first.name, field, value, unit, source, ref]);
+      first.name = ""; // name once per item
+    };
+    const fields = Object.entries(e.design ?? {});
+    if (fields.length === 0 && !e.downstream && !e.reliefBasis) row("", "");
+    for (const [k, v] of fields as [string, unknown][]) {
+      if (typeof v === "boolean") row(k, String(v));
+      else {
+        const m = v as Measured;
+        row(k, String(m.value), m.unit, m.source, m.ref ?? "");
+      }
+    }
+    if (e.downstream) row("downstream", e.downstream.join("; "));
+    if (e.reliefBasis) {
+      row("reliefBasis.psvTag", e.reliefBasis.psvTag);
+      row("reliefBasis.scenarios", e.reliefBasis.scenariosCovered.join("; "));
+    }
+  }
+  return out.map((r) => r.map(csvCell).join(",")).join("\n") + "\n";
+}
+
+export interface RegisterDiff {
+  added: string[];
+  removed: string[];
+  changed: string[];
+  unchanged: number;
+}
+
+/** What an import would do to the current register, by tag. */
+export function diffRegister(current: Equipment[], next: Equipment[]): RegisterDiff {
+  const now = new Map(current.map((e) => [e.tag, hashOf(e)]));
+  const after = new Map(next.map((e) => [e.tag, hashOf(e)]));
+  const added = next.filter((e) => !now.has(e.tag)).map((e) => e.tag);
+  const removed = current.filter((e) => !after.has(e.tag)).map((e) => e.tag);
+  const changed = next.filter((e) => now.has(e.tag) && now.get(e.tag) !== after.get(e.tag)).map((e) => e.tag);
+  return { added, removed, changed, unchanged: next.length - added.length - changed.length };
+}

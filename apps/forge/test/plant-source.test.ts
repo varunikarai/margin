@@ -3,6 +3,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // Forge SQL is an in-memory table here: the register's whole contract is
 // "create, seed when empty, read in order", so that is what the fake does.
 const table: unknown[][] = [];
+const store = new Map<string, unknown>();
+
+vi.mock("@forge/kvs", () => ({
+  kvs: {
+    async get(k: string) {
+      return store.get(k);
+    },
+    async set(k: string, v: unknown) {
+      store.set(k, structuredClone(v));
+    },
+  },
+}));
 const executed: string[] = [];
 let failNext: string | undefined;
 
@@ -24,6 +36,10 @@ vi.mock("@forge/sql", () => {
     sql: {
       async executeRaw(q: string) {
         executed.push(q.split(" ")[0]!);
+        if (q.startsWith("DELETE")) {
+          table.length = 0;
+          return { rows: { affectedRows: 0 } };
+        }
         if (failNext) {
           const msg = failNext;
           failNext = undefined;
@@ -53,13 +69,23 @@ vi.mock("@forge/sql", () => {
 import { hashOf } from "../backend/core/history.ts";
 import { loadPlant } from "../backend/core/plant.ts";
 import { PlantDataError, fromRow, fromRows, toParams } from "../backend/core/plantRows.ts";
-import { _resetPlantSourceForTests, getPlant, plantSource, seedPlantIfEmpty } from "../backend/plantSource.ts";
+import {
+  REGISTER_STATE_KEY,
+  RegisterUnavailableError,
+  _resetPlantSourceForTests,
+  getPlant,
+  plantSource,
+  registerState,
+  replacePlant,
+  seedPlantIfEmpty,
+} from "../backend/plantSource.ts";
 
 const rowsOf = (params: unknown[][]) =>
   params.map((p) => ({ tag: p[0], seq: p[1], kind: p[2], name: p[3], design: p[4], downstream: p[5], relief_basis: p[6] }) as never);
 
 beforeEach(() => {
   table.length = 0;
+  store.clear();
   executed.length = 0;
   failNext = undefined;
   _resetPlantSourceForTests();
@@ -113,14 +139,20 @@ describe("plant source", () => {
     expect(executed.filter((x) => x.startsWith("migrate"))).toHaveLength(1);
   });
 
-  it("reads an edited register, not the bundled file", async () => {
+  it("refuses a register changed outside an import or seed, rather than check against it", async () => {
     process.env["MARGIN_PLANT_SOURCE"] = "sql";
     await seedPlantIfEmpty();
     const design = JSON.parse(table[1]![4] as string);
     design.designPressure.value = 16;
     table[1]![4] = JSON.stringify(design);
-    const plant = await getPlant();
-    expect(plant.find((e) => e.tag === "E-101")!.design["designPressure"]!.value).toBe(16);
+    await expect(getPlant()).rejects.toThrow(RegisterUnavailableError);
+  });
+
+  it("reads a register seeded before the import guard existed (no recorded hash)", async () => {
+    process.env["MARGIN_PLANT_SOURCE"] = "sql";
+    await seedPlantIfEmpty();
+    store.delete(REGISTER_STATE_KEY);
+    expect(await getPlant()).toEqual(loadPlant());
   });
 
   it("throws on an SQL failure instead of falling back to the bundled plant", async () => {
@@ -128,5 +160,41 @@ describe("plant source", () => {
     await seedPlantIfEmpty();
     failNext = "SQL storage unavailable";
     await expect(getPlant()).rejects.toThrow("SQL storage unavailable");
+  });
+});
+
+describe("register import", () => {
+  const edited = () => {
+    const plant = structuredClone(loadPlant());
+    plant.find((e) => e.tag === "E-101")!.design["designPressure"]!.value = 16;
+    return plant.filter((e) => e.tag !== "PT-501");
+  };
+
+  it("replaces the register, records who and what, and the checks read the new plant", async () => {
+    process.env["MARGIN_PLANT_SOURCE"] = "sql";
+    await seedPlantIfEmpty();
+    const next = edited();
+    const state = await replacePlant(next, "user-1", new Date("2026-12-05T10:00:00Z"));
+    expect(state).toEqual({ status: "ready", hash: hashOf(next), count: next.length, at: "2026-12-05T10:00:00.000Z", by: "user-1", how: "import" });
+    expect(await registerState()).toEqual(state);
+    const plant = await getPlant();
+    expect(plant).toEqual(next);
+    expect(plant.find((e) => e.tag === "E-101")!.design["designPressure"]!.value).toBe(16);
+  });
+
+  it("is refused while the plant comes from the bundled file", async () => {
+    await expect(replacePlant(edited(), "user-1")).rejects.toThrow(/MARGIN_PLANT_SOURCE=sql/);
+    expect(executed).toEqual([]);
+  });
+
+  it("leaves every check refusing if the import stops half way, until an import completes", async () => {
+    process.env["MARGIN_PLANT_SOURCE"] = "sql";
+    await seedPlantIfEmpty();
+    failNext = "connection lost";
+    await expect(replacePlant(edited(), "user-1")).rejects.toThrow("connection lost");
+    expect((await registerState())!.status).toBe("importing");
+    await expect(getPlant()).rejects.toThrow(/being replaced/);
+    await replacePlant(edited(), "user-1");
+    expect(await getPlant()).toEqual(edited());
   });
 });
