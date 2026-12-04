@@ -28,6 +28,7 @@ export const PLANT_MIGRATIONS: readonly (readonly [string, string])[] = [
 ];
 
 export const SELECT_PLANT = `SELECT tag, seq, kind, name, design, downstream, relief_basis FROM ${PLANT_TABLE} ORDER BY seq, tag`;
+export const DELETE_ALL = `DELETE FROM ${PLANT_TABLE}`;
 export const INSERT_ITEM = `INSERT INTO ${PLANT_TABLE} (tag, seq, kind, name, design, downstream, relief_basis) VALUES (?, ?, ?, ?, ?, ?, ?)`;
 
 export interface PlantRow {
