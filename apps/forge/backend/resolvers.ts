@@ -181,7 +181,7 @@ export async function recheck(key: string, context: unknown = {}) {
 
 /** Re-run the engine on one stored record and say whether it reproduces. */
 export async function replayRecord(key: string, id: string) {
-  const rec = await getRecord(id);
+  const rec = await getRecord(id, key);
   if (!rec || rec.issueKey !== key) return { error: `No verdict record ${id} on ${key}.` };
   const snapshot = await getPlantSnapshot(rec.plantHash);
   if (!snapshot) return { error: `The plant data this verdict used (${rec.plantHash.slice(0, 12)}) is not in the store, so it cannot be replayed.` };
