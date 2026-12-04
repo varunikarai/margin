@@ -18,7 +18,7 @@ import { EngineInputError, STATUS_SEVERITY } from "../contracts.ts";
 import { type Quantity, DIM, UnitError, fmt, q, sameDim } from "../units.ts";
 
 export const C3_ID = "C3";
-export const C3_VERSION = "C3-1.0.0";
+export const C3_VERSION = "C3-1.1.0";
 export const C3_FORMULA = "operatingPressureMax < alarmHigh < tripHighHigh < setPressure ≤ designPressure";
 
 /** Manufacturer guidance for spring-loaded valves: operating at most ~90% of set (gauge). A note only. */
@@ -185,13 +185,21 @@ export const C3: Check = {
     const outcomes = items.map((it) => checkItem(it, plant, change, prop));
     const asset = plant.find((e) => e.tag === change.assetTag)!;
     const misplaced = Object.keys(prop).filter((k) => (asset.kind === "psv") !== (k === "setPressure"));
+    // A value proposed on the wrong item is never compared, so it cannot pass:
+    // without this, a 30 barg set pressure written on a 14 barg vessel went
+    // through as PASS on the values on record (C3-1.1.0).
+    const where = asset.kind === "psv" ? "the protected item" : "its relief valve";
     const wrongPlace = misplaced.length
-      ? [`Ignored: ${misplaced.join(", ")} ${misplaced.length === 1 ? "belongs" : "belong"} on ${asset.kind === "psv" ? "the protected item" : "its relief valve"}, not on ${change.assetTag}. Propose it there.`]
+      ? [`Not checked: ${misplaced.join(", ")} ${misplaced.length === 1 ? "belongs" : "belong"} on ${where}, not on ${change.assetTag}. Propose it there and re-run.`]
       : [];
-    const status = outcomes.reduce<Status>((w, o) => (STATUS_SEVERITY[o.status] > STATUS_SEVERITY[w] ? o.status : w), "PASS");
+    const worst = outcomes.reduce<Status>((w, o) => (STATUS_SEVERITY[o.status] > STATUS_SEVERITY[w] ? o.status : w), "PASS");
+    const status: Status = misplaced.length && STATUS_SEVERITY[worst] < STATUS_SEVERITY.NEEDS_DATA ? "NEEDS_DATA" : worst;
     return base(
       status,
-      outcomes.flatMap((o) => o.arithmetic),
+      [
+        ...outcomes.flatMap((o) => o.arithmetic),
+        ...(misplaced.length ? [`${change.assetTag}: proposed ${misplaced.join(", ")} not compared (it belongs on ${where}) → cannot confirm the order with it.`] : []),
+      ],
       [...wrongPlace, ...new Set(outcomes.flatMap((o) => o.notes))],
       Object.assign({}, ...outcomes.map((o) => o.inputs)),
     );

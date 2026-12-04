@@ -1,6 +1,6 @@
 {
   "check": "C3",
-  "formulaVersion": "C3-1.0.0",
+  "formulaVersion": "C3-1.1.0",
   "tolerance": {
     "relative": 1e-09
   },
@@ -844,6 +844,88 @@
       },
       "expected": {
         "status": "NEEDS_DATA"
+      }
+    },
+    {
+      "id": "c3-013",
+      "description": "V-301 change proposes a relief set pressure of 30 barg on the vessel itself, not on PSV-301: never compared, so it cannot pass",
+      "plant": [
+        {
+          "tag": "V-301",
+          "kind": "vessel",
+          "name": "Flash drum V-301",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 9.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 9.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-301",
+            "scenariosCovered": [
+              "fire",
+              "blocked outlet: P-301"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-301",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c3-013",
+        "assetTag": "V-301",
+        "type": "permanent",
+        "oldSpec": {
+          "setPressure": {
+            "value": 10.0,
+            "unit": "barg",
+            "source": "DATASHEET"
+          }
+        },
+        "newSpec": {
+          "setPressure": {
+            "value": 30.0,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "NEEDS_DATA",
+        "arithmeticContains": "not compared (it belongs on its relief valve)"
       }
     }
   ]
