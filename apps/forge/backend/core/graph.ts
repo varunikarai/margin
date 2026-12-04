@@ -34,6 +34,13 @@ export const QUERY_KEYS: Readonly<Record<string, Readonly<Record<PersistedName, 
     pages: "a837ed42-e07f-44d7-95e6-4a85ed8d72c3",
     remoteLinks: "6cdb6768-3300-4b07-a118-7abf7220f658",
   },
+  // The Marketplace listing app (apps/forge/listing/app.json).
+  "15a3aedc-7a3e-4c24-9591-07fd2f2a8a3e": {
+    linkedOut: "615dd0d5-129d-4737-a1dd-63422771decd",
+    linkedIn: "acba0e05-c250-47b3-9622-6072b4042f58",
+    pages: "1f34d834-ae9b-47f0-b5a5-210b941de964",
+    remoteLinks: "905da610-572f-4a0b-91ea-19fede316b95",
+  },
 };
 
 /** The key of one persisted query for this app id, or undefined when it has none. */
