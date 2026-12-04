@@ -7,8 +7,12 @@
  *    its proposed change in the `margin.change` property.
  * 1b. Seeds the plant records around them (backend/records.ts): incident
  *    work items, links, and a datasheet page per equipment in Confluence.
- * 2. Attaches the Margin validator to every transition into a DONE status in
- *    that project's workflows, through Jira's workflow API.
+ * 2. Finds or creates the Margin MOC workflow (backend/mocSetup.ts), attaches
+ *    Margin's validators: on that workflow, the design-limit check on Approve
+ *    and the temporary-change close check on Close; on the project's other
+ *    workflows, the design-limit check on every transition into a DONE status.
+ * 2b. Moves the change work type of the MOC project onto the MOC workflow, if
+ *    the project still has the template workflow it was created with.
  * With MARGIN_PLANT_SOURCE=sql, first creates and seeds the Forge SQL
  * equipment register (see plantSource.ts).
  * 3. In a development install with MARGIN_SELFTEST=on, tries the approval on
@@ -22,12 +26,15 @@
 import { route } from "@forge/api";
 import { appId } from "./app.ts";
 import { DEMO_CHANGES } from "./core/demo.ts";
-import { type ForgeRule, type StatusRead, type WfRead, findOurRule, withValidator } from "./core/workflow.ts";
+import { APPROVAL_PATH, MOC_WORKFLOW_NAME, gateTransitions } from "./core/mocWorkflow.ts";
+import { type ForgeRule, type Placement, type StatusRead, type WfRead, findOurRule, withValidator, withValidators } from "./core/workflow.ts";
 import { JiraError, jiraJson, writeChangeProperty } from "./jira.ts";
+import { assignMocWorkflow, ensureMocWorkflow } from "./mocSetup.ts";
 import { plantSource, seedPlantIfEmpty } from "./plantSource.ts";
 import { seedRecords } from "./records.ts";
 
 export const VALIDATOR_MODULE_KEY = "margin-change-validator";
+export const CLOSE_VALIDATOR_MODULE_KEY = "margin-close-validator";
 
 interface Project {
   id: string;
@@ -65,14 +72,20 @@ async function readDemoKeys(projectKey: string): Promise<Record<string, string>>
   }
 }
 
+/** The work type plant changes are filed as: a Task, or else the first standard type. */
+export function changeType(project: Project): { id: string; name: string } {
+  const type = project.issueTypes.find((t) => !t.subtask && /task/i.test(t.name)) ?? project.issueTypes.find((t) => !t.subtask);
+  if (!type) throw new Error(`project ${project.key} has no standard work type`);
+  return type;
+}
+
 /** Create (or find) the demo work items. Returns slot → issue key. */
 export async function seedDemoChanges(project: Project): Promise<Record<string, string>> {
   // The keys live in a project property, not app storage: app storage is
   // wiped on uninstall, a project property is not, so a reinstall reuses the
   // same demo items instead of creating new ones.
   const known = await readDemoKeys(project.key);
-  const type = project.issueTypes.find((t) => !t.subtask && /task/i.test(t.name)) ?? project.issueTypes.find((t) => !t.subtask);
-  if (!type) throw new Error(`project ${project.key} has no standard work type`);
+  const type = changeType(project);
 
   const out: Record<string, string> = {};
   for (const demo of DEMO_CHANGES) {
@@ -100,8 +113,11 @@ export async function seedDemoChanges(project: Project): Promise<Record<string, 
   return out;
 }
 
-/** Attach the validator to the project's workflows. */
-export async function wireValidator(project: Project): Promise<string[]> {
+/**
+ * Attach Margin's validators to the project's workflows, and to any workflow
+ * named in `extra` (the MOC workflow, before a project uses it).
+ */
+export async function wireValidator(project: Project, extra: string[] = []): Promise<string[]> {
   const schemes = await jiraJson<{ values: { workflowScheme: { defaultWorkflow?: string; issueTypeMappings?: Record<string, string> } }[] }>(
     route`/rest/api/3/workflowscheme/project?projectId=${project.id}`,
   );
@@ -111,6 +127,7 @@ export async function wireValidator(project: Project): Promise<string[]> {
     for (const n of Object.values(v.workflowScheme.issueTypeMappings ?? {})) names.add(n);
   }
   if (names.size === 0) throw new Error(`no workflow found for project ${project.key}`);
+  for (const n of extra) names.add(n);
 
   const read = await jiraJson<{ workflows: WfRead[]; statuses: StatusRead[] }>(route`/rest/api/3/workflows`, {
     method: "POST",
@@ -129,7 +146,17 @@ export async function wireValidator(project: Project): Promise<string[]> {
       report.push(`${wf.name}: Margin validator not offered by Jira for this workflow`);
       continue;
     }
-    const update = withValidator(wf, read.body.statuses, rule);
+    let update: ReturnType<typeof withValidators>;
+    if (wf.name === MOC_WORKFLOW_NAME) {
+      const gates = gateTransitions(wf, read.body.statuses);
+      const placements: Placement[] = [{ rule, transitionIds: gates.approval }];
+      const close = findOurRule(caps.body.forgeRules ?? [], CLOSE_VALIDATOR_MODULE_KEY, appId());
+      if (close) placements.push({ rule: close, transitionIds: gates.close });
+      else report.push(`${wf.name}: Margin close check not offered by Jira for this workflow`);
+      update = withValidators(wf, read.body.statuses, placements);
+    } else {
+      update = withValidator(wf, read.body.statuses, rule);
+    }
     if (!update) {
       report.push(`${wf.name}: validator already attached`);
       continue;
@@ -141,32 +168,62 @@ export async function wireValidator(project: Project): Promise<string[]> {
   return report;
 }
 
+interface IssueTransition {
+  id: string;
+  name: string;
+  to: { name?: string; statusCategory: { key: string } };
+}
+
+async function transitionsOf(key: string): Promise<IssueTransition[]> {
+  return (await jiraJson<{ transitions: IssueTransition[] }>(route`/rest/api/3/issue/${key}/transitions`)).body.transitions;
+}
+
+async function take(key: string, t: IssueTransition): Promise<void> {
+  await jiraJson(route`/rest/api/3/issue/${key}/transitions`, { method: "POST", body: { transition: { id: t.id } } });
+}
+
 /**
  * Development gate check: try to approve both demo items as the app and log
- * Jira's answer. Change #2 is moved back afterwards so the demo can be re-run.
+ * Jira's answer. On the MOC workflow it walks Draft → Technical review →
+ * Hazard review → Approved; elsewhere it takes the transition into Done.
+ * Change #2 is moved back afterwards so the demo can be re-run.
  */
 export async function selfTest(keys: Record<string, string>): Promise<void> {
   for (const slot of ["change-1", "change-2"]) {
     const key = keys[slot];
     if (!key) continue;
-    const t = await jiraJson<{ transitions: { id: string; name: string; to: { statusCategory: { key: string } } }[] }>(
-      route`/rest/api/3/issue/${key}/transitions`,
-    );
-    const done = t.body.transitions.find((x) => x.to.statusCategory.key === "done");
-    const back = t.body.transitions.find((x) => x.to.statusCategory.key === "new");
-    if (!done) {
-      console.log(`selftest ${slot} ${key}: no transition to done available`);
-      continue;
-    }
+    let ts = await transitionsOf(key);
+    const moc = ts.some((t) => APPROVAL_PATH.includes(t.name));
     try {
-      const r = await jiraJson(route`/rest/api/3/issue/${key}/transitions`, { method: "POST", body: { transition: { id: done.id } } });
-      console.log(`selftest ${slot} ${key} → "${done.name}": HTTP ${r.status} (allowed)`);
+      if (moc) {
+        for (let step = 0; step < APPROVAL_PATH.length; step++) {
+          const next = ts.find((t) => APPROVAL_PATH.includes(t.name));
+          if (!next) break;
+          await take(key, next);
+          console.log(`selftest ${slot} ${key} → "${next.name}": allowed`);
+          ts = await transitionsOf(key);
+        }
+        const back = ts.find((t) => t.name === "Return to draft");
+        if (back) {
+          await take(key, back);
+          console.log(`selftest ${slot} ${key}: moved back to Draft`);
+        }
+        continue;
+      }
+      const done = ts.find((x) => x.to.statusCategory.key === "done");
+      const back = ts.find((x) => x.to.statusCategory.key === "new");
+      if (!done) {
+        console.log(`selftest ${slot} ${key}: no transition to done available`);
+        continue;
+      }
+      await take(key, done);
+      console.log(`selftest ${slot} ${key} → "${done.name}": allowed`);
       if (back) {
-        await jiraJson(route`/rest/api/3/issue/${key}/transitions`, { method: "POST", body: { transition: { id: back.id } } });
+        await take(key, back);
         console.log(`selftest ${slot} ${key}: moved back to "${back.name}"`);
       }
     } catch (e) {
-      console.log(`selftest ${slot} ${key} → "${done.name}": ${e instanceof Error ? e.message : String(e)}`);
+      console.log(`selftest ${slot} ${key}: refused or failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 }
@@ -295,10 +352,29 @@ export async function run(event: unknown, context?: TriggerContext): Promise<voi
 
   if (Object.keys(keys).length > 0) await seedRecords(project, keys);
 
+  let mocWorkflow = false;
   try {
-    for (const line of await wireValidator(project)) console.log(`setup: ${line}`);
+    for (const line of await ensureMocWorkflow()) console.log(`setup: ${line}`);
+    mocWorkflow = true;
+  } catch (e) {
+    console.error(`setup: the MOC workflow could not be created: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  // Validators go on before the project moves to the MOC workflow, so its
+  // gates are in place the moment the first item lands on it.
+  try {
+    for (const line of await wireValidator(project, mocWorkflow ? [MOC_WORKFLOW_NAME] : [])) console.log(`setup: ${line}`);
   } catch (e) {
     console.error(`setup: wiring the validator failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  // Only the demo project, seeded by Margin, is moved onto the MOC workflow.
+  if (mocWorkflow && Object.keys(keys).length > 0) {
+    try {
+      for (const line of await assignMocWorkflow(project, changeType(project).id)) console.log(`setup: ${line}`);
+    } catch (e) {
+      console.error(`setup: moving ${project.key} onto the MOC workflow failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 
   if (process.env["MARGIN_SELFTEST"] === "on") {
