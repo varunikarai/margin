@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   CYPHER,
@@ -208,6 +209,12 @@ describe("persisted query keys per app id", () => {
 
   it("gives the manifest app its registered keys", () => {
     expect(queryKey(MANIFEST_APP, "linkedOut")).toBe("6692ea8d-1289-42bc-85f9-b6e6493e2d5f");
+  });
+
+  it("has keys for the listing app named in listing/app.json", () => {
+    const listing = JSON.parse(readFileSync(new URL("../listing/app.json", import.meta.url), "utf8")) as { appId: string };
+    expect(listing.appId).not.toBe(MANIFEST_APP);
+    expect(QUERY_KEYS[listing.appId]).toBeDefined();
   });
 
   it("gives an app id with no keys nothing, which reads as not registered", () => {
