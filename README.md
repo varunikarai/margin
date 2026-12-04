@@ -10,9 +10,9 @@ exchanger is rated 16 barg, goes through.
 
 > Built for Atlassian Codegeist 2026, Specialized Industries.
 > **Status: in development.** All six checks are in the engine. The Forge app
-> runs on a Jira site with checks C1, C2, C4 and C5, the approval gate, the
-> panel, the verdict history, Rovo and MCP; C3 and C6 go live with the next
-> deploy.
+> runs on a Jira site with the approval gate, the panel, the verdict history,
+> the MOC package, Rovo and MCP; C6, the 50-item demo plant and the register
+> import go live with the next deploy.
 
 **Install it:** [apps/forge/INSTALL.md](apps/forge/INSTALL.md). It works on a
 site with no setup: the app creates its project, six demo changes and the
@@ -28,6 +28,9 @@ Privacy: [PRIVACY.md](PRIVACY.md). Help: [SUPPORT.md](SUPPORT.md).
   closed.
 - **Panel:** the verdict on every MOC work item, a gauge for each limit, what to do next, a form to
   propose a change, the arithmetic and the verdict history.
+- **Your own plant data:** a Jira admin page imports the equipment register as
+  CSV (one row per value, checked line by line, all or nothing) into a Forge
+  SQL register; the demo plant ships in the same format.
 - **Verdict history:** every run is stored with its inputs and hashes, and can
   be replayed.
 - **MOC package:** one button (or the `draft_moc_package` tool) writes the
@@ -37,7 +40,7 @@ Privacy: [PRIVACY.md](PRIVACY.md). Help: [SUPPORT.md](SUPPORT.md).
 - **Agents:** a Rovo skill and three MCP tools (`check_change`,
   `explain_verdict`, `draft_moc_package`) that pass on the engine's verdict
   unchanged.
-- **Tests:** 144 engine, 248 Forge app and 95 independent Python verifier
+- **Tests:** 144 engine, 276 Forge app and 95 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash

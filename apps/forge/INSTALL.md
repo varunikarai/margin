@@ -152,7 +152,31 @@ npm run deploy
 The register's table is created on the next install, upgrade or check, and
 seeded from the bundled plant when it is empty, so verdicts do not change and
 recorded verdicts keep the same plant hash. After that, the register is the
-source: an edit there changes the next verdict, and the panel flags approvals
+source: an import changes the next verdict, and the panel flags approvals
 made against the old data. If the register cannot be read, the approval check
 refuses the transition rather than falling back to the bundled plant. Unset
 the variable to go back.
+
+### Import your own equipment register
+
+Jira settings → Apps → **Margin equipment register** (Jira administrators
+only). Paste the register as CSV, one row per value:
+
+```
+tag,kind,name,field,value,unit,source,ref
+P-101,pump,Feed pump P-101,shutoffHead,95,m,VENDOR,"vendor curve, 240 mm impeller"
+P-101,pump,,downstream,E-101,,,
+E-101,exchanger,Exchanger E-101,designPressure,10,barg,DATASHEET,nameplate
+E-101,exchanger,,reliefBasis.psvTag,PSV-101,,,
+E-101,exchanger,,reliefBasis.scenarios,fire; tube rupture,,,
+```
+
+[`demo-plant/register.csv`](../../demo-plant/register.csv) is the whole demo
+plant in this format; start from it. **Check** reads it and lists every problem
+by line (an unknown unit, a relief valve that is not in the register, a value
+given twice) or what the import would add, change and remove. **Import** is
+offered only for a register with no problems, and replaces the whole register.
+While an import runs, and if one stops half way, every check refuses until an
+import completes. Whoever owns the plant's design data (usually process safety
+or document control) imports again after each change to the register; the page
+shows when it was last imported and by which account.

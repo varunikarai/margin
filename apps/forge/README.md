@@ -16,6 +16,7 @@ design limit is exceeded, showing the arithmetic.
 | `action` | `draft_moc_package` | Writes or updates the MOC package page for a work item in Confluence and links it from the item; returns the page link and the verdict. |
 | `rovo:skill` | `review-plant-change` | Procedure for an agent: call `check_change`, relay the verdict and arithmetic exactly; write the package with `draft_moc_package` when asked. |
 | `rovo:mcp` | `margin-mcp` | Exposes `check_change`, `explain_verdict` and `draft_moc_package` to external MCP clients. |
+| `jira:adminPage` | `margin-register` | The equipment register: check a pasted CSV register line by line, import it into the Forge SQL register, or copy out the register in use ([INSTALL.md](INSTALL.md#import-your-own-equipment-register)). |
 | `trigger` (install, upgrade) | `margin-setup` | Finds project `MOC` or creates it, seeds the six demo changes and the plant records around them (incidents, links, datasheet pages in Confluence), and attaches the validator to every transition into a Done status. |
 
 The panel also shows the equipment's history (incidents, other changes, the
