@@ -1,0 +1,327 @@
+/**
+ * The Margin MOC workflow, as pure data: the management-of-change lifecycle a
+ * plant change moves through, and where Margin's gates sit on it.
+ *
+ *   Draft → Technical review → Hazard review → Approved → Implemented (PSSR) → Closed
+ *
+ * with a way back to Draft from each review and from Approved, a Reject from
+ * either review, and a Reopen from Rejected. The shape follows OSHA 29 CFR
+ * 1910.119(l): the technical basis and the impact on safety and health are
+ * reviewed before the change is authorised, and the change is checked again
+ * before start-up (the pre-start-up safety review, PSSR, 1910.119(i)).
+ *
+ * Two gates:
+ * - "approval": Margin's design-limit check on the transition into Approved.
+ *   BLOCK and NEEDS_DATA are refused, as on the transition into Done before.
+ * - "close": on Close, a temporary change that is past its approved end (C4)
+ *   is refused. Closing it needs a decision, taken as its own transition:
+ *   "Close: temporary change removed" once it is physically out, or
+ *   "Extend: new review" back to Technical review, where the approval gate
+ *   runs again on the new end date. Jira records who took which, and when.
+ *
+ * setup.ts does the HTTP; this file only builds bodies and reads answers.
+ */
+
+import type { Assessment } from "./verdict.ts";
+import type { StatusRead, WfRead } from "./workflow.ts";
+
+export const MOC_WORKFLOW_NAME = "Margin MOC workflow";
+export const MOC_SCHEME_NAME = "Margin MOC workflow scheme";
+export const MOC_WORKFLOW_DESCRIPTION =
+  "Management of change for plant changes (OSHA 29 CFR 1910.119(l)). Margin checks the change against recorded design limits on Approve, and refuses to Close a temporary change past its approved end.";
+
+export type Category = "TODO" | "IN_PROGRESS" | "DONE";
+export type Gate = "approval" | "close";
+
+export interface MocStatus {
+  key: string;
+  name: string;
+  category: Category;
+  description: string;
+  /** Fixed reference inside the create request (Jira assigns the status id). */
+  ref: string;
+  layout: { x: number; y: number };
+}
+
+export const MOC_STATUSES: readonly MocStatus[] = [
+  {
+    key: "draft",
+    name: "Draft",
+    category: "TODO",
+    description: "The change is being written up: what changes, why, and the new values.",
+    ref: "6d1f6a52-8b1e-4c5e-9a10-0c4f0a000001",
+    layout: { x: 0, y: 0 },
+  },
+  {
+    key: "technical",
+    name: "Technical review",
+    category: "IN_PROGRESS",
+    description: "Engineering checks the technical basis of the change.",
+    ref: "6d1f6a52-8b1e-4c5e-9a10-0c4f0a000002",
+    layout: { x: 220, y: 0 },
+  },
+  {
+    key: "hazard",
+    name: "Hazard review",
+    category: "IN_PROGRESS",
+    description: "The impact on safety and health is reviewed before the change is authorised.",
+    ref: "6d1f6a52-8b1e-4c5e-9a10-0c4f0a000003",
+    layout: { x: 440, y: 0 },
+  },
+  {
+    key: "approved",
+    name: "Approved",
+    category: "IN_PROGRESS",
+    description: "Authorised. Margin checked the change against recorded design limits on the way in.",
+    ref: "6d1f6a52-8b1e-4c5e-9a10-0c4f0a000004",
+    layout: { x: 660, y: 0 },
+  },
+  {
+    key: "implemented",
+    name: "Implemented (PSSR)",
+    category: "IN_PROGRESS",
+    description: "The change is in the plant; the pre-start-up safety review is under way.",
+    ref: "6d1f6a52-8b1e-4c5e-9a10-0c4f0a000005",
+    layout: { x: 880, y: 0 },
+  },
+  {
+    key: "closed",
+    name: "Closed",
+    category: "DONE",
+    description: "The change is complete and its records are updated.",
+    ref: "6d1f6a52-8b1e-4c5e-9a10-0c4f0a000006",
+    layout: { x: 1100, y: 0 },
+  },
+  {
+    key: "rejected",
+    name: "Rejected",
+    category: "DONE",
+    description: "The change was turned down in review.",
+    ref: "6d1f6a52-8b1e-4c5e-9a10-0c4f0a000007",
+    layout: { x: 440, y: 180 },
+  },
+];
+
+export interface MocTransition {
+  id: string;
+  name: string;
+  description: string;
+  type: "INITIAL" | "DIRECTED";
+  /** Status keys it starts from; empty for the initial transition. */
+  from: readonly string[];
+  to: string;
+  gate?: Gate;
+}
+
+export const MOC_TRANSITIONS: readonly MocTransition[] = [
+  { id: "1", name: "Create", description: "", type: "INITIAL", from: [], to: "draft" },
+  { id: "11", name: "Submit for technical review", description: "", type: "DIRECTED", from: ["draft"], to: "technical" },
+  { id: "21", name: "Send to hazard review", description: "", type: "DIRECTED", from: ["technical"], to: "hazard" },
+  {
+    id: "31",
+    name: "Approve",
+    description: "Margin checks the change against recorded design limits and refuses BLOCK and NEEDS_DATA.",
+    type: "DIRECTED",
+    from: ["hazard"],
+    to: "approved",
+    gate: "approval",
+  },
+  { id: "41", name: "Mark implemented", description: "Start the pre-start-up safety review.", type: "DIRECTED", from: ["approved"], to: "implemented" },
+  {
+    id: "51",
+    name: "Close",
+    description: "Margin refuses to close a temporary change past its approved end.",
+    type: "DIRECTED",
+    from: ["implemented"],
+    to: "closed",
+    gate: "close",
+  },
+  {
+    id: "61",
+    name: "Close: temporary change removed",
+    description: "Decision: the temporary change has been removed and the plant restored.",
+    type: "DIRECTED",
+    from: ["implemented"],
+    to: "closed",
+  },
+  {
+    id: "71",
+    name: "Extend: new review",
+    description: "Decision: keep the temporary change longer; it goes through review again with its new end date.",
+    type: "DIRECTED",
+    from: ["implemented"],
+    to: "technical",
+  },
+  { id: "81", name: "Return to draft", description: "Send the change back for more information.", type: "DIRECTED", from: ["technical", "hazard", "approved"], to: "draft" },
+  { id: "91", name: "Reject", description: "", type: "DIRECTED", from: ["technical", "hazard"], to: "rejected" },
+  { id: "101", name: "Reopen", description: "", type: "DIRECTED", from: ["rejected"], to: "draft" },
+];
+
+/** The forward path from Draft to Approved, by transition name (used by the development self-test). */
+export const APPROVAL_PATH: readonly string[] = ["Submit for technical review", "Send to hazard review", "Approve"];
+
+function statusByKey(key: string): MocStatus {
+  const s = MOC_STATUSES.find((x) => x.key === key);
+  if (!s) throw new Error(`no MOC status ${key}`);
+  return s;
+}
+
+/** A status that exists on the site, as GET /rest/api/3/statuses/search returns it. */
+export interface SiteStatus {
+  id: string;
+  name: string;
+  statusCategory: Category;
+  description?: string;
+  scope?: { type?: string };
+}
+
+export interface StatusPlan {
+  /** The statuses for the create request: existing ones by id, unchanged; new ones by name. */
+  statuses: { id?: string; name: string; statusCategory: Category; statusReference: string; description: string }[];
+  /** What a person should know, e.g. an existing status whose category differs from ours. */
+  notes: string[];
+}
+
+/**
+ * Reuse a global status that already has our name (status names are unique
+ * on a site), and never change it: its name, category and description go back
+ * exactly as they are, so other projects' workflows see no difference.
+ */
+export function planStatuses(site: SiteStatus[]): StatusPlan {
+  const global = site.filter((s) => s.scope?.type === undefined || s.scope.type === "GLOBAL");
+  const notes: string[] = [];
+  const statuses = MOC_STATUSES.map((m) => {
+    const found = global.find((s) => s.name.trim().toLowerCase() === m.name.toLowerCase());
+    if (!found) return { name: m.name, statusCategory: m.category, statusReference: m.ref, description: m.description };
+    if (found.statusCategory !== m.category) {
+      notes.push(`status "${found.name}" already exists as ${found.statusCategory} (Margin would use ${m.category}); reused unchanged`);
+    }
+    return { id: found.id, name: found.name, statusCategory: found.statusCategory, statusReference: m.ref, description: found.description ?? "" };
+  });
+  return { statuses, notes };
+}
+
+/** The body for POST /rest/api/3/workflows/create. Validators are added afterwards, through the same path as every workflow. */
+export function mocCreateBody(site: SiteStatus[]) {
+  const plan = planStatuses(site);
+  return {
+    body: {
+      scope: { type: "GLOBAL" as const },
+      statuses: plan.statuses,
+      workflows: [
+        {
+          name: MOC_WORKFLOW_NAME,
+          description: MOC_WORKFLOW_DESCRIPTION,
+          startPointLayout: { x: -120, y: 0 },
+          statuses: MOC_STATUSES.map((s) => ({ statusReference: s.ref, layout: s.layout, properties: {} })),
+          transitions: MOC_TRANSITIONS.map((t) => ({
+            id: t.id,
+            name: t.name,
+            description: t.description,
+            type: t.type,
+            toStatusReference: statusByKey(t.to).ref,
+            links: t.from.map((f) => ({ fromStatusReference: statusByKey(f).ref })),
+            actions: [],
+            validators: [],
+            triggers: [],
+            properties: {},
+          })),
+        },
+      ],
+    },
+    notes: plan.notes,
+  };
+}
+
+/**
+ * Find the gated transitions in the workflow as Jira returns it. Matched by
+ * transition name and target status name, never by id alone, so a workflow
+ * someone edited by hand is read as it now is. Throws when a gate's
+ * transition is gone: then there is nowhere safe to put the check.
+ */
+export function gateTransitions(wf: WfRead, statuses: StatusRead[]): Record<Gate, Set<string>> {
+  const nameOf = new Map(statuses.map((s) => [s.statusReference, s.name.toLowerCase()]));
+  const out: Record<Gate, Set<string>> = { approval: new Set(), close: new Set() };
+  for (const def of MOC_TRANSITIONS) {
+    if (!def.gate) continue;
+    const target = statusByKey(def.to).name.toLowerCase();
+    for (const t of wf.transitions) {
+      if (t.type === "INITIAL" || t.toStatusReference === undefined) continue;
+      if ((t.name ?? "").trim().toLowerCase() === def.name.toLowerCase() && nameOf.get(t.toStatusReference) === target) out[def.gate].add(t.id);
+    }
+  }
+  if (out.approval.size === 0) throw new Error(`workflow ${wf.name ?? wf.id} has no "Approve" transition into Approved`);
+  if (out.close.size === 0) throw new Error(`workflow ${wf.name ?? wf.id} has no "Close" transition into Closed`);
+  return out;
+}
+
+/** The statuses of a project still on the Jira template Margin created it with. */
+export const TEMPLATE_STATUS_NAMES: ReadonlySet<string> = new Set(["to do", "in progress", "done"]);
+
+/**
+ * True when the project's workflows use only the template statuses (To Do,
+ * In Progress, Done): the demo setup, which Margin may replace. A project
+ * whose workflow someone has shaped is left alone.
+ */
+export function isTemplateSetup(statuses: StatusRead[]): boolean {
+  return statuses.length > 0 && statuses.every((s) => TEMPLATE_STATUS_NAMES.has(s.name.trim().toLowerCase()));
+}
+
+/** Where items in each old status category go when the project moves to the MOC workflow. */
+export const CATEGORY_TO_MOC: Readonly<Record<Category, string>> = {
+  TODO: "draft",
+  IN_PROGRESS: "technical",
+  // Under the old workflow the gate sat on the transition into Done, so Done meant approved.
+  DONE: "approved",
+};
+
+/**
+ * The status mappings for POST /rest/api/3/workflowscheme/project/switch:
+ * every old status of the issue type, to a MOC status by its category.
+ */
+export function statusMappings(old: StatusRead[], moc: { id: string; name: string }[]): { oldStatusId: string; newStatusId: string }[] {
+  const idOf = new Map(moc.map((s) => [s.name.toLowerCase(), s.id]));
+  return old
+    .filter((s) => s.id !== undefined)
+    .map((s) => {
+      const name = statusByKey(CATEGORY_TO_MOC[s.statusCategory]).name;
+      const id = idOf.get(name.toLowerCase());
+      if (!id) throw new Error(`MOC status "${name}" not found on the site`);
+      return { oldStatusId: s.id as string, newStatusId: id };
+    });
+}
+
+export interface CloseDecision {
+  allowed: boolean;
+  message?: string;
+}
+
+/**
+ * The close gate, read from the engine's assessment. Only C4 decides here:
+ * the design limits were checked on Approve. Fails closed: a change that
+ * cannot be read, or a temporary change with no end date, is refused too.
+ */
+export function closeGate(a: Assessment): CloseDecision {
+  const input = a.checks.find((c) => c.checkId === "INPUT");
+  if (input) {
+    return {
+      allowed: false,
+      message: `Margin: the change on ${a.changeId} cannot be read (${input.arithmetic[0] ?? a.headline}), so it cannot tell whether a temporary change is past its end. Fix the change in the Margin panel, or close with "Close: temporary change removed".`,
+    };
+  }
+  const c4 = a.checks.find((c) => c.checkId === "C4");
+  if (!c4 || c4.status === "PASS") return { allowed: true };
+  const why = c4.arithmetic.join(" ");
+  if (c4.status === "BLOCK") {
+    return {
+      allowed: false,
+      message:
+        `Margin: C4 BLOCK. ${why} A temporary change past its approved end cannot simply be closed. ` +
+        `Decide: "Close: temporary change removed" once it is out and the plant is restored, or "Extend: new review" to review it again with a new end date.`,
+    };
+  }
+  return {
+    allowed: false,
+    message: `Margin: C4 ${c4.status}. ${why} Record the approved end date in the Margin panel, or close with "Close: temporary change removed".`,
+  };
+}
