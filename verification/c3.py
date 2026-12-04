@@ -39,11 +39,23 @@ test reports any disagreement:
   When both carry it, `proposedSetpoints` wins.
 - Any item kind other than a PSV can be the protected item (a line with a
   thermal relief valve, say), not only vessels and exchangers: the basis says
-  "every item whose relief basis names that PSV".
+  "every item whose relief basis names that PSV", and applies the check to any
+  change that sets one of the five values. The engine agrees for lines but
+  does not run C3 on a pump or transmitter (gap G1 below).
+
+Open gaps, for the C3 author (pinned in test_c3_differential.py):
+- G1: a change to a transmitter or pump that sets one of the five values
+  (PT-201's alarm moved above V-201's trip, say) is "does not apply" in the
+  engine; the basis's applicability row decides by the values set, not by
+  kind, and the wrong-item rule names only vessel and PSV. Here it applies.
+- G2: a proposed pressure below absolute zero (operating max -3 barg) is
+  accepted by the engine and can PASS; here it is rejected as impossible.
 - A relief basis naming a PSV that is not in the plant is the same as a named
   PSV with no set pressure: NEEDS_DATA.
 - A proposed value that is not a pressure, or below absolute zero, is rejected
   as impossible input (Rejected), as the engine does with EngineInputError.
+  The differential found the engine accepts a value below absolute zero
+  (gap G2 below).
 - The notes are one per absent layer per item ("no relief device" stands for
   the absent set pressure), plus the 90% note; on a PSV change, each protected
   item contributes its own.
@@ -73,6 +85,8 @@ LABEL = {
     "designPressure": "design",
 }
 _PRESSURE_DIM = dimension("Pa")
+# Absolute pressure spellings pint does not know (the engine accepts psia).
+_UNITS = {"psia": "psi"}
 
 
 class Rejected(ValueError):
@@ -102,6 +116,9 @@ class ItemResult:
     broken: tuple[Pair, ...]
     missing: tuple[str, ...]  # required values not on record
     notes: tuple[str, ...]
+    absent: tuple[str, ...] = ()  # operating max, alarm, trip: noted, not failed
+    relief: bool = True  # False: no relief device on record
+    simmer: bool = False  # operating max above 90% of set (gauge)
 
 
 @dataclass(frozen=True)
@@ -140,10 +157,11 @@ def _pressure(field_: Any, where: str) -> float:
     value = field_["value"]
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
         raise Rejected(f"{where}: value is not a finite number")
+    unit = _UNITS.get(field_["unit"], field_["unit"])
     try:
-        if dimension(field_["unit"]) != _PRESSURE_DIM:
+        if dimension(unit) != _PRESSURE_DIM:
             raise Rejected(f"{where}: {field_['unit']} is not a pressure unit")
-        p = to_si(float(value), field_["unit"])
+        p = to_si(float(value), unit)
     except Rejected:
         raise
     except Exception as err:  # pint: unknown unit
@@ -206,10 +224,12 @@ def check_item(plant: dict[str, dict], item: dict, overrides: dict[str, float], 
         if not in_order(p := Pair(lo, values[lo], hi, values[hi]))
     )
 
+    simmer = False
     op, sp = values.get("operatingPressureMax"), values.get("setPressure")
     if op is not None and sp is not None:
         op_g, limit_g = op - P_ATM, SIMMER_FRACTION * (sp - P_ATM)
-        if op_g > limit_g and not equal(op_g, limit_g):
+        simmer = op_g > limit_g and not equal(op_g, limit_g)
+        if simmer:
             notes.append(f"{item['tag']}: operating max above 90% of set pressure; check the valve's simmer and reseat data")
 
     if broken:
@@ -218,7 +238,8 @@ def check_item(plant: dict[str, dict], item: dict, overrides: dict[str, float], 
         status = "NEEDS_DATA"
     else:
         status = "PASS"
-    return ItemResult(item["tag"], status, broken, tuple(missing), tuple(notes))
+    absent = tuple(k for k in ("operatingPressureMax", "alarmHigh", "tripHighHigh") if k not in values)
+    return ItemResult(item["tag"], status, broken, tuple(missing), tuple(notes), absent, bool(psv_tag), simmer)
 
 
 def verify(vector: dict[str, Any]) -> C3Result | None:
