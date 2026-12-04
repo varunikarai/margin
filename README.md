@@ -17,6 +17,7 @@ exchanger is rated 16 barg, goes through.
 **Install it:** [apps/forge/INSTALL.md](apps/forge/INSTALL.md). It works on a
 site with no setup: the app creates its project, six demo changes and the
 approval check.
+Privacy: [PRIVACY.md](PRIVACY.md). Help: [SUPPORT.md](SUPPORT.md).
 
 ## What works today
 - **Engine:** typed physical units (adding a pressure to a length is an
