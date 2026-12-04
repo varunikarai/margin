@@ -152,6 +152,11 @@ version until a site admin accepts the update (in development,
 A new deploy that changes the entity indexes cannot be installed until Forge
 has finished indexing (`forge storage entities indexes list -e development`).
 
+The installation link comes from the production environment:
+`npm run build && forge deploy --non-interactive -e production`, then share it
+from the developer console (*Distribution*). The Marketplace listing is a
+second app id with the same code: see [listing/README.md](listing/README.md).
+
 On install the app looks for a project with key `MOC` (set the
 `MARGIN_PROJECT_KEY` variable to use another). If there is none it creates a
 company-managed one named *Plant Changes*, led by the admin in the install or

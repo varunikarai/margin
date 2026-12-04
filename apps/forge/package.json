@@ -9,7 +9,8 @@
     "typecheck": "tsc -p tsconfig.check.json",
     "lint": "npm run build && npm run check:manifest && forge lint",
     "deploy": "npm run build && forge deploy --non-interactive -e development",
-    "check:manifest": "node scripts/check-manifest.mjs"
+    "check:manifest": "node scripts/check-manifest.mjs",
+    "deploy:listing": "node scripts/deploy-listing.mjs"
   },
   "dependencies": {
     "@forge/api": "^8.5.1",

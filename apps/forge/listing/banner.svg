@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="548" viewBox="0 0 1120 548">
+  <title>Margin for Jira</title>
+  <rect width="1120" height="548" fill="#12355B"/>
+  <g transform="translate(96 150)">
+    <rect x="0" y="0" width="300" height="44" rx="10" fill="#7FD1C7"/>
+    <rect x="0" y="84" width="390" height="44" rx="10" fill="#FFFFFF"/>
+    <rect x="0" y="168" width="230" height="44" rx="10" fill="#7FD1C7"/>
+    <rect x="420" y="-30" width="16" height="272" rx="8" fill="#F5A524"/>
+  </g>
+  <text x="620" y="268" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="96" font-weight="700" fill="#FFFFFF">Margin</text>
+  <text x="624" y="330" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="40" fill="#C9D6E3">for Jira</text>
+</svg>
