@@ -12,8 +12,13 @@
  *   L-101,line,,canBeBlockedIn,false,,,
  *
  * - A design value needs a number and a unit the engine knows; `source` is
- *   VENDOR, DATASHEET, ESTIMATE or USER (DATASHEET if blank).
- * - true / false with no unit is a yes/no fact (for example canBeBlockedIn).
+ *   VENDOR, DATASHEET, ESTIMATE or USER (DATASHEET if blank). A field a check
+ *   reads must be in a unit of the right kind (designPressure a pressure,
+ *   shutoffHead a length), so a wrong unit is refused here, with its line,
+ *   rather than breaking every check on that equipment later.
+ * - true / false (any case, as spreadsheets write it) with no unit is a yes/no
+ *   fact (for example canBeBlockedIn); a field a check reads as a number
+ *   cannot be a yes/no.
  * - `downstream` and `reliefBasis.scenarios` take a list separated by ";".
  * - A row with no field only declares the item.
  *
@@ -33,6 +38,38 @@ const SOURCES: ReadonlySet<string> = new Set<DataSource>(["VENDOR", "DATASHEET",
 const TAG = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/;
 const FIELD = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
 const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+
+type Kind = { dim: units.Dim; name: string; example: string };
+const PRESSURE: Kind = { dim: units.DIM.pressure, name: "pressure", example: "barg" };
+const LENGTH: Kind = { dim: units.DIM.length, name: "length", example: "m" };
+const TEMPERATURE: Kind = { dim: units.DIM.temperature, name: "temperature", example: "degC" };
+
+/**
+ * The fields the six checks read, and the kind of quantity each must be.
+ * Fields not listed are kept as given (a check that needs one will say so).
+ */
+export const FIELD_KINDS: Readonly<Record<string, Kind | "yes/no">> = {
+  suctionPressureMax: PRESSURE,
+  designPressure: PRESSURE,
+  setPressure: PRESSURE,
+  operatingPressureMax: PRESSURE,
+  alarmHigh: PRESSURE,
+  tripHighHigh: PRESSURE,
+  blockedInPressure: PRESSURE,
+  bulkModulus: PRESSURE,
+  shutoffHead: LENGTH,
+  impellerDiameter: LENGTH,
+  impellerDiameterMaxForCasing: LENGTH,
+  densityMax: { dim: units.DIM.density, name: "density", example: "kg/m3" },
+  speed: { dim: units.DIM.frequency, name: "rotational speed", example: "rpm" },
+  ratedCapacity: { dim: units.DIM.volumeFlow, name: "volume flow", example: "m3/h" },
+  flowAtRelievingPressure: { dim: units.DIM.volumeFlow, name: "volume flow", example: "m3/h" },
+  blockedInTemperature: TEMPERATURE,
+  maxTemperature: TEMPERATURE,
+  thermalExpansionCoeff: { dim: units.DIM.perKelvin, name: "thermal expansion coefficient", example: "1/K" },
+  compressibility: { dim: units.DIM.perPascal, name: "compressibility", example: "1/Pa" },
+  canBeBlockedIn: "yes/no",
+};
 
 export interface RegisterError {
   line: number;
@@ -156,16 +193,27 @@ export function readRegister(text: string): RegisterRead {
       return;
     }
     if (!FIELD.test(field)) return fail(line, `${tag}: field "${field}" is not a valid field name`);
-    if (!unit && (value === "true" || value === "false")) {
-      (item.design as Record<string, unknown>)[field] = value === "true";
+    const want = Object.hasOwn(FIELD_KINDS, field) ? FIELD_KINDS[field] : undefined;
+    const yesNo = value.toLowerCase();
+    if (!unit && (yesNo === "true" || yesNo === "false")) {
+      if (want && want !== "yes/no") return fail(line, `${tag}.${field}: must be a ${want.name} with a unit (such as ${want.example}), not ${value}`);
+      (item.design as Record<string, unknown>)[field] = yesNo === "true";
       return;
+    }
+    if (want === "yes/no") {
+      const isYesNo = yesNo === "true" || yesNo === "false";
+      return fail(line, isYesNo ? `${tag}.${field}: a yes/no takes no unit` : `${tag}.${field}: must be true or false, not "${value}"`);
     }
     if (!NUMBER.test(value) || !Number.isFinite(Number(value))) return fail(line, `${tag}.${field}: "${value}" is not a number`);
     if (!unit) return fail(line, `${tag}.${field}: a number needs a unit`);
+    let quantity: units.Quantity;
     try {
-      units.q(Number(value), unit);
+      quantity = units.q(Number(value), unit);
     } catch (err) {
       return fail(line, `${tag}.${field}: ${(err as Error).message}`);
+    }
+    if (want && !units.sameDim(quantity.dim, want.dim)) {
+      return fail(line, `${tag}.${field}: "${unit}" is not a ${want.name} unit (use one such as ${want.example})`);
     }
     const src = source ? source.toUpperCase() : "DATASHEET";
     if (!SOURCES.has(src)) return fail(line, `${tag}.${field}: source "${source}" must be one of ${[...SOURCES].join(", ")}`);

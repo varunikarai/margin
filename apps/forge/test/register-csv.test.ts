@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { hashOf } from "../backend/core/history.ts";
 import { loadPlant } from "../backend/core/plant.ts";
-import { REGISTER_COLUMNS, diffRegister, parseCsv, readRegister, writeRegister } from "../backend/core/registerCsv.ts";
+import { units } from "@margin/engine";
+import { FIELD_KINDS, REGISTER_COLUMNS, diffRegister, parseCsv, readRegister, writeRegister } from "../backend/core/registerCsv.ts";
 
 const HEADER = REGISTER_COLUMNS.join(",");
 const csv = (...rows: string[]) => [HEADER, ...rows].join("\n");
@@ -75,6 +76,13 @@ describe("readRegister", () => {
     ["a downstream item that is not in the register", csv("P-1,pump,,downstream,E-9,,,"), /downstream E-9/],
     ["a short row", csv("P-1,pump,,speed"), /expected 8 columns/],
     ["no equipment", csv(""), /no equipment/],
+    ["a design pressure in a length unit", csv("E-1,exchanger,,designPressure,10,m,,"), /E-1\.designPressure: "m" is not a pressure unit/],
+    ["a shutoff head in a pressure unit", csv("P-1,pump,,shutoffHead,9,barg,VENDOR,"), /"barg" is not a length unit/],
+    ["a density in a pressure unit", csv("P-1,pump,,densityMax,1000,bar,,"), /not a density unit/],
+    ["a relief capacity in a length unit", csv("PSV-1,psv,,ratedCapacity,40,m,,"), /not a volume flow unit/],
+    ["a yes/no where a check reads a number", csv("E-1,exchanger,,designPressure,TRUE,,,"), /must be a pressure with a unit/],
+    ["a number where a check reads a yes/no", csv("L-1,line,,canBeBlockedIn,1,,,"), /must be true or false/],
+    ["a yes/no with a unit", csv("L-1,line,,canBeBlockedIn,true,m,,"), /a yes\/no takes no unit/],
   ];
   for (const [what, text, msg] of bad) {
     it(`refuses ${what}, imports nothing, and says which line`, () => {
@@ -85,6 +93,28 @@ describe("readRegister", () => {
       expect(r.errors[0]!.line).toBeGreaterThanOrEqual(1);
     });
   }
+
+  it("reads a spreadsheet's TRUE / FALSE as a yes/no fact", () => {
+    const r = readRegister(csv("L-1,line,,canBeBlockedIn,TRUE,,,", "L-2,line,,canBeBlockedIn,False,,,"));
+    expect(r.errors).toEqual([]);
+    expect(r.items.map((e) => e.design["canBeBlockedIn"])).toEqual([true, false]);
+  });
+
+  it("accepts any unit of the right kind for a field a check reads", () => {
+    const r = readRegister(csv("E-1,exchanger,,designPressure,150,psig,,", "P-1,pump,,shutoffHead,310,ft,VENDOR,"));
+    expect(r.errors).toEqual([]);
+  });
+
+  it("puts every design field of the demo plant in the kind of unit its check expects", () => {
+    for (const e of loadPlant()) {
+      for (const [field, v] of Object.entries(e.design)) {
+        const want = FIELD_KINDS[field];
+        if (want === undefined) continue;
+        if (want === "yes/no") expect(typeof v, `${e.tag}.${field}`).toBe("boolean");
+        else expect(units.sameDim(units.q(v.value, v.unit).dim, want.dim), `${e.tag}.${field}`).toBe(true);
+      }
+    }
+  });
 
   it("reports the line of the bad row", () => {
     const r = readRegister(csv(PSV, "P-1,pump,,speed,fast,rpm,,"));
