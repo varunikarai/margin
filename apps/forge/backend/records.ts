@@ -15,7 +15,7 @@ import { route } from "@forge/api";
 import { DEMO_CHANGES } from "./core/demo.ts";
 import { hashOf } from "./core/history.ts";
 import { DATASHEET_TAGS, DEMO_INCIDENTS, DEMO_LINKS, datasheetBody, datasheetTitle, slotsForTag } from "./core/records.ts";
-import { JiraError, confluenceJson, jiraJson } from "./jira.ts";
+import { type Actor, JiraError, confluenceJson, jiraJson } from "./jira.ts";
 import { getPlant } from "./plantSource.ts";
 
 export const RECORDS_PROPERTY = "margin.records";
@@ -32,7 +32,7 @@ export interface RecordsState {
   pages: Record<string, { id: string; hash: string }>;
 }
 
-function spaceKey(): string {
+export function spaceKey(): string {
   return (process.env["MARGIN_CONFLUENCE_SPACE"] ?? "PLANT").trim();
 }
 
@@ -103,13 +103,13 @@ export async function seedLinks(keys: Record<string, string>): Promise<number> {
   return added;
 }
 
-interface Space {
+export interface Space {
   id: string;
   key: string;
 }
 
 /** The Confluence space for the datasheets: found by key, or created. */
-export async function findOrCreateSpace(key: string): Promise<Space> {
+export async function findOrCreateSpace(key: string = spaceKey()): Promise<Space> {
   const found = await confluenceJson<{ results: Space[] }>(route`/wiki/api/v2/spaces?keys=${key}`);
   if (found.body.results[0]) return found.body.results[0];
   await confluenceJson(route`/wiki/rest/api/space`, {
@@ -133,45 +133,66 @@ interface Page {
   _links?: { webui?: string; base?: string };
 }
 
+export interface UpsertOptions {
+  /** Who writes the page (default the app). */
+  as?: Actor;
+  /** Parent page for a new page; without one it goes at the top of the space. */
+  parentId?: string;
+  /** Version comment on an update. */
+  message?: string;
+}
+
 /** Create the page, or update it when the body Margin wrote last differs. Returns the page and its web URL. */
 export async function upsertPage(
   space: Space,
   title: string,
   body: string,
   known: { id: string; hash: string } | undefined,
-): Promise<{ id: string; hash: string; url: string; changed: boolean }> {
+  opts: UpsertOptions = {},
+): Promise<{ id: string; hash: string; url: string; changed: boolean; version?: number }> {
+  const as = opts.as ?? "app";
   const hash = hashOf(body);
   let page: Page | undefined;
   const byTitle = await confluenceJson<{ results: Page[]; _links?: { base?: string } }>(
     route`/wiki/api/v2/pages?space-id=${space.id}&title=${title}&status=current`,
+    { as },
   );
   page = byTitle.body.results[0];
   const base = byTitle.body._links?.base ?? "";
   if (!page) {
     const created = await confluenceJson<Page>(route`/wiki/api/v2/pages`, {
       method: "POST",
-      body: { spaceId: space.id, status: "current", title, body: { representation: "storage", value: body } },
+      as,
+      body: {
+        spaceId: space.id,
+        status: "current",
+        title,
+        ...(opts.parentId ? { parentId: opts.parentId } : {}),
+        body: { representation: "storage", value: body },
+      },
     });
     page = created.body;
-    console.log(`records: created page ${page.id} "${title}"`);
-    return { id: page.id, hash, url: `${page._links?.base ?? base}${page._links?.webui ?? ""}`, changed: true };
+    console.log(`records: created page ${page.id} "${title}" as ${as}`);
+    return { id: page.id, hash, url: `${page._links?.base ?? base}${page._links?.webui ?? ""}`, changed: true, version: 1 };
   }
   if (known?.id === page.id && known.hash === hash) {
     return { id: page.id, hash, url: `${base}${page._links?.webui ?? ""}`, changed: false };
   }
-  const full = await confluenceJson<Page>(route`/wiki/api/v2/pages/${page.id}`);
+  const full = await confluenceJson<Page>(route`/wiki/api/v2/pages/${page.id}`, { as });
+  const version = (full.body.version?.number ?? 1) + 1;
   await confluenceJson(route`/wiki/api/v2/pages/${page.id}`, {
     method: "PUT",
+    as,
     body: {
       id: page.id,
       status: "current",
       title,
       body: { representation: "storage", value: body },
-      version: { number: (full.body.version?.number ?? 1) + 1, message: "Updated from the plant register by Margin" },
+      version: { number: version, message: opts.message ?? "Updated from the plant register by Margin" },
     },
   });
-  console.log(`records: updated page ${page.id} "${title}"`);
-  return { id: page.id, hash, url: `${base}${page._links?.webui ?? ""}`, changed: true };
+  console.log(`records: updated page ${page.id} "${title}" as ${as}`);
+  return { id: page.id, hash, url: `${base}${page._links?.webui ?? ""}`, changed: true, version };
 }
 
 /** Link a work item to its datasheet page (keyed by a stable globalId, so re-running updates instead of adding). */

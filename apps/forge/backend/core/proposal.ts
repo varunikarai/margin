@@ -19,15 +19,31 @@ export interface ProposalInput {
   shutoffHeadM?: number | string;
   suctionPressureMaxBarg?: number | string;
   densityMaxKgM3?: number | string;
+  operatingPressureMaxBarg?: number | string;
+  alarmHighBarg?: number | string;
+  tripHighHighBarg?: number | string;
+  setPressureBarg?: number | string;
+  designPressureBarg?: number | string;
 }
 
-/** Form field → engine field, unit, and the source a value typed here has. */
+const PUMP = ["pump"] as const;
+const PROTECTED = ["vessel", "exchanger", "line"] as const;
+
+/**
+ * Form field → engine field, unit, the source a value typed here has, and the
+ * equipment kinds it belongs to (the form shows only those for the chosen item).
+ */
 export const PROPOSAL_FIELDS = [
-  { key: "impellerDiameterMm", field: "impellerDiameter", unit: "mm", source: "USER", label: "Impeller diameter (mm)" },
-  { key: "speedRpm", field: "speed", unit: "rpm", source: "USER", label: "Speed (rpm)" },
-  { key: "shutoffHeadM", field: "shutoffHead", unit: "m", source: "VENDOR", label: "Vendor shutoff head (m)" },
-  { key: "suctionPressureMaxBarg", field: "suctionPressureMax", unit: "barg", source: "USER", label: "Max suction pressure (barg)" },
-  { key: "densityMaxKgM3", field: "densityMax", unit: "kg/m3", source: "USER", label: "Max density (kg/m3)" },
+  { key: "impellerDiameterMm", field: "impellerDiameter", unit: "mm", source: "USER", label: "Impeller diameter (mm)", kinds: PUMP },
+  { key: "speedRpm", field: "speed", unit: "rpm", source: "USER", label: "Speed (rpm)", kinds: PUMP },
+  { key: "shutoffHeadM", field: "shutoffHead", unit: "m", source: "VENDOR", label: "Vendor shutoff head (m)", kinds: PUMP },
+  { key: "suctionPressureMaxBarg", field: "suctionPressureMax", unit: "barg", source: "USER", label: "Max suction pressure (barg)", kinds: PUMP },
+  { key: "densityMaxKgM3", field: "densityMax", unit: "kg/m3", source: "USER", label: "Max density (kg/m3)", kinds: PUMP },
+  { key: "operatingPressureMaxBarg", field: "operatingPressureMax", unit: "barg", source: "USER", label: "Max operating pressure (barg)", kinds: PROTECTED },
+  { key: "alarmHighBarg", field: "alarmHigh", unit: "barg", source: "USER", label: "High-pressure alarm, PAH (barg)", kinds: PROTECTED },
+  { key: "tripHighHighBarg", field: "tripHighHigh", unit: "barg", source: "USER", label: "High-high trip, PAHH (barg)", kinds: PROTECTED },
+  { key: "designPressureBarg", field: "designPressure", unit: "barg", source: "USER", label: "Design pressure (barg)", kinds: PROTECTED },
+  { key: "setPressureBarg", field: "setPressure", unit: "barg", source: "USER", label: "Relief valve set pressure (barg)", kinds: ["psv"] as const },
 ] as const;
 
 /** Numbers may arrive as numeric strings (forms, Rovo). Anything else is left for the parser to reject. */

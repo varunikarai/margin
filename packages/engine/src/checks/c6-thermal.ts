@@ -1,0 +1,180 @@
+/**
+ * C6: trapped-liquid thermal expansion.
+ *
+ * A liquid-full section closed in at both ends and then warmed by ΔT has
+ * nowhere to grow, so it is compressed instead. In a rigid container
+ *
+ *   Δp = (β / κ) · ΔT,   p_final = p_blocked + Δp
+ *
+ * with β the volumetric expansion coefficient (taken at the hot end) and κ the
+ * isothermal compressibility. Rigid wall and β at T_max both over-predict the
+ * rise, so this is a conservative screening check: a BLOCK means the section
+ * needs thermal relief or a reason it cannot be closed in.
+ * Derivation and cases: docs/ENGINEERING-BASIS.md#c6.
+ */
+
+import type { Change, Check, CheckResult, Equipment, Measured, Status } from "../contracts.ts";
+import { EngineInputError } from "../contracts.ts";
+import { type Quantity, DIM, UnitError, fmt, q, sameDim, toDelta } from "../units.ts";
+
+export const C6_ID = "C6";
+export const C6_VERSION = "C6-1.0.0";
+export const C6_FORMULA = "p_final = p_blocked + (β / κ) · (T_max − T_blocked)";
+
+const REL_TOL = 1e-9;
+const ATM = 101_325;
+
+const CITATIONS = [
+  "docs/ENGINEERING-BASIS.md#c6 (constant-volume liquid: Δp = β ΔT / κ)",
+  "API 521: hydraulic (thermal) expansion of blocked-in liquid as a cause of overpressure",
+];
+
+export const C6_INPUTS = [
+  "canBeBlockedIn",
+  "blockedInPressure",
+  "blockedInTemperature",
+  "maxTemperature",
+  "thermalExpansionCoeff",
+  "compressibility",
+  "bulkModulus",
+  "designPressure",
+] as const;
+const INPUT_SET: ReadonlySet<string> = new Set(C6_INPUTS);
+
+function value(change: Change, line: Equipment, key: string): unknown {
+  const fromChange = change.newSpec[key];
+  if (fromChange !== undefined) return fromChange;
+  return (line.design as Record<string, unknown>)[key];
+}
+
+function measured(tag: string, key: string, v: unknown, dim: (typeof DIM)[keyof typeof DIM]): Quantity | undefined {
+  if (v === undefined || v === null) return undefined;
+  const m = v as Measured;
+  if (typeof m !== "object" || typeof m.value !== "number" || typeof m.unit !== "string") {
+    throw new EngineInputError(`${tag}: ${key} must be a value with a unit`);
+  }
+  let x: Quantity;
+  try {
+    x = q(m.value, m.unit);
+  } catch (err) {
+    if (err instanceof UnitError) throw new EngineInputError(`${tag}: ${key}: ${err.message}`);
+    throw err;
+  }
+  if (!sameDim(x.dim, dim)) throw new EngineInputError(`${tag}: ${key} has the wrong unit (${m.unit})`);
+  return x;
+}
+
+function coversThermal(line: Equipment, plant: Equipment[]): boolean {
+  const b = line.reliefBasis;
+  if (!b?.psvTag || !plant.some((e) => e.tag === b.psvTag)) return false;
+  return b.scenariosCovered.some((s) => s.replace(/\s+/g, "").toLowerCase() === "thermalexpansion");
+}
+
+export const C6: Check = {
+  id: C6_ID,
+  version: C6_VERSION,
+  title: "Trapped-liquid thermal expansion",
+
+  appliesTo(change: Change, plant: Equipment[]) {
+    const asset = plant.find((e) => e.tag === change.assetTag);
+    return asset?.kind === "line" && Object.keys(change.newSpec).some((k) => INPUT_SET.has(k));
+  },
+
+  run(change: Change, plant: Equipment[]): CheckResult {
+    const line = plant.find((e) => e.tag === change.assetTag)!;
+    const tag = line.tag;
+    const inputs: Record<string, Measured> = {};
+    const outputs: CheckResult["outputs"] = {};
+    const done = (status: Status, arithmetic: string[], notes: string[] = []): CheckResult => ({
+      checkId: C6_ID,
+      status,
+      inputs,
+      outputs,
+      formula: C6_FORMULA,
+      formulaVersion: C6_VERSION,
+      arithmetic,
+      estimate: false,
+      citations: CITATIONS,
+      notes,
+    });
+
+    const blockable = value(change, line, "canBeBlockedIn");
+    if (blockable === false) return done("PASS", [`${tag}: cannot be closed in while liquid-full → nothing to trap.`]);
+    if (blockable !== true) {
+      return done("NEEDS_DATA", [`${tag}: not recorded whether the section can be closed in at both ends.`], [
+        `Record ${tag}.canBeBlockedIn (true or false) and re-run.`,
+      ]);
+    }
+
+    const get = (key: string, dim: (typeof DIM)[keyof typeof DIM]) => {
+      const v = value(change, line, key);
+      const x = measured(tag, key, v, dim);
+      if (x) inputs[`${tag}.${key}`] = v as Measured;
+      return x;
+    };
+    const p0 = get("blockedInPressure", DIM.pressure);
+    const t0 = get("blockedInTemperature", DIM.temperature);
+    const t1 = get("maxTemperature", DIM.temperature);
+    const beta = get("thermalExpansionCoeff", DIM.perKelvin);
+    const kappaGiven = get("compressibility", DIM.perPascal);
+    const bulk = get("bulkModulus", DIM.pressure);
+    const design = get("designPressure", DIM.pressure);
+
+    if (beta && beta.si <= 0) throw new EngineInputError(`${tag}: thermal expansion coefficient must be positive (C6 does not model water below 4 °C)`);
+    if (kappaGiven && kappaGiven.si <= 0) throw new EngineInputError(`${tag}: compressibility must be positive`);
+    if (bulk && bulk.si <= 0) throw new EngineInputError(`${tag}: bulk modulus must be positive`);
+    const kappa = kappaGiven?.si ?? (bulk ? 1 / bulk.si : undefined);
+
+    if (coversThermal(line, plant)) {
+      const extra =
+        p0 && t0 && t1 && beta && kappa && t1.si > t0.si ? [`${tag}: Δp = β/κ · ΔT = ${((beta.si / kappa) * (t1.si - t0.si) / 1e5).toFixed(2)} bar if closed in without relief.`] : [];
+      return done("PASS", [...extra, `${tag}: relief basis lists thermal expansion (${line.reliefBasis!.psvTag}) → thermal relief carries the case.`], [
+        `${line.reliefBasis!.psvTag} carries the trapped-liquid case; C6 does not size it.`,
+      ]);
+    }
+
+    const missing = [
+      !p0 && "blocked-in pressure",
+      !t0 && "blocked-in temperature",
+      !t1 && "maximum temperature",
+      !beta && "thermal expansion coefficient",
+      kappa === undefined && "compressibility or bulk modulus",
+      !design && "design pressure",
+    ].filter((x): x is string => Boolean(x));
+    if (missing.length) {
+      return done("NEEDS_DATA", [`${tag}: can be closed in, but ${missing.join(", ")} not on record.`], [`Add ${missing.join(", ")} for ${tag} and re-run.`]);
+    }
+
+    const dT = t1!.si - t0!.si;
+    if (dT <= 0) {
+      return done("PASS", [`${tag}: maximum temperature ${fmt(t1!, "degC", 1)} ≤ blocked-in ${fmt(t0!, "degC", 1)} → the liquid does not warm after closing in.`]);
+    }
+    const rate = beta!.si / kappa!; // Pa per K
+    const dp = rate * dT;
+    const pFinal = p0!.si + dp;
+    outputs["pressureRise"] = { value: dp / 1e5, unit: "bar" };
+    outputs["finalPressure"] = { value: (pFinal - ATM) / 1e5, unit: "barg" };
+    const arithmetic = [
+      `${tag}: β/κ = ${beta!.si.toExponential(3)} K⁻¹ / ${kappa!.toExponential(3)} Pa⁻¹ = ${(rate / 1e5).toFixed(3)} bar/K`,
+      `ΔT = ${fmt(t1!, "degC", 1)} − ${fmt(t0!, "degC", 1)} = ${toDelta({ si: dT, dim: DIM.temperature }, "K").toFixed(2)} K → Δp = ${(dp / 1e5).toFixed(3)} bar`,
+      `p_final = ${fmt(p0!, "barg", 3)} + ${(dp / 1e5).toFixed(3)} bar = ${((pFinal - ATM) / 1e5).toFixed(3)} barg`,
+    ];
+    const limitG = design!.si - ATM;
+    if (pFinal - ATM >= limitG * (1 - REL_TOL)) {
+      arithmetic.push(`${((pFinal - ATM) / 1e5).toFixed(3)} barg ≥ design ${fmt(design!, "barg", 3)} → trapped liquid can exceed design pressure with no thermal relief.`);
+      return {
+        ...done("BLOCK", arithmetic, [
+          `Add thermal relief to ${tag} (and list "thermal expansion" in its relief basis), or show it cannot be closed in while liquid-full.`,
+          "Screening estimate: rigid pipe and β at the hot end over-predict the rise.",
+        ]),
+        limitHit: {
+          name: `${tag} design pressure`,
+          limit: { value: limitG / 1e5, unit: "barg" },
+          value: { value: (pFinal - ATM) / 1e5, unit: "barg" },
+        },
+      };
+    }
+    arithmetic.push(`${((pFinal - ATM) / 1e5).toFixed(3)} barg < design ${fmt(design!, "barg", 3)} → within design pressure.`);
+    return done("PASS", arithmetic);
+  },
+};

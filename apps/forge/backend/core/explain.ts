@@ -17,12 +17,13 @@ const MEANING: Record<Status, string> = {
   BLOCK: "The change takes the equipment past a design limit on record.",
 };
 
-const CHECK_NAMES: Record<string, string> = {
+export const CHECK_NAMES: Record<string, string> = {
   C1: "Replacement in kind",
   C2: "Pump shutoff pressure",
   C3: "Setpoint ordering",
   C4: "Temporary-change clock",
   C5: "Relief basis",
+  C6: "Trapped-liquid thermal expansion",
   INPUT: "Input",
 };
 

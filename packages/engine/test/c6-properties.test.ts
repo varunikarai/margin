@@ -1,0 +1,93 @@
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import { type Change, type Equipment, C6, EngineInputError } from "../src/index.ts";
+
+const m = (value: number, unit: string) => ({ value, unit, source: "DATASHEET" as const });
+const cfg = { g: m(9.81, "m/s2"), estimateBand: 0.1 };
+
+function line(o: { p0: number; t0: number; t1: number; beta: number; kappa: number; design: number }): Equipment {
+  return {
+    tag: "L-1",
+    kind: "line",
+    design: {
+      canBeBlockedIn: true as never,
+      blockedInPressure: m(o.p0, "barg"),
+      blockedInTemperature: m(o.t0, "degC"),
+      maxTemperature: m(o.t1, "degC"),
+      thermalExpansionCoeff: m(o.beta, "1/K"),
+      compressibility: m(o.kappa, "1/Pa"),
+      designPressure: m(o.design, "barg"),
+    },
+  };
+}
+const touch = (newSpec: Record<string, unknown>): Change => ({ id: "C", assetTag: "L-1", type: "permanent", oldSpec: {}, newSpec });
+
+const liquid = fc.record({
+  p0: fc.double({ min: 0, max: 20, noNaN: true }),
+  t0: fc.double({ min: 5, max: 60, noNaN: true }),
+  rise: fc.double({ min: 0.001, max: 40, noNaN: true }),
+  beta: fc.double({ min: 1e-4, max: 1.5e-3, noNaN: true }),
+  kappa: fc.double({ min: 3e-10, max: 2e-9, noNaN: true }),
+  design: fc.double({ min: 1, max: 300, noNaN: true }),
+});
+
+describe("C6 trapped-liquid thermal expansion, properties", () => {
+  it("Δp is (β/κ)·ΔT, and the verdict follows p_final against design pressure", () => {
+    fc.assert(
+      fc.property(liquid, (x) => {
+        const r = C6.run(touch({ maxTemperature: m(x.t0 + x.rise, "degC") }), [line({ ...x, t1: x.t0 + x.rise })], cfg);
+        const dp = (x.beta / x.kappa) * x.rise / 1e5;
+        expect(r.outputs["pressureRise"]!.value).toBeCloseTo(dp, 6);
+        const pf = x.p0 + dp;
+        if (pf >= x.design * (1 + 1e-6)) expect(r.status).toBe("BLOCK");
+        if (pf <= x.design * (1 - 1e-6)) expect(r.status).toBe("PASS");
+      }),
+    );
+  });
+
+  it("warming more never lowers the final pressure", () => {
+    fc.assert(
+      fc.property(liquid, fc.double({ min: 0.001, max: 10, noNaN: true }), (x, more) => {
+        const run = (t1: number) => C6.run(touch({ maxTemperature: m(t1, "degC") }), [line({ ...x, t1 })], cfg).outputs["finalPressure"]!.value;
+        expect(run(x.t0 + x.rise + more)).toBeGreaterThan(run(x.t0 + x.rise));
+      }),
+    );
+  });
+
+  it("a bulk modulus gives the same answer as its inverse compressibility", () => {
+    fc.assert(
+      fc.property(liquid, (x) => {
+        const a = C6.run(touch({ maxTemperature: m(x.t0 + x.rise, "degC") }), [line({ ...x, t1: x.t0 + x.rise })], cfg);
+        const l = line({ ...x, t1: x.t0 + x.rise });
+        delete l.design["compressibility"];
+        l.design["bulkModulus"] = m(1 / x.kappa / 1e6, "MPa");
+        const b = C6.run(touch({ maxTemperature: m(x.t0 + x.rise, "degC") }), [l], cfg);
+        expect(b.status).toBe(a.status);
+        expect(b.outputs["pressureRise"]!.value).toBeCloseTo(a.outputs["pressureRise"]!.value, 6);
+      }),
+    );
+  });
+
+  it("temperatures in K and °C give the same rise", () => {
+    const x = { p0: 3, t0: 25, t1: 30, beta: 3.03e-4, kappa: 4.48e-10, design: 10 };
+    const l = line(x);
+    l.design["blockedInTemperature"] = m(298.15, "K");
+    l.design["maxTemperature"] = m(303.15, "K");
+    const a = C6.run(touch({ maxTemperature: m(303.15, "K") }), [l], cfg);
+    expect(a.outputs["pressureRise"]!.value).toBeCloseTo(33.8170, 3);
+  });
+
+  it("rejects a non-positive β or κ and a temperature given in the wrong unit", () => {
+    const x = { p0: 3, t0: 25, t1: 30, beta: 3.03e-4, kappa: 4.48e-10, design: 10 };
+    expect(() => C6.run(touch({ thermalExpansionCoeff: m(-1e-5, "1/K") }), [line(x)], cfg)).toThrow(EngineInputError);
+    expect(() => C6.run(touch({ compressibility: m(0, "1/Pa") }), [line(x)], cfg)).toThrow(EngineInputError);
+    expect(() => C6.run(touch({ maxTemperature: m(30, "barg") }), [line(x)], cfg)).toThrow(EngineInputError);
+  });
+
+  it("applies only to a line, and only when the change touches one of its inputs", () => {
+    const x = { p0: 3, t0: 25, t1: 30, beta: 3.03e-4, kappa: 4.48e-10, design: 10 };
+    expect(C6.appliesTo(touch({ maxTemperature: m(30, "degC") }), [line(x)])).toBe(true);
+    expect(C6.appliesTo(touch({ insulation: "removed" }), [line(x)])).toBe(false);
+    expect(C6.appliesTo({ ...touch({ maxTemperature: m(30, "degC") }), assetTag: "V-1" }, [{ tag: "V-1", kind: "vessel", design: {} }])).toBe(false);
+  });
+});
