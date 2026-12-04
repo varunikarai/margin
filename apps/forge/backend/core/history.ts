@@ -18,7 +18,8 @@ import type { Assessment, LimitLine } from "./verdict.ts";
 
 /** Which surface ran the engine. */
 export type Surface =
-  | "validator" // a workflow transition into Done
+  | "validator" // the approval transition (into Approved, or into Done on another workflow)
+  | "close-validator" // the MOC workflow's Close transition (C4 decides)
   | "panel-save" // a person saved the change in the panel
   | "panel-recheck" // a person pressed Re-check
   | "panel-view" // the panel saw a version of the change it had not recorded yet
