@@ -108,7 +108,11 @@ A value within one part in 10⁹ of the limit counts as at the limit.
 It means the pump can now exceed the downstream design pressure on a blocked
 outlet. It does **not** mean the equipment will fail: a relief valve sized for
 that scenario may protect it, and pressure-vessel codes allow limited
-accumulation above design pressure while a relief valve discharges. What
+accumulation above the maximum allowable working pressure (MAWP, never lower
+than the design pressure) while a relief valve sized for that scenario
+discharges. That allowance does not apply to a scenario the valve was never
+sized for, which is why 10.8 barg against a 10.0 barg exchanger matters even
+though it is under 110% of MAWP. What
 changes is the relief basis: blocked outlet becomes a scenario that must be
 covered, which C5 checks. Wording in the app follows this.
 
@@ -144,10 +148,9 @@ needs one?
 ### Rule
 OSHA 29 CFR 1910.119(b) defines it: "Replacement in kind means a replacement
 which satisfies the design specification." Paragraph (l)(1) requires written
-MOC procedures for changes to process chemicals, technology, equipment and
-procedures, "except for replacements in kind". India's OISD-GDN-178 (Guidelines
-on Management of Change) follows the same idea. [verify both against the
-current eCFR text and the OISD document before the video]
+procedures to manage changes to process chemicals, technology, equipment and
+procedures, and changes to facilities that affect a covered process, with one
+exception: "replacements in kind" (osha.gov text, read 2026-11-30).
 
 The requester's label ("like-for-like", "same as before") is **never an
 input**. Only the specification decides.
@@ -289,11 +292,14 @@ Is a temporary change (a bypass, a temporary hose, a jumper on a trip) still
 inside the time it was approved for?
 
 ### Why it matters
-Temporary changes that quietly become permanent are a classic MOC failure:
-Flixborough (1974) began with a temporary bypass pipe [verify the account
-against the IChemE incident summary]. OSHA 29 CFR 1910.119(l)(2)(iv) lists
-"necessary time period for the change" among the things an MOC procedure must
-address [verify against the eCFR text].
+A temporary change is still a change. At Flixborough (1974) a temporary pipe
+bypassing reactor 5, fitted after the reactor was taken out of service in late
+March, was built with no drawing and only limited calculations; it ruptured on
+1 June 1974 and the explosion killed 28 people (HSE case summary). Temporary
+changes need the same review as permanent ones, and they must also end on
+time: OSHA 29 CFR 1910.119(l)(2)(iv) lists "necessary time period for the
+change" among the things an MOC procedure must address (osha.gov text, read
+2026-11-30). C4 enforces the second part.
 
 ### Rule
 A dead-man clock: the change carries an approved end date, and the engine
@@ -338,8 +344,8 @@ scenario its relief device was never designed for?
 
 ### Background
 Every pressure relief valve is sized for a written list of scenarios (fire,
-tube rupture, blocked outlet, …): its *relief basis*. API Standard 521 is the
-usual guide to the scenarios [verify the edition cited]. A scenario can be
+tube rupture, blocked outlet, …): its *relief basis*. API Standard 521
+(7th edition, 2020) is the usual guide to the scenarios. A scenario can be
 left off the list on purpose when the design makes it impossible. The common
 example is **protection by design**: if a pump's shutoff pressure is below the
 downstream design pressure, a blocked outlet cannot overpressure the
@@ -349,12 +355,17 @@ A change that raises the shutoff pressure above the design pressure silently
 removes that protection. The relief valve may still be there, but it was
 never checked against this flow. That is the unmanaged change C5 catches.
 
-Codes allow pressure to rise a little above design pressure while a single
-relief valve discharges (for an ASME Section VIII Division 1 vessel, 10 % or
-3 psi, whichever is greater; more for multiple valves or fire) [verify the
-paragraph in the edition used: relief rules moved to Section XIII in recent
-editions]. So C5 never says "the exchanger will burst". It says **the relief
-basis no longer covers a credible scenario**.
+Codes allow pressure to rise a little above the maximum allowable working
+pressure (MAWP) while a relief valve discharges. For an ASME Section VIII
+Division 1 vessel the limits are 10 % or 3 psi above MAWP, whichever is
+greater, with one valve; 16 % or 4 psi with several; 21 % for fire. Since the
+2021 edition the device rules sit in Section XIII. These allowances only hold
+for a scenario the valve was sized for. So C5 never says "the exchanger will
+burst". It says **the relief basis no longer covers a credible scenario**.
+
+The set-pressure test uses MAWP when it is on record and the design pressure
+otherwise; design pressure is never above MAWP, so the fallback is
+conservative.
 
 ### Inputs
 - From C2, for the changed pump: shutoff discharge pressure p_max and whether
@@ -374,7 +385,7 @@ sized for one pump's blocked outlet says nothing about a different pump.
 |---|---|
 | C2 shutoff p_max below the item's design pressure | **PASS** (protection by design still holds) |
 | p_max at or above design pressure and the item has no relief device | **BLOCK**: credible overpressure with no relief |
-| PSV set pressure above the item's design pressure | **BLOCK**: set pressure must not exceed design pressure (single valve) |
+| PSV set pressure above the item's MAWP (one valve, or the first of several); above 105 % of MAWP for an additional valve; above 110 % for a supplementary fire valve | **BLOCK**: set pressure above the code limit |
 | p_max at or above design pressure and `blocked outlet: <pump>` is not in the relief basis | **BLOCK**: new relief scenario, relief basis invalidated, relief review required |
 | Scenario covered, but the rated capacity or the pump flow at relieving pressure is missing | **NEEDS_DATA** |
 | Scenario covered and pump flow at relieving pressure > PSV rated capacity | **BLOCK**: relief valve undersized for this scenario |
