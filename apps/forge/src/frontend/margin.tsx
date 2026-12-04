@@ -95,6 +95,8 @@ interface PackageRef {
   at: string;
   wroteAs: "user" | "app";
   verdict: string;
+  version?: number;
+  warnings?: string[];
 }
 
 interface PackageResult extends PackageRef {
@@ -356,12 +358,19 @@ const MocPackage = ({ known, onWritten }: { known?: PackageRef | null; onWritten
             <Link href={last.url} openNewTab>
               {last.title}
             </Link>
-            <Text>{`· ${last.verdict} · written ${utc(last.at)}`}</Text>
+            <Text>{`· ${last.verdict}${last.version ? ` · version ${last.version}` : ""} · written ${utc(last.at)}${last.wroteAs === "app" ? " by the Margin app" : ""}`}</Text>
           </Inline>
         ) : (
           <Text>The review record for sign-off, as a Confluence page.</Text>
         )}
       </Inline>
+      {!result && known?.warnings?.length ? (
+        <SectionMessage appearance="warning" title="Last write of the MOC package">
+          {known.warnings.map((w, i) => (
+            <Text key={i}>{w}</Text>
+          ))}
+        </SectionMessage>
+      ) : null}
       {result?.error ? (
         <SectionMessage appearance="error" title="The MOC package was not written">
           <Text>{result.error}</Text>
