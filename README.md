@@ -17,6 +17,7 @@ exchanger is rated 16 barg, goes through.
 **Install it:** [apps/forge/INSTALL.md](apps/forge/INSTALL.md). It works on a
 site with no setup: the app creates its project, six demo changes and the
 approval check.
+Privacy: [PRIVACY.md](PRIVACY.md). Help: [SUPPORT.md](SUPPORT.md).
 
 ## What works today
 - **Engine:** typed physical units (adding a pressure to a length is an
@@ -31,7 +32,7 @@ approval check.
   be replayed.
 - **Agents:** a Rovo skill and two MCP tools (`check_change`,
   `explain_verdict`) that pass on the engine's verdict unchanged.
-- **Tests:** 121 engine, 182 Forge app and 93 independent Python verifier
+- **Tests:** 121 engine, 186 Forge app and 93 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash

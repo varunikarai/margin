@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  CYPHER,
   type CustomQueryData,
   type GraphResponse,
   type SpaceQueryData,
@@ -9,8 +10,11 @@ import {
   issueAri,
   mentionsTag,
   occurredOn,
+  QUERY_KEYS,
+  queryKey,
   shapeHistory,
   spaceAri,
+  unregistered,
 } from "../backend/core/graph.ts";
 
 const CLOUD = "f595a1d4-2b7a-440c-a392-c16261be781a";
@@ -189,5 +193,32 @@ describe("shapeHistory", () => {
   it("is the same on every load: order does not depend on the order the graph answers in", () => {
     const shuffled = { ...answers, linkedOut: custom([MOC19, MOC18, MOC16]), space: [space([MOC13, MOC15, MOC16, MOC18, MOC20, MOC19, MOC21, MOC14])] };
     expect(shapeHistory("MOC-13", "P-101", shuffled)).toEqual(shapeHistory("MOC-13", "P-101", answers));
+  });
+});
+
+describe("persisted query keys per app id", () => {
+  const MANIFEST_APP = "36fdee43-6895-4bb2-a518-7bd076fcc4b7";
+
+  it("has a key for every query, for every app id listed", () => {
+    for (const keys of Object.values(QUERY_KEYS)) {
+      expect(Object.keys(keys).sort()).toEqual(Object.keys(CYPHER).sort());
+      expect(new Set(Object.values(keys)).size).toBe(Object.keys(CYPHER).length);
+    }
+  });
+
+  it("gives the manifest app its registered keys", () => {
+    expect(queryKey(MANIFEST_APP, "linkedOut")).toBe("6692ea8d-1289-42bc-85f9-b6e6493e2d5f");
+  });
+
+  it("gives an app id with no keys nothing, which reads as not registered", () => {
+    expect(queryKey("00000000-0000-0000-0000-000000000000", "pages")).toBeUndefined();
+    expect(queryKey(undefined, "pages")).toBeUndefined();
+    const answer = unregistered("00000000-0000-0000-0000-000000000000");
+    expect(explainError(answer.errors![0]!)).toMatch(/not registered for this app/);
+  });
+
+  it("never lets two app ids share a key", () => {
+    const all = Object.values(QUERY_KEYS).flatMap((k) => Object.values(k));
+    expect(new Set(all).size).toBe(all.length);
   });
 });
