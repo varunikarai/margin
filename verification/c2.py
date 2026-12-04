@@ -1,6 +1,6 @@
 """Independent verifier for check C2: pump shutoff pressure.
 
-Written from docs/ENGINEERING-BASIS.md (C2-1.0.0) and the shared vectors only,
+Written from docs/ENGINEERING-BASIS.md (C2-1.1.0) and the shared vectors only,
 without reading the TypeScript engine.
 
 At zero flow the velocity terms of the pump energy balance vanish, so
@@ -10,6 +10,10 @@ At zero flow the velocity terms of the pump energy balance vanish, so
 H0 is the vendor's shutoff head for the impeller actually fitted. Without it,
 the shutoff head is scaled from the reference impeller with the tip-speed
 relation H0 ~ (D * N)^2, and the result is flagged as an estimate.
+
+A vendor H0 is cross-checked against that same scaled estimate. More than 25%
+away from it, the vendor value is unconfirmed and the check cannot pass; a
+known limit it already exceeds still blocks.
 """
 
 from __future__ import annotations
@@ -19,8 +23,9 @@ from typing import Any
 
 from quantities import P_ATM, from_si, si
 
-FORMULA_VERSION = "C2-1.0.0"
+FORMULA_VERSION = "C2-1.1.0"
 AT_LIMIT_REL = 1e-9  # within one part in 1e9 of the limit counts as at the limit
+VENDOR_HEAD_TOLERANCE = 0.25  # relative to the affinity estimate; exactly 25% is consistent
 
 
 class Rejected(ValueError):
@@ -35,6 +40,7 @@ class C2Result:
     shutoff_pressure_barg: float | None = None
     limit_barg: float | None = None
     limit_tag: str | None = None
+    vendor_head_unconfirmed: bool = False
 
 
 def shutoff_head(h_ref: float, d_ref: float, d_new: float,
@@ -46,6 +52,17 @@ def shutoff_head(h_ref: float, d_ref: float, d_new: float,
 def shutoff_pressure(p_suction: float, rho: float, g: float, h0: float) -> float:
     """Absolute discharge pressure at shutoff, Pa: suction plus rho*g*H0."""
     return p_suction + rho * g * h0
+
+
+def vendor_head_differs(h_vendor: float, h_affinity: float) -> bool:
+    """True if a vendor H0 is more than the tolerance away from the affinity estimate.
+
+    The difference is relative to the estimate. With an estimate of zero, only
+    a vendor head of zero agrees with it.
+    """
+    if h_affinity == 0:
+        return h_vendor != 0
+    return abs(h_vendor - h_affinity) / h_affinity > VENDOR_HEAD_TOLERANCE
 
 
 def _field(new_spec: dict, design: dict, name: str):
@@ -88,8 +105,22 @@ def verify(vector: dict[str, Any]) -> C2Result:
         raise Rejected("new impeller is larger than the casing accepts")
 
     # Shutoff head of the impeller actually fitted.
+    unconfirmed = False
     if h_vendor_new is not None:
         h0, estimate = si(h_vendor_new), h_vendor_new.get("source") == "ESTIMATE"
+        # Cross-check it against the affinity estimate from the reference
+        # impeller on record. Skipped only when the change sets a new speed
+        # and there is no reference speed to scale from. Without a reference
+        # head or diameter the vendor value cannot be confirmed, so it cannot
+        # pass either.
+        if not ("speed" in new and n_ref is None):
+            if h_ref is None or d_ref is None or d_new is None:
+                unconfirmed = True
+            else:
+                scale_speed = n_ref is not None and n_new is not None
+                h_aff = shutoff_head(h_ref, d_ref, d_new,
+                                     n_ref if scale_speed else 1.0, n_new if scale_speed else 1.0)
+                unconfirmed = vendor_head_differs(h0, h_aff)
     elif h_ref is None:
         return C2Result("NEEDS_DATA", estimate=False)
     else:
@@ -104,7 +135,8 @@ def verify(vector: dict[str, Any]) -> C2Result:
             estimate = True
 
     if p_s is None or rho is None or g is None:
-        return C2Result("NEEDS_DATA", estimate=estimate, shutoff_head_m=h0)
+        return C2Result("NEEDS_DATA", estimate=estimate, shutoff_head_m=h0,
+                        vendor_head_unconfirmed=unconfirmed)
 
     p_abs = shutoff_pressure(p_s, rho, g, h0)
     p_barg = from_si(p_abs, "barg")
@@ -118,7 +150,7 @@ def verify(vector: dict[str, Any]) -> C2Result:
         else:
             limits.append((si(dp), tag))
     if not limits:
-        return C2Result("NEEDS_DATA", estimate, h0, p_barg)
+        return C2Result("NEEDS_DATA", estimate, h0, p_barg, vendor_head_unconfirmed=unconfirmed)
 
     # The binding limit is the lowest known design pressure. Compare in gauge
     # terms, the way the basis states the band.
@@ -127,14 +159,15 @@ def verify(vector: dict[str, Any]) -> C2Result:
     limit_gauge = limit_abs - P_ATM
     p_gauge = p_abs - P_ATM
 
-    # A known limit exceeded blocks even if another item's data is missing;
-    # otherwise missing data means NEEDS_DATA, never a pass.
+    # A known limit exceeded blocks even if another item's data is missing or
+    # the vendor head is unconfirmed; otherwise either means NEEDS_DATA, never
+    # a pass. p_max above still comes from the vendor head.
     if p_gauge >= limit_gauge * (1 - AT_LIMIT_REL):
         status = "BLOCK"
-    elif missing:
+    elif missing or unconfirmed:
         status = "NEEDS_DATA"
     elif estimate and p_gauge >= limit_gauge * (1 - band):
         status = "NEEDS_DATA"
     else:
         status = "PASS"
-    return C2Result(status, estimate, h0, p_barg, limit_barg, limit_tag)
+    return C2Result(status, estimate, h0, p_barg, limit_barg, limit_tag, unconfirmed)
