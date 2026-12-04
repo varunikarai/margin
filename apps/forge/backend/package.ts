@@ -23,7 +23,7 @@ import { loadPlant } from "./core/plant.ts";
 import { equipmentHistory } from "./graph.ts";
 import { type Actor, JiraError, confluenceJson, jiraJson, readChangeProperty } from "./jira.ts";
 import { type Space, findOrCreateSpace, upsertPage } from "./records.ts";
-import { listRecords } from "./store.ts";
+import { listRecords, savePackageRef } from "./store.ts";
 
 /** Parent page for every package in the plant space, so they sit together in the page tree. */
 export const PACKAGES_PARENT_TITLE = "MOC packages";
@@ -192,6 +192,20 @@ export async function writePackage(issueKey: string, ctx: WriteContext): Promise
     );
   } catch (err) {
     warnings.push(`The page was written but the link on ${issue.key} could not be added: ${message(err)}`);
+  }
+
+  try {
+    await savePackageRef(issue.key, {
+      url: page.value.url,
+      title,
+      pageId: page.value.id,
+      at: run.record.at,
+      wroteAs: page.as,
+      verdict: run.assessment.status,
+      recordId: run.record.id,
+    });
+  } catch (err) {
+    warnings.push(`The panel could not store where the page is: ${message(err)}`);
   }
 
   const outcome = !page.value.changed ? "unchanged" : page.value.version === 1 ? "created" : "updated";

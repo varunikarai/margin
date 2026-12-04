@@ -46,6 +46,7 @@ vi.mock("../backend/store.ts", () => ({
     h.records.unshift(r);
   }),
   listRecords: vi.fn(async () => h.records),
+  savePackageRef: vi.fn(async () => {}),
 }));
 vi.mock("../backend/graph.ts", () => ({
   equipmentHistory: vi.fn(async (_w: unknown, tag: string | undefined) => ({
@@ -62,7 +63,7 @@ import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { equipmentHistory } from "../backend/graph.ts";
 import { readChangeProperty } from "../backend/jira.ts";
 import { PACKAGES_PARENT_TITLE, asUserThenApp, packageLinkId, refusedAsUser, writePackage } from "../backend/package.ts";
-import { listRecords } from "../backend/store.ts";
+import { listRecords, savePackageRef } from "../backend/store.ts";
 
 const demo = (slot: string) => structuredClone(DEMO_CHANGES.find((d) => d.slot === slot)!.change);
 
@@ -136,6 +137,15 @@ describe("writePackage", () => {
     expect(h.records).toHaveLength(1);
     expect(h.records[0]).toMatchObject({ id: r.recordId, surface: "moc-package", actor: { accountId: "acc-1" }, status: "BLOCK" });
     expect(vi.mocked(readChangeProperty)).toHaveBeenCalledWith("MOC-13", "user");
+    expect(vi.mocked(savePackageRef)).toHaveBeenLastCalledWith("MOC-13", {
+      url: r.url,
+      title: r.title,
+      pageId: r.pageId,
+      at: (h.records[0] as { at: string }).at,
+      wroteAs: "user",
+      verdict: "BLOCK",
+      recordId: r.recordId,
+    });
     expect(vi.mocked(equipmentHistory)).toHaveBeenCalledWith({ cloudId: "cloud-1", issueId: "10013", issueKey: "MOC-13", projectId: "10202" }, "P-101");
   });
 

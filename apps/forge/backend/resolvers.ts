@@ -24,7 +24,8 @@ import { checkRaw } from "./core/run.ts";
 import { type Assessment, nextStep } from "./core/verdict.ts";
 import { equipmentHistory } from "./graph.ts";
 import { readChangeProperty, writeChangeProperty } from "./jira.ts";
-import { getPlantSnapshot, getRecord, listRecords } from "./store.ts";
+import { writePackage } from "./package.ts";
+import { type PackageRef, getPackageRef, getPlantSnapshot, getRecord, listRecords } from "./store.ts";
 
 const resolver = new Resolver();
 
@@ -123,8 +124,19 @@ export async function getPanel(key: string, context: unknown = {}) {
   return {
     equipment,
     proposal: raw === undefined ? null : proposalFromChange(raw),
+    mocPackage: await packageRef(key),
     ...view(key, raw, assessment, records, { historyError: h.historyError, recordError }),
   };
+}
+
+/** Where the item's MOC package was last written, if it was. A store outage only hides the link. */
+async function packageRef(key: string): Promise<PackageRef | null> {
+  try {
+    return (await getPackageRef(key)) ?? null;
+  } catch (err) {
+    console.error(`panel ${key}: could not read the package link: ${message(err)}`);
+    return null;
+  }
 }
 
 /** Validate a proposal, store it on the work item as the user, record and return the new verdict. */
@@ -223,6 +235,16 @@ resolver.define("replay", async ({ payload, context }) => {
   if (!key) return NO_ITEM;
   if (typeof id !== "string") return { error: "Which record? No id was given." };
   return guard("replay", key, () => replayRecord(key, id));
+});
+
+/** "Write MOC package": write or refresh the item's review record in Confluence, as the viewing user where Confluence allows. */
+resolver.define("writePackage", async ({ context }) => {
+  const key = issueKey(context);
+  if (!key) return NO_ITEM;
+  return writePackage(key, { who: who(context), cloudId: (context as Ctx).cloudId }).catch((err: unknown) => {
+    console.error(`panel package ${key}: ${err instanceof Error ? err.stack : String(err)}`);
+    return { error: `The MOC package could not be written: ${message(err)}` };
+  });
 });
 
 /** Equipment history from the Teamwork Graph, read as the viewing user. Loaded after the verdict so it never slows it. */
