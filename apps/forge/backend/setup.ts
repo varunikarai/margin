@@ -26,7 +26,7 @@
 import { route } from "@forge/api";
 import { appId } from "./app.ts";
 import { DEMO_CHANGES } from "./core/demo.ts";
-import { MOC_WORKFLOW_NAME, gateTransitions } from "./core/mocWorkflow.ts";
+import { APPROVAL_PATH, MOC_WORKFLOW_NAME, gateTransitions } from "./core/mocWorkflow.ts";
 import { type ForgeRule, type Placement, type StatusRead, type WfRead, findOurRule, withValidator, withValidators } from "./core/workflow.ts";
 import { JiraError, jiraJson, writeChangeProperty } from "./jira.ts";
 import { assignMocWorkflow, ensureMocWorkflow } from "./mocSetup.ts";
@@ -168,32 +168,62 @@ export async function wireValidator(project: Project, extra: string[] = []): Pro
   return report;
 }
 
+interface IssueTransition {
+  id: string;
+  name: string;
+  to: { name?: string; statusCategory: { key: string } };
+}
+
+async function transitionsOf(key: string): Promise<IssueTransition[]> {
+  return (await jiraJson<{ transitions: IssueTransition[] }>(route`/rest/api/3/issue/${key}/transitions`)).body.transitions;
+}
+
+async function take(key: string, t: IssueTransition): Promise<void> {
+  await jiraJson(route`/rest/api/3/issue/${key}/transitions`, { method: "POST", body: { transition: { id: t.id } } });
+}
+
 /**
  * Development gate check: try to approve both demo items as the app and log
- * Jira's answer. Change #2 is moved back afterwards so the demo can be re-run.
+ * Jira's answer. On the MOC workflow it walks Draft → Technical review →
+ * Hazard review → Approved; elsewhere it takes the transition into Done.
+ * Change #2 is moved back afterwards so the demo can be re-run.
  */
 export async function selfTest(keys: Record<string, string>): Promise<void> {
   for (const slot of ["change-1", "change-2"]) {
     const key = keys[slot];
     if (!key) continue;
-    const t = await jiraJson<{ transitions: { id: string; name: string; to: { statusCategory: { key: string } } }[] }>(
-      route`/rest/api/3/issue/${key}/transitions`,
-    );
-    const done = t.body.transitions.find((x) => x.to.statusCategory.key === "done");
-    const back = t.body.transitions.find((x) => x.to.statusCategory.key === "new");
-    if (!done) {
-      console.log(`selftest ${slot} ${key}: no transition to done available`);
-      continue;
-    }
+    let ts = await transitionsOf(key);
+    const moc = ts.some((t) => APPROVAL_PATH.includes(t.name));
     try {
-      const r = await jiraJson(route`/rest/api/3/issue/${key}/transitions`, { method: "POST", body: { transition: { id: done.id } } });
-      console.log(`selftest ${slot} ${key} → "${done.name}": HTTP ${r.status} (allowed)`);
+      if (moc) {
+        for (let step = 0; step < APPROVAL_PATH.length; step++) {
+          const next = ts.find((t) => APPROVAL_PATH.includes(t.name));
+          if (!next) break;
+          await take(key, next);
+          console.log(`selftest ${slot} ${key} → "${next.name}": allowed`);
+          ts = await transitionsOf(key);
+        }
+        const back = ts.find((t) => t.name === "Return to draft");
+        if (back) {
+          await take(key, back);
+          console.log(`selftest ${slot} ${key}: moved back to Draft`);
+        }
+        continue;
+      }
+      const done = ts.find((x) => x.to.statusCategory.key === "done");
+      const back = ts.find((x) => x.to.statusCategory.key === "new");
+      if (!done) {
+        console.log(`selftest ${slot} ${key}: no transition to done available`);
+        continue;
+      }
+      await take(key, done);
+      console.log(`selftest ${slot} ${key} → "${done.name}": allowed`);
       if (back) {
-        await jiraJson(route`/rest/api/3/issue/${key}/transitions`, { method: "POST", body: { transition: { id: back.id } } });
+        await take(key, back);
         console.log(`selftest ${slot} ${key}: moved back to "${back.name}"`);
       }
     } catch (e) {
-      console.log(`selftest ${slot} ${key} → "${done.name}": ${e instanceof Error ? e.message : String(e)}`);
+      console.log(`selftest ${slot} ${key}: refused or failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 }
