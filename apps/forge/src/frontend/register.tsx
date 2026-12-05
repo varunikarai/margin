@@ -1,6 +1,7 @@
 /** Jira admin page: the equipment register the checks run against, and its CSV import. */
 import React, { useEffect, useState } from "react";
 import ForgeReconciler, {
+  Box,
   Button,
   ButtonGroup,
   CodeBlock,
@@ -11,13 +12,14 @@ import ForgeReconciler, {
   LoadingButton,
   Lozenge,
   SectionMessage,
-  Spinner,
   Stack,
   Strong,
   Text,
   TextArea,
 } from "@forge/react";
 import { invoke } from "@forge/bridge";
+import { plainError, utc } from "./look";
+import { Failure, Loading } from "./parts";
 
 interface RegisterError {
   line: number;
@@ -68,9 +70,11 @@ const tags = (xs: string[]) => (xs.length > 12 ? `${xs.slice(0, 12).join(", ")} 
 function StatusBox({ s }: { s: Status }) {
   if (s.error) {
     return (
-      <SectionMessage appearance="error" title="The checks cannot read the register">
-        <Text>{s.error}</Text>
-      </SectionMessage>
+      <Failure
+        title="The checks cannot read the register"
+        reason={plainError(s.error)}
+        next="Until it can be read, every check refuses approval. Import a clean register below; INSTALL.md (Import your own equipment register) has the columns."
+      />
     );
   }
   if (s.source === "bundled") {
@@ -87,9 +91,9 @@ function StatusBox({ s }: { s: Status }) {
         {st
           ? st.status === "importing"
             ? st.how === "seed"
-              ? `Filling the register from the demo plant started ${st.at} and has not finished; every check refuses until it does. A fill that was cut off starts again by itself 15 minutes after it began, or import a register now.`
-              : `An import started ${st.at} has not finished; every check refuses until an import completes.`
-            : `Last ${st.how === "seed" ? "seeded from the demo plant" : "imported"} ${st.at}${st.by ? ` by account ${st.by}` : ""}.`
+              ? `Filling the register from the demo plant started ${utc(st.at)} and has not finished; every check refuses until it does. A fill that was cut off starts again by itself 15 minutes after it began, or import a register now.`
+              : `An import started ${utc(st.at)} has not finished; every check refuses until an import completes.`
+            : `Last ${st.how === "seed" ? "seeded from the demo plant" : "imported"} ${utc(st.at)}${st.by ? ` by account ${st.by}` : ""}.`
           : "Seeded from the demo plant."}
       </Text>
     </SectionMessage>
@@ -98,22 +102,54 @@ function StatusBox({ s }: { s: Status }) {
 
 const short = (h?: string) => (h ? h.slice(0, 12) : "unreadable");
 
-function History({ s }: { s: Status }) {
-  if (s.source !== "sql") return null;
-  if (s.importsError) return <Text>{`The import history could not be read: ${s.importsError}`}</Text>;
-  if (!s.imports?.length) return <Text>No imports recorded yet.</Text>;
+const Note = ({ text }: { text: string }) => (
+  <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
+    <Text>{text}</Text>
+  </Box>
+);
+
+function History({ s, onRetry }: { s: Status; onRetry: () => void }) {
+  if (s.source !== "sql") {
+    return <Note text="The bundled demo plant is fixed, so it has no imports. Once the checks read your own register (MARGIN_PLANT_SOURCE=sql), every import is recorded here." />;
+  }
+  if (s.importsError) {
+    return (
+      <Failure
+        appearance="warning"
+        title="The import history could not be read"
+        reason={plainError(s.importsError)}
+        next="The register in use is unaffected."
+        onRetry={onRetry}
+      />
+    );
+  }
+  if (!s.imports?.length) {
+    return <Note text="No imports recorded yet. Every import, and every one that failed, is recorded here with who ran it, what changed and the plant data before and after." />;
+  }
   return (
-    <Stack space="space.050">
-      <Heading as="h3">Last imports</Heading>
-      <List type="unordered">
-        {s.imports.map((r) => (
-          <ListItem key={r.id}>
-            {`${r.at}${r.by ? ` by account ${r.by}` : ""}: ${r.outcome === "imported" ? `imported ${r.count} items` : `failed (${r.error ?? "no reason recorded"})`}; ` +
-              `${r.diff.added.length} added, ${r.diff.changed.length} changed, ${r.diff.removed.length} removed` +
-              `${r.diff.changed.length ? ` (changed: ${tags(r.diff.changed)})` : ""}; plant ${short(r.oldHash)} to ${short(r.newHash)}`}
-          </ListItem>
-        ))}
-      </List>
+    <Stack space="space.100">
+      {s.imports.map((r) => (
+        <Box key={r.id} padding="space.100" backgroundColor="color.background.neutral.subtle">
+          <Stack space="space.050">
+            <Inline space="space.100" alignBlock="center" shouldWrap>
+              <Lozenge appearance={r.outcome === "imported" ? "success" : "removed"} isBold={r.outcome !== "imported"}>
+                {r.outcome === "imported" ? "IMPORTED" : "FAILED"}
+              </Lozenge>
+              <Text>
+                <Strong>{r.outcome === "imported" ? `${r.count} items` : plainError(r.error ?? "No reason was recorded.")}</Strong>
+              </Text>
+              <Text>{`${utc(r.at)}${r.by ? ` · by account ${r.by}` : ""}`}</Text>
+            </Inline>
+            <Inline space="space.100" alignBlock="center" shouldWrap>
+              <Lozenge appearance="success">{`${r.diff.added.length} added`}</Lozenge>
+              <Lozenge appearance="moved">{`${r.diff.changed.length} changed`}</Lozenge>
+              <Lozenge appearance="removed">{`${r.diff.removed.length} removed`}</Lozenge>
+            </Inline>
+            {r.diff.changed.length ? <Text>{`Changed: ${tags(r.diff.changed)}`}</Text> : null}
+            <Text>{`Plant data #${short(r.oldHash)} to #${short(r.newHash)}`}</Text>
+          </Stack>
+        </Box>
+      ))}
     </Stack>
   );
 }
@@ -131,15 +167,17 @@ function Register() {
 
   const refresh = () => invoke("registerStatus").then((s) => setStatus(s as Status));
   // A refused call (not a Jira administrator, or Jira could not say) must not leave the page spinning.
-  useEffect(() => {
-    refresh().catch((err: unknown) => setLoadError(err instanceof Error ? err.message : String(err)));
-  }, []);
+  const firstLoad = () => {
+    setLoadError(undefined);
+    refresh().catch((err: unknown) => setLoadError(plainError(err)));
+  };
+  useEffect(firstLoad, []);
 
   // A call that fails (an error, or Forge's time limit on a large register) must
   // never leave the button spinning or the old status on screen: say so, and
   // read the status again, which shows a register left refusing checks.
   const failed = (what: string, err: unknown) =>
-    setFailure([{ line: 0, message: `${what} did not finish: ${err instanceof Error ? err.message : String(err)}` }]);
+    setFailure([{ line: 0, message: `${what} did not finish: ${plainError(err)}` }]);
 
   const check = async () => {
     setBusy("check");
@@ -180,7 +218,7 @@ function Register() {
       const r = (await invoke("registerExport")) as { csv?: string; error?: string };
       setExported(r.csv ?? `Could not read the register: ${r.error}`);
     } catch (err) {
-      setExported(`Could not read the register: ${err instanceof Error ? err.message : String(err)}`);
+      setExported(`Could not read the register: ${plainError(err)}`);
     } finally {
       setBusy(undefined);
     }
@@ -191,21 +229,26 @@ function Register() {
 
   return (
     <Stack space="space.200">
-      <Heading as="h2">Margin equipment register</Heading>
+      <Heading size="large">Margin equipment register</Heading>
       <Text>
         The design data every check runs against. Keep it current by exporting your equipment register (or editing the one below) as CSV with the columns
         tag, kind, name, field, value, unit, source, ref: one row per value. Whoever owns the plant's design data (usually process safety or document
         control) imports it here after each change to the register.
       </Text>
+      <Heading size="small">Register in use</Heading>
       {status ? (
         <StatusBox s={status} />
       ) : loadError ? (
-        <SectionMessage appearance="error" title="The register could not be shown">
-          <Text>{loadError}</Text>
-        </SectionMessage>
+        <Failure
+          title="The register could not be shown"
+          reason={loadError}
+          next="This page is for Jira administrators. If you are one, try again; the register itself is unchanged."
+          onRetry={firstLoad}
+        />
       ) : (
-        <Spinner />
+        <Loading text="Reading the register in use..." />
       )}
+      <Heading size="small">Check and import a register</Heading>
       <TextArea name="csv" placeholder="tag,kind,name,field,value,unit,source,ref" value={csv} onChange={(e) => setCsv(e.target.value)} />
       <ButtonGroup>
         <LoadingButton appearance="primary" isLoading={busy === "check"} isDisabled={!csv.trim()} onClick={check}>
@@ -223,6 +266,14 @@ function Register() {
           Show the register in use as CSV
         </LoadingButton>
       </ButtonGroup>
+      {exported && <CodeBlock language="text" text={exported} />}
+      {exported && (
+        <Inline>
+          <Button appearance="subtle" onClick={() => setExported(undefined)}>
+            Hide the CSV
+          </Button>
+        </Inline>
+      )}
       {done && (
         <SectionMessage appearance="success" title="Imported">
           <Text>{done}</Text>
@@ -268,12 +319,13 @@ function Register() {
           </Stack>
         </SectionMessage>
       )}
-      {status && <History s={status} />}
-      {exported && <CodeBlock language="text" text={exported} />}
-      {exported && (
-        <Button appearance="subtle" onClick={() => setExported(undefined)}>
-          Hide
-        </Button>
+      <Heading size="small">Import history</Heading>
+      {status ? (
+        <History s={status} onRetry={() => refresh().catch((err: unknown) => setLoadError(plainError(err)))} />
+      ) : loadError ? (
+        <Note text="Shown once the register in use can be read." />
+      ) : (
+        <Loading text="Reading the import history..." />
       )}
     </Stack>
   );

@@ -26,7 +26,6 @@ import {
   RadioGroup,
   SectionMessage,
   Select,
-  Spinner,
   Stack,
   Strong,
   Text,
@@ -35,8 +34,8 @@ import {
 } from "@forge/react";
 import { events, invoke } from "@forge/bridge";
 import { gauge } from "./gauge";
-
-type Status = "PASS" | "BLOCK" | "NEEDS_MOC" | "NEEDS_DATA";
+import { approvalText, plainError, utc, type Status } from "./look";
+import { Failure, Loading, NumberHelp, StatusLozenge } from "./parts";
 
 interface Assessment {
   status: Status;
@@ -157,13 +156,6 @@ interface ReplayResult {
   plantChangedSince?: boolean;
 }
 
-const APPEARANCE: Record<Status, "success" | "removed" | "moved" | "inprogress"> = {
-  PASS: "success",
-  BLOCK: "removed",
-  NEEDS_DATA: "moved",
-  NEEDS_MOC: "inprogress",
-};
-
 const CHECK_NAMES: Record<string, string> = {
   C1: "Replacement in kind",
   C2: "Pump shutoff pressure",
@@ -219,10 +211,10 @@ const ChangeForm = ({
     setError(undefined);
     try {
       const r = (await invoke("saveChange", { proposal: p })) as PanelData;
-      if (r.error) setError(r.error);
+      if (r.error) setError(plainError(r.error));
       else onSaved(r);
     } catch (e) {
-      setError(String(e));
+      setError(`The change could not be saved: ${plainError(e)}`);
     } finally {
       setSaving(false);
     }
@@ -231,6 +223,14 @@ const ChangeForm = ({
   return (
     <Stack space="space.150">
       <Heading size="small">Proposed change</Heading>
+      {equipment.length === 0 ? (
+        <SectionMessage appearance="warning" title="No equipment to choose from">
+          <Text>
+            Margin checks a change against the plant's equipment register, and it could not read any equipment. A Jira administrator can import the
+            register at Jira settings, Apps, Margin equipment register; until then a change cannot be checked.
+          </Text>
+        </SectionMessage>
+      ) : null}
       <Box>
         <Label labelFor="margin-asset">Equipment</Label>
         <Select
@@ -240,6 +240,7 @@ const ChangeForm = ({
           onChange={(o: { value: string } | null) => set("assetTag", o?.value)}
           placeholder="Choose the equipment being changed"
         />
+        {equipment.length > 0 ? <HelperMessage>{`${equipment.length} items in the equipment register`}</HelperMessage> : null}
       </Box>
       <Box>
         <Label labelFor="margin-type">Type</Label>
@@ -278,12 +279,10 @@ const ChangeForm = ({
         />
       </Box>
       {error ? (
-        <SectionMessage appearance="warning">
-          <Text>{error}</Text>
-        </SectionMessage>
+        <Failure appearance="warning" title="Not saved" reason={error} next="Your entries are still here: correct them and save again." />
       ) : null}
       <ButtonGroup>
-        <LoadingButton appearance="primary" isLoading={saving} onClick={save}>
+        <LoadingButton appearance="primary" isLoading={saving} isDisabled={equipment.length === 0} onClick={save}>
           Save and check
         </LoadingButton>
         {onCancel ? (
@@ -307,8 +306,6 @@ const SURFACES: Record<string, string> = {
   explain_verdict: "Rovo / MCP explain",
   "moc-package": "MOC package",
 };
-
-const utc = (iso?: string) => (typeof iso === "string" && iso.length >= 16 ? `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC` : "at an unknown time");
 
 const limitText = (l: LimitLine) =>
   `${l.checkId}: ${l.value.toFixed(2)} ${l.unit} vs ${l.name} ${l.limit.toFixed(2)} ${l.unit}${l.exceeded ? " (exceeded)" : ""}`;
@@ -402,7 +399,7 @@ const CheckMaths = ({ c }: { c: Assessment["checks"][number] }) => {
     <Box>
       <Inline space="space.100" alignBlock="center">
         <Heading size="xsmall">{`${c.checkId} · ${CHECK_NAMES[c.checkId] ?? c.checkId}`}</Heading>
-        <Lozenge appearance={APPEARANCE[c.status]}>{c.status}</Lozenge>
+        <StatusLozenge status={c.status} />
         {c.estimate ? <Lozenge>estimate</Lozenge> : null}
       </Inline>
       <List type="ordered">
@@ -446,7 +443,7 @@ const MocPackage = ({ known, onWritten }: { known?: PackageRef | null; onWritten
       setResult(r);
       if (!r.error) onWritten();
     } catch (e) {
-      setResult({ error: String(e) } as PackageResult);
+      setResult({ error: `The MOC package could not be written: ${plainError(e)}` } as PackageResult);
     } finally {
       setWriting(false);
     }
@@ -477,9 +474,12 @@ const MocPackage = ({ known, onWritten }: { known?: PackageRef | null; onWritten
         </SectionMessage>
       ) : null}
       {result?.error ? (
-        <SectionMessage appearance="error" title="The MOC package was not written">
-          <Text>{result.error}</Text>
-        </SectionMessage>
+        <Failure
+          title="The MOC package was not written"
+          reason={plainError(result.error)}
+          next="The verdict and its history are unaffected. Try again; if Confluence keeps refusing, check that the plant space exists and the app can write to it."
+          onRetry={write}
+        />
       ) : null}
       {result && !result.error ? (
         <SectionMessage appearance="success" title={result.outcome === "created" ? "MOC package written" : `MOC package updated${result.version ? ` (version ${result.version})` : ""}`}>
@@ -534,24 +534,29 @@ const Verdict = ({
           <Text>{data.notice.text}</Text>
         </SectionMessage>
       ) : null}
-      <Inline space="space.100" alignBlock="center">
-        <Lozenge appearance={APPEARANCE[a.status]} isBold>
-          {a.status}
-        </Lozenge>
-        <Text>
-          <Strong>{a.allowed ? "Approval may proceed" : "Approval is refused"}</Strong>
-        </Text>
-      </Inline>
-      <Text>{a.headline}</Text>
+      <Stack space="space.050">
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <StatusLozenge status={a.status} />
+          <Text>
+            <Strong>{sentence(approvalText(a.allowed))}</Strong>
+          </Text>
+        </Inline>
+        <Text>{a.headline}</Text>
+      </Stack>
       {data.next ? (
         <Text>
           <Strong>Next: </Strong>
           {data.next}
         </Text>
       ) : null}
-      {a.limits.map((l) => (
-        <LimitGauge key={`${l.checkId}-${l.name}`} l={l} />
-      ))}
+      {a.limits.length > 0 ? (
+        <Stack space="space.150">
+          {a.limits.map((l) => (
+            <LimitGauge key={`${l.checkId}-${l.name}`} l={l} />
+          ))}
+          <NumberHelp limits={a.limits} initiallyOpen={mode === "panel"} />
+        </Stack>
+      ) : null}
       <ButtonGroup>
         <Button appearance="default" onClick={onEdit}>
           Edit change
@@ -573,11 +578,7 @@ const Verdict = ({
 
 const ReplayAnswer = ({ r }: { r: ReplayResult }) => {
   if (r.error) {
-    return (
-      <SectionMessage appearance="warning">
-        <Text>{r.error}</Text>
-      </SectionMessage>
-    );
+    return <Failure appearance="warning" title="Replay could not run" reason={plainError(r.error)} next="The record itself is unchanged. Try Replay again." />;
   }
   const today = r.today!;
   return (
@@ -609,7 +610,7 @@ const HistoryEntry = ({ h }: { h: HistoryRow }) => {
     try {
       setResult((await invoke("replay", { id: h.id })) as ReplayResult);
     } catch (e) {
-      setResult({ error: String(e) });
+      setResult({ error: plainError(e) });
     } finally {
       setReplaying(false);
     }
@@ -622,9 +623,7 @@ const HistoryEntry = ({ h }: { h: HistoryRow }) => {
     <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
       <Stack space="space.050">
         <Inline space="space.100" alignBlock="center" shouldWrap>
-          <Lozenge appearance={APPEARANCE[h.status]} isBold>
-            {h.status}
-          </Lozenge>
+          <StatusLozenge status={h.status} />
           <Text>
             <Strong>{what}</Strong>
           </Text>
@@ -649,9 +648,13 @@ const HistoryEntry = ({ h }: { h: HistoryRow }) => {
         {maths
           ? h.checks.map((c) => (
               <Box key={c.checkId}>
-                <Text>
-                  <Strong>{`${c.checkId} ${c.status}${c.estimate ? " (estimate)" : ""}`}</Strong>
-                </Text>
+                <Inline space="space.100" alignBlock="center">
+                  <Text>
+                    <Strong>{`${c.checkId} · ${CHECK_NAMES[c.checkId] ?? c.checkId}`}</Strong>
+                  </Text>
+                  <StatusLozenge status={c.status} />
+                  {c.estimate ? <Lozenge>estimate</Lozenge> : null}
+                </Inline>
                 <List type="ordered">
                   {c.arithmetic.map((line, i) => (
                     <ListItem key={i}>{line}</ListItem>
@@ -673,7 +676,17 @@ const History = ({ rows, mode }: { rows: HistoryRow[]; mode: Mode }) => {
   return (
     <Stack space="space.100">
       <Heading size="small">{`Verdict history (${rows.length})`}</Heading>
-      {rows.length === 0 ? <Text>No check recorded yet. Every check of this item is kept here, newest first.</Text> : null}
+      <Text>
+        The audit trail: every check of this item, newest first, with who ran it, the change, the plant data and the engine it used. Replay re-runs a record
+        to prove it.
+      </Text>
+      {rows.length === 0 ? (
+        <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
+          <Text>
+            No check recorded yet. The first save, re-check or workflow transition on this item starts the trail.
+          </Text>
+        </Box>
+      ) : null}
       {shown.map((h) => (
         <HistoryEntry key={h.id} h={h} />
       ))}
@@ -736,22 +749,34 @@ const GraphRow = ({ i }: { i: GraphItem }) => (
  */
 const EquipmentHistory = ({ tag }: { tag?: string }) => {
   const [h, setH] = useState<GraphHistory | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     setH(null);
     invoke("equipmentHistory", { tag }).then(
       (r) => setH(r as GraphHistory),
-      (e: unknown) => setH({ error: String(e) }),
+      (e: unknown) => setH({ error: plainError(e) }),
     );
-  }, [tag]);
+  }, [tag, attempt]);
   const title = `Equipment history${tag ? ` · ${tag}` : ""}`;
-  if (!h) return <Spinner label="Reading the equipment history from the Teamwork Graph" />;
+  if (!h) {
+    return (
+      <Stack space="space.100">
+        <Heading size="small">{title}</Heading>
+        <Loading text="Reading the equipment history from the Teamwork Graph..." />
+      </Stack>
+    );
+  }
   if (h.error) {
     return (
       <Stack space="space.100">
         <Heading size="small">{title}</Heading>
-        <SectionMessage appearance="warning">
-          <Text>{h.error}</Text>
-        </SectionMessage>
+        <Failure
+          appearance="warning"
+          title="The equipment history could not be read"
+          reason={plainError(h.error)}
+          next="The verdict above does not depend on it."
+          onRetry={() => setAttempt((n) => n + 1)}
+        />
       </Stack>
     );
   }
@@ -767,12 +792,14 @@ const EquipmentHistory = ({ tag }: { tag?: string }) => {
       {failed.length > 0 ? (
         <SectionMessage appearance="warning" title={empty ? "The equipment history could not be read" : "Part of the equipment history could not be read"}>
           {failed.map((f) => (
-            <Text key={f.query}>{`${f.query}: ${f.message}`}</Text>
+            <Text key={f.query}>{`${f.query}: ${plainError(f.message)}`}</Text>
           ))}
         </SectionMessage>
       ) : null}
       {empty && failed.length === 0 ? (
-        <Text>{`Nothing recorded yet${tag ? ` for ${tag}` : ""}: no linked work items, incidents or pages. Link an incident or a datasheet to this item and it appears here.`}</Text>
+        <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
+          <Text>{`Nothing recorded yet${tag ? ` for ${tag}` : ""}: no linked work items, incidents or pages. Link an incident or a datasheet to this item and it appears here.`}</Text>
+        </Box>
       ) : null}
       {incidents.length > 0 ? (
         <Stack space="space.050">
@@ -824,6 +851,8 @@ const EquipmentHistory = ({ tag }: { tag?: string }) => {
 
 type Mode = "panel" | "context";
 
+const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
 export const Margin = ({ mode }: { mode: Mode }) => {
   const [data, setData] = useState<PanelData | null>(null);
   const [editing, setEditing] = useState(false);
@@ -832,7 +861,7 @@ export const Margin = ({ mode }: { mode: Mode }) => {
   const load = () =>
     invoke("getPanel").then(
       (r) => setData(r as PanelData),
-      (e: unknown) => setData({ error: String(e) }),
+      (e: unknown) => setData({ error: `The check could not run: ${plainError(e)}` }),
     );
   useEffect(() => {
     load();
@@ -845,12 +874,18 @@ export const Margin = ({ mode }: { mode: Mode }) => {
     };
   }, []);
 
-  if (!data) return <Spinner label="Running the checks" />;
+  if (!data) return <Loading text="Running the design-limit checks..." />;
   if (data.error) {
     return (
-      <SectionMessage appearance="warning">
-        <Text>{data.error}</Text>
-      </SectionMessage>
+      <Failure
+        title="Margin could not check this work item"
+        reason={plainError(data.error)}
+        next="Nothing was recorded and no approval was changed. Try again; if it keeps failing, a Jira administrator can find the full error in the app's logs."
+        onRetry={() => {
+          setData(null);
+          load();
+        }}
+      />
     );
   }
   const equipment = data.equipment ?? [];
@@ -862,14 +897,16 @@ export const Margin = ({ mode }: { mode: Mode }) => {
     setRechecking(true);
     try {
       const r = (await invoke("recheck")) as PanelData;
-      setData(r.error ? { ...data, warnings: [r.error] } : { ...data, ...r });
+      setData(r.error ? { ...data, warnings: [plainError(r.error)] } : { ...data, ...r });
+    } catch (e) {
+      setData({ ...data, warnings: [`The re-check could not run: ${plainError(e)}. The verdict shown is the last one computed.`] });
     } finally {
       setRechecking(false);
     }
   };
   const warnings = (data.warnings ?? []).map((w, i) => (
     <SectionMessage key={i} appearance="warning">
-      <Text>{w}</Text>
+      <Text>{plainError(w)}</Text>
     </SectionMessage>
   ));
   const history = <History rows={data.history ?? []} mode={mode} />;
@@ -884,7 +921,9 @@ export const Margin = ({ mode }: { mode: Mode }) => {
       <Stack space="space.200">
         <EmptyState
           header="No plant change recorded"
-          description="Describe the change on this work item. Margin checks it against the design limits of the equipment it affects before anyone can approve it."
+          description={`Describe the change on this work item. Margin checks it against the design limits of the equipment it affects, from ${
+            equipment.length ? `the ${equipment.length}-item equipment register` : "the equipment register"
+          }, before anyone can approve it.`}
           primaryAction={
             <Button appearance="primary" onClick={() => setEditing(true)}>
               Propose a change
@@ -892,7 +931,7 @@ export const Margin = ({ mode }: { mode: Mode }) => {
           }
         />
         {warnings}
-        {(data.history ?? []).length > 0 ? history : null}
+        {history}
         <EquipmentHistory />
       </Stack>
     );
