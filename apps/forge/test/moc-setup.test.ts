@@ -25,7 +25,7 @@ vi.mock("../backend/records.ts", () => ({ seedRecords: vi.fn() }));
 
 import { MOC_SCHEME_NAME, MOC_STATUSES, MOC_WORKFLOW_NAME, mocCreateBody } from "../backend/core/mocWorkflow.ts";
 import type { StatusRead, WfRead } from "../backend/core/workflow.ts";
-import { ensureMocWorkflow } from "../backend/mocSetup.ts";
+import { assignMocWorkflow, deps, ensureMocWorkflow } from "../backend/mocSetup.ts";
 
 const project = { id: "10202", key: "MOC", issueTypes: [{ id: "10001", name: "Task", subtask: false }, { id: "10003", name: "Bug", subtask: false }] };
 const TEMPLATE = "Software Simplified Workflow for Project MOC";
@@ -120,6 +120,7 @@ const posts = (p: string) => h.calls.filter((c) => c.method === "POST" && c.path
 
 beforeEach(() => {
   h.calls.length = 0;
+  deps.sleep = async () => {};
 });
 
 describe("ensureMocWorkflow", () => {
@@ -141,5 +142,83 @@ describe("ensureMocWorkflow", () => {
     expect(await ensureMocWorkflow()).toEqual([`${MOC_WORKFLOW_NAME}: exists, reused`]);
     expect(posts("/rest/api/3/workflows/create")).toHaveLength(0);
     expect(h.calls.some((c) => c.path.startsWith("/rest/api/3/statuses"))).toBe(false);
+  });
+});
+
+describe("assignMocWorkflow", () => {
+  it("moves the template project's change type onto the MOC workflow, keeping every other type's workflow", async () => {
+    const s = site();
+    s.workflows.set(MOC_WORKFLOW_NAME, mocRead());
+    s.schemes[0]!.issueTypeMappings = { "10003": TEMPLATE };
+    const lines = await assignMocWorkflow(project, "10001");
+
+    const created = posts("/rest/api/3/workflowscheme");
+    expect(created).toHaveLength(1);
+    expect(created[0]!.body).toMatchObject({
+      name: MOC_SCHEME_NAME,
+      defaultWorkflow: TEMPLATE,
+      issueTypeMappings: { "10003": TEMPLATE, "10001": MOC_WORKFLOW_NAME },
+    });
+    const sw = posts("/rest/api/3/workflowscheme/project/switch");
+    expect(sw).toHaveLength(1);
+    expect(sw[0]!.accept).toEqual([303]);
+    // To Do → Draft (10100), In Progress → Technical review (10101), Done → Approved (10103).
+    expect(sw[0]!.body).toEqual({
+      projectId: "10202",
+      targetSchemeId: "10600",
+      mappingsByIssueTypeOverride: [
+        {
+          issueTypeId: "10001",
+          statusMappings: [
+            { oldStatusId: "10000", newStatusId: "10100" },
+            { oldStatusId: "3", newStatusId: "10101" },
+            { oldStatusId: "10001", newStatusId: "10103" },
+          ],
+        },
+      ],
+    });
+    expect(lines).toEqual([`${MOC_SCHEME_NAME}: created (id 10600)`, "project MOC: switch complete (task task-1)"]);
+  });
+
+  it("does nothing when the project is already on the MOC scheme", async () => {
+    const s = site();
+    s.schemes.push({ id: 10600, name: MOC_SCHEME_NAME, defaultWorkflow: TEMPLATE, issueTypeMappings: { "10001": MOC_WORKFLOW_NAME } });
+    s.projectScheme = 10600;
+    expect(await assignMocWorkflow(project, "10001")).toEqual([`project MOC already uses ${MOC_SCHEME_NAME}`]);
+    expect(h.calls.filter((c) => c.method === "POST")).toHaveLength(0);
+  });
+
+  it("leaves a project whose workflow someone has shaped exactly as it is", async () => {
+    const s = site();
+    const shaped = { ...templateStatuses[1]!, name: "Awaiting sign-off" };
+    s.workflows.set(TEMPLATE, { wf: templateWf, statuses: [templateStatuses[0]!, shaped, templateStatuses[2]!] });
+    const lines = await assignMocWorkflow(project, "10001");
+    expect(lines[0]).toMatch(/has its own workflow .*Awaiting sign-off.*left as it is/);
+    expect(posts("/rest/api/3/workflowscheme")).toHaveLength(0);
+    expect(posts("/rest/api/3/workflowscheme/project/switch")).toHaveLength(0);
+  });
+
+  it("reuses the MOC scheme from an earlier run that did not finish the switch", async () => {
+    const s = site();
+    s.workflows.set(MOC_WORKFLOW_NAME, mocRead());
+    s.schemes.push({ id: 10600, name: MOC_SCHEME_NAME, defaultWorkflow: TEMPLATE, issueTypeMappings: { "10001": MOC_WORKFLOW_NAME } });
+    const lines = await assignMocWorkflow(project, "10001");
+    expect(posts("/rest/api/3/workflowscheme")).toHaveLength(0);
+    expect(posts("/rest/api/3/workflowscheme/project/switch")).toHaveLength(1);
+    expect(lines[0]).toBe(`${MOC_SCHEME_NAME}: exists (id 10600), reused`);
+  });
+
+  it("says so when Jira's switch fails, with Jira's message", async () => {
+    const s = site({ taskStates: ["RUNNING", "FAILED"] });
+    s.workflows.set(MOC_WORKFLOW_NAME, mocRead());
+    await expect(assignMocWorkflow(project, "10001")).rejects.toThrow(/switch FAILED \(task task-1\): status mapping missing/);
+  });
+
+  it("stops waiting after a bounded number of polls and leaves the switch to Jira", async () => {
+    const s = site({ taskStates: Array(20).fill("RUNNING") });
+    s.workflows.set(MOC_WORKFLOW_NAME, mocRead());
+    const lines = await assignMocWorkflow(project, "10001");
+    expect(lines.at(-1)).toMatch(/still running \(task task-1, RUNNING\)/);
+    expect(h.calls.filter((c) => c.path === "/rest/api/3/task/task-1")).toHaveLength(8);
   });
 });
