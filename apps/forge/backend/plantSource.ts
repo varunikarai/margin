@@ -48,6 +48,21 @@ function interruptedSeed(state: RegisterState | undefined, now: Date): boolean {
   return state?.status === "importing" && state.how === "seed" && now.getTime() - Date.parse(state.at) > SEED_STALE_MS;
 }
 
+/**
+ * Whether the bundled plant may be written into the register: "fill" an empty
+ * one, "redo" a seed that was cut off, or "no". Only a register no import has
+ * claimed is seeded: no marker and an empty table, a stale cut-off seed, or a
+ * table emptied after a finished seed. An import marker, finished or not,
+ * always means no, so a check that lands between an import's DELETE and its
+ * first INSERT refuses instead of refilling the demo plant over the import.
+ */
+function seedNeeded(state: RegisterState | undefined, empty: boolean, now: Date): "fill" | "redo" | "no" {
+  if (interruptedSeed(state, now)) return "redo";
+  if (!empty) return "no";
+  if (state === undefined) return "fill";
+  return state.how === "seed" && state.status === "ready" ? "fill" : "no";
+}
+
 export class RegisterUnavailableError extends Error {
   override name = "RegisterUnavailableError";
 }
@@ -89,12 +104,12 @@ async function readRows(): Promise<PlantRow[]> {
  */
 export async function seedPlantIfEmpty(now = new Date()): Promise<number> {
   await ensurePlantSchema();
-  const redo = interruptedSeed(await registerState(), now);
-  if ((await readRows()).length > 0 && !redo) return 0;
+  const need = seedNeeded(await registerState(), (await readRows()).length === 0, now);
+  if (need === "no") return 0;
   const items = loadPlant();
   const at = now.toISOString();
   await kvs.set(REGISTER_STATE_KEY, { status: "importing", at, how: "seed" } satisfies RegisterState);
-  if (redo) await sql.executeRaw(DELETE_ALL);
+  if (need === "redo") await sql.executeRaw(DELETE_ALL);
   for (const [i, e] of items.entries()) {
     await sql.prepare(INSERT_ITEM).bindParams(...toParams(e, i)).execute();
   }
@@ -134,17 +149,17 @@ export async function getPlant(now = new Date()): Promise<Equipment[]> {
   if (plantSource() === "bundled") return loadPlant();
   await ensurePlantSchema();
   let rows = await readRows();
-  if (rows.length === 0 || interruptedSeed(await registerState(), now)) {
+  if (seedNeeded(await registerState(), rows.length === 0, now) !== "no") {
     await seedPlantIfEmpty(now);
     rows = await readRows();
   }
-  if (rows.length === 0) throw new Error("the Forge SQL equipment register is empty");
-  const items = fromRows(rows);
   const state = await registerState();
   if (state?.status === "importing") {
     const what = state.how === "seed" ? "filled from the bundled plant" : "replaced";
     throw new RegisterUnavailableError(`the equipment register is being ${what} (started ${state.at}); checks refuse until it finishes`);
   }
+  if (rows.length === 0) throw new Error("the Forge SQL equipment register is empty");
+  const items = fromRows(rows);
   if (state?.hash && hashOf(items) !== state.hash) {
     throw new RegisterUnavailableError("the equipment register no longer matches its last import or seed; import it again before checking");
   }

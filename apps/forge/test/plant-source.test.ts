@@ -187,6 +187,32 @@ describe("plant source", () => {
     expect(await getPlant()).toEqual(next);
   });
 
+  it("refuses, and does not refill the demo plant, when a check lands between an import's DELETE and its first INSERT", async () => {
+    process.env["MARGIN_PLANT_SOURCE"] = "sql";
+    await seedPlantIfEmpty();
+    const marker = { status: "importing", at: "2026-12-05T10:00:00.000Z", by: "user-1", how: "import" };
+    store.set(REGISTER_STATE_KEY, marker);
+    table.length = 0;
+    await expect(getPlant(new Date("2026-12-05T10:00:00.050Z"))).rejects.toThrow(/being replaced/);
+    // An import is never reverted to the demo plant, however old its marker.
+    await expect(getPlant(new Date(Date.parse(marker.at) + 2 * SEED_STALE_MS))).rejects.toThrow(/being replaced/);
+    expect(await seedPlantIfEmpty(new Date(Date.parse(marker.at) + 2 * SEED_STALE_MS))).toBe(0);
+    expect(await registerState()).toEqual(marker);
+    expect(table).toHaveLength(0);
+  });
+
+  it("does not refill an emptied register that held a finished import, but does one that held the seed", async () => {
+    process.env["MARGIN_PLANT_SOURCE"] = "sql";
+    await seedPlantIfEmpty();
+    table.length = 0;
+    expect(await getPlant()).toEqual(loadPlant());
+    await replacePlant(loadPlant().slice(0, 10), "user-1");
+    table.length = 0;
+    await expect(getPlant()).rejects.toThrow(/empty/);
+    expect(table).toHaveLength(0);
+    expect((await registerState())!.how).toBe("import");
+  });
+
   it("throws on an SQL failure instead of falling back to the bundled plant", async () => {
     process.env["MARGIN_PLANT_SOURCE"] = "sql";
     await seedPlantIfEmpty();
