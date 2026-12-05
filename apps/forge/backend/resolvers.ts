@@ -161,8 +161,9 @@ async function packageRef(key: string): Promise<PackageRef | null> {
 
 /** Validate a proposal, store it on the work item as the user, record and return the new verdict. */
 export async function saveChange(key: string, proposal: ProposalInput, context: unknown = {}) {
-  const raw = buildChange(proposal);
+  let raw: Record<string, unknown>;
   try {
+    raw = buildChange(proposal);
     parseChange(key, raw);
   } catch (err) {
     if (err instanceof ChangeDataError) return { error: message(err) };

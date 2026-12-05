@@ -8,6 +8,7 @@
  */
 
 import type { Equipment } from "@margin/engine";
+import { ChangeDataError } from "./change.ts";
 
 export interface ProposalInput {
   assetTag?: string;
@@ -24,10 +25,15 @@ export interface ProposalInput {
   tripHighHighBarg?: number | string;
   setPressureBarg?: number | string;
   designPressureBarg?: number | string;
+  /** "yes" or "no" (or true / false): can the line section now be closed in while liquid-full? */
+  canBeBlockedIn?: boolean | string;
+  blockedInPressureBarg?: number | string;
+  maxTemperatureC?: number | string;
 }
 
 const PUMP = ["pump"] as const;
 const PROTECTED = ["vessel", "exchanger", "line"] as const;
+const LINE = ["line"] as const;
 
 /**
  * Form field → engine field, unit, the source a value typed here has, and the
@@ -44,7 +50,22 @@ export const PROPOSAL_FIELDS = [
   { key: "tripHighHighBarg", field: "tripHighHigh", unit: "barg", source: "USER", label: "High-high trip, PAHH (barg)", kinds: PROTECTED },
   { key: "designPressureBarg", field: "designPressure", unit: "barg", source: "USER", label: "Design pressure (barg)", kinds: PROTECTED },
   { key: "setPressureBarg", field: "setPressure", unit: "barg", source: "USER", label: "Relief valve set pressure (barg)", kinds: ["psv"] as const },
+  { key: "blockedInPressureBarg", field: "blockedInPressure", unit: "barg", source: "USER", label: "Pressure when closed in (barg)", kinds: LINE },
+  { key: "maxTemperatureC", field: "maxTemperature", unit: "degC", source: "USER", label: "Highest liquid temperature (°C)", kinds: LINE },
 ] as const;
+
+/** The one yes/no field (C6): whether a line section can now be closed in at both ends while liquid-full. */
+export const BLOCKABLE_FIELD = { key: "canBeBlockedIn", field: "canBeBlockedIn", label: "Can be closed in at both ends", kinds: LINE } as const;
+
+/** "yes" / "no" / true / false → boolean; blank → undefined; anything else is refused, not guessed. */
+function yesNo(x: unknown): boolean | undefined {
+  if (blank(x)) return undefined;
+  if (x === true || x === false) return x;
+  const t = String(x).trim().toLowerCase();
+  if (t === "yes" || t === "true") return true;
+  if (t === "no" || t === "false") return false;
+  throw new ChangeDataError(`${BLOCKABLE_FIELD.label}: answer yes or no, not ${JSON.stringify(x)}`);
+}
 
 /** Numbers may arrive as numeric strings (forms, Rovo). Anything else is left for the parser to reject. */
 function num(x: unknown): unknown {
@@ -63,6 +84,8 @@ export function buildChange(input: ProposalInput): Record<string, unknown> {
     if (blank(v)) continue;
     newSpec[f.field] = { value: num(v), unit: f.unit, source: f.source };
   }
+  const blockable = yesNo(input.canBeBlockedIn);
+  if (blockable !== undefined) newSpec[BLOCKABLE_FIELD.field] = blockable;
   // A description is administrative: recorded with the change, never a design value.
   if (!blank(input.description)) newSpec["notes"] = String(input.description).trim();
   const change: Record<string, unknown> = {
@@ -90,6 +113,8 @@ export function equipmentOptions(plant: Equipment[]): EquipmentOption[] {
       const m = e.design[f.field];
       if (m) current[f.key] = `${m.value} ${m.unit}`;
     }
+    const b = e.design[BLOCKABLE_FIELD.field] as unknown;
+    if (typeof b === "boolean") current[BLOCKABLE_FIELD.key] = b ? "yes" : "no";
     return { tag: e.tag, kind: e.kind, label: e.name ? `${e.tag} · ${e.name}` : `${e.tag} · ${e.kind}`, current };
   });
 }
@@ -108,5 +133,7 @@ export function proposalFromChange(raw: unknown): ProposalInput {
     const m = spec[f.field] as { value?: unknown } | undefined;
     if (m && typeof m.value === "number") (out as Record<string, unknown>)[f.key] = String(m.value);
   }
+  const b = spec[BLOCKABLE_FIELD.field];
+  if (typeof b === "boolean") out.canBeBlockedIn = b ? "yes" : "no";
   return out;
 }
