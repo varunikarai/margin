@@ -9,10 +9,9 @@ never covered. Jira refuses the change. The same swap on P-102, whose
 exchanger is rated 16 barg, goes through.
 
 > Built for Atlassian Codegeist 2026, Specialized Industries.
-> **Status: in development.** All six checks are in the engine. The Forge app
-> runs on a Jira site with the approval gate, the panel, the verdict history,
-> the MOC package, Rovo and MCP; C6, the 50-item demo plant, the register
-> import and "show the maths" go live with the next deploy.
+> **Status: in development.** All six checks are in the engine, and everything
+> under "What works today" runs on the development Jira site (app version
+> 8.5.0, 2026-12-05).
 
 **Install it:** [apps/forge/INSTALL.md](apps/forge/INSTALL.md). It works on a
 site with no setup: the app creates its project, six demo changes and the
@@ -43,7 +42,8 @@ Screenshots from the development site, 2026-12-05.
   result carries its inputs, units, sources and each arithmetic step.
 - **MOC workflow:** setup creates a management-of-change lifecycle in Jira
   (Draft → Technical review → Hazard review → Approved → Implemented (PSSR)
-  → Closed, OSHA 29 CFR 1910.119(l)) and puts the demo project on it.
+  → Closed: management of change under OSHA 29 CFR 1910.119(l), with the
+  pre-startup safety review of 1910.119(i)) and puts the demo project on it.
 - **Approval gate:** a Jira workflow validator on *Approve* refuses a BLOCK or
   NEEDS_DATA change and shows the arithmetic. It fails closed. On *Close*, a
   temporary change past its approved end (C4) is refused until someone
@@ -55,19 +55,21 @@ Screenshots from the development site, 2026-12-05.
   the formula rests on, enough to redo it by hand. The panel, its collapsed glance, the plant
   explorer and the register page use the same four status lozenges (BLOCK, NEEDS_DATA, NEEDS_MOC,
   PASS), and each says what failed and what to do next, with a retry where one helps, instead of a blank view.
-- **Plant explorer:** one Jira page (Apps → Margin plant explorer) lists every
-  work item in the MOC project with its equipment, change type, the verdict
+- **Plant explorer:** one Jira page (Apps → Margin plant explorer) lists the
+  work items in the MOC project (the newest 200) with its equipment, change type, the verdict
   computed now and whether its approval still holds, filtered to open, refused
   or overdue temporary changes, under a count of verdicts by status. It
   records nothing.
-- **Daily C4 clock:** once a day Margin runs C4 on every open temporary change
-  in the MOC project and flags the overdue ones; the plant explorer and the
+- **Daily C4 clock:** once a day Margin runs C4 on the open temporary changes
+  in the MOC project (the newest 200 open items) and flags the overdue ones; the plant explorer and the
   panel show the flag. It is never recorded as a verdict or an approval.
 - **Your own plant data:** a Jira admin page imports the equipment register as
   CSV (one row per value, checked line by line, all or nothing) into a Forge
   SQL register; the demo plant ships in the same format.
-- **Verdict history:** every run is stored with its inputs and hashes, and can
-  be replayed.
+- **Verdict history:** every run on a work item (validator, panel save or
+  re-check, Rovo or MCP, MOC package) is stored with its inputs and hashes,
+  and can be replayed. The explorer, the glance and the daily clock compute
+  without storing.
 - **MOC package:** one button (or the `draft_moc_package` tool) writes the
   review record for a change to Confluence: the change, the verdict, each
   check's arithmetic, the limits, the equipment history, the hash trail and an
@@ -103,8 +105,8 @@ The physics behind each check, with derivations, assumptions and limits:
 Every check has an author and an independent verifier. The verifier re-derives
 the formula and writes a separate implementation in Python. Both run the same
 vectors in [`test-vectors/`](test-vectors/), and a differential test feeds both
-thousands of random changes. Today C1, C2, C4 and C5 each have their Python
-verifier; C3 and C6 do not have theirs yet. The open questions with each check's author are listed in
+thousands of random changes. All six checks have their Python verifier; C1,
+C3 and C6 still have open questions for their authors, listed in
 [verification/](verification/).
 
 ## Measured
