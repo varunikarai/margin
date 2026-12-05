@@ -195,13 +195,14 @@ def _gap_case(cid: str, tag: str, key: str, value: float) -> dict:
 
 @needs_node
 def test_the_only_known_disagreements_are_the_open_gaps():
-    """G1 and G2 in c3.py. When the engine or the basis settles one, this fails: update both."""
+    """G1 in c3.py. When the engine or the basis settles it, this fails: update both.
+    G2 (a pressure below absolute zero accepted) was fixed in C3-1.2.0: both reject it."""
     g1 = [_gap_case("g1-transmitter", "PT-201", "alarmHigh", 12.5), _gap_case("g1-pump", "P-101", "designPressure", 5.0)]
     g2 = [_gap_case("g2-vacuum", "V-201", "operatingPressureMax", -3.0)]
     ts = engine(g1 + g2)
     for c in g1:
         assert ts[c["id"]].get("missing") and verify(c) is not None
     for c in g2:
-        assert ts[c["id"]]["status"] == "PASS"
+        assert ts[c["id"]].get("rejected")
         with pytest.raises(Rejected):
             verify(c)

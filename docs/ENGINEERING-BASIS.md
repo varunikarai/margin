@@ -203,9 +203,14 @@ that review has to look at.
 <a id="c3"></a>
 ## C3: Setpoint ordering
 
-**Version:** C3-1.1.0 (draft, awaiting verifier sign-off)
+**Version:** C3-1.2.0 (draft, awaiting verifier sign-off)
 
-**Changes:** C3-1.1.0 (2026-12-05): a value proposed on the wrong item (a set
+**Changes:** C3-1.2.0 (2026-12-05): a pressure below absolute zero (a gauge
+value under −1.01325 barg) is rejected as impossible input. Before, an
+operating maximum proposed at −3 barg was compared like any other value and
+the check passed (found by the C3 verifier's differential, gap G2).
+
+C3-1.1.0 (2026-12-05): a value proposed on the wrong item (a set
 pressure on the vessel, or an alarm on its relief valve) used to be ignored
 with a note, and the check passed on the values on record. Through Rovo or MCP
 that let a 30 barg set pressure written on a 14 barg vessel reach approval. It
@@ -253,6 +258,9 @@ Where the values come from:
   a vessel, or a vessel's value proposed on a PSV, is not compared: the
   result is NEEDS_DATA (unless another pair already gives BLOCK), with a note
   saying where it belongs.
+- A value below absolute zero pressure, proposed or on record, is
+  impossible: it is rejected as input, so the change gets NEEDS_DATA and the
+  approval is refused. A full vacuum (0 bara) is accepted.
 
 When the change is to a PSV, every item whose relief basis names that PSV is
 checked, and the worst item decides.
@@ -273,6 +281,7 @@ taken as absent and listed in a note. Two things are required:
 | Any pair of the values on record out of order | **BLOCK**, listing every pair that is, even if another value is missing |
 | Design pressure missing, or the named PSV has no set pressure | **NEEDS_DATA** |
 | A value proposed on the wrong item (set pressure on the vessel, a vessel's value on the PSV) | **NEEDS_DATA**: not compared, propose it on the right item |
+| A value compared below absolute zero pressure | rejected as input: **NEEDS_DATA** for the change |
 | Every pair in order | **PASS**, noting any layer not on record |
 
 **Note only, never a BLOCK:** relief valve makers recommend keeping normal
