@@ -19,6 +19,24 @@ site with no setup: the app creates its project, six demo changes and the
 approval check.
 Privacy: [PRIVACY.md](PRIVACY.md). Help: [SUPPORT.md](SUPPORT.md).
 
+## See it
+The verdict on MOC-13 (P-101, 240 mm → 260 mm impeller), with help for the
+numbers a first-time reader meets:
+
+<img src="docs/img/panel-block.png" alt="Margin panel on MOC-13: BLOCK, approval refused, C2 10.80 barg against E-101's 10.00 barg design pressure, with plain-language help for barg, shutoff pressure and design pressure" width="560">
+
+"Show the maths": every step of the arithmetic, the estimate flagged, and the
+check it hands on to (C5, relief basis):
+
+<img src="docs/img/show-the-maths.png" alt="C1 and C2 arithmetic for MOC-13: H0 = 95 m x (260/240)^2 = 111.493 m, rho g H0 = 9.2968 bar, p_max = 10.7968 barg, exceeded" width="560">
+
+The plant explorer: every change in the project, its verdict computed now,
+its approval state and the overdue temporary ones:
+
+<img src="docs/img/plant-explorer.png" alt="Margin plant explorer filtered to approval refused: MOC-18 NEEDS_DATA, MOC-17 BLOCK and overdue, edited after approval, MOC-13 BLOCK" width="700">
+
+Screenshots from the development site, 2026-12-05.
+
 ## What works today
 - **Engine:** typed physical units (adding a pressure to a length is an
   error), a pure `evaluate(change, plant)` and checks C1 to C6. Every
