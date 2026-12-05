@@ -48,8 +48,8 @@ Open gaps, for the C3 author (pinned in test_c3_differential.py):
   (PT-201's alarm moved above V-201's trip, say) is "does not apply" in the
   engine; the basis's applicability row decides by the values set, not by
   kind, and the wrong-item rule names only vessel and PSV. Here it applies.
-- G2: a proposed pressure below absolute zero (operating max -3 barg) is
-  accepted by the engine and can PASS; here it is rejected as impossible.
+- G2: a proposed pressure below absolute zero (operating max -3 barg) was
+  accepted by the engine and could PASS; fixed in C3-1.2.0, both reject it.
 - A relief basis naming a PSV that is not in the plant is the same as a named
   PSV with no set pressure: NEEDS_DATA.
 - A proposed value that is not a pressure, or below absolute zero, is rejected
@@ -69,7 +69,7 @@ from typing import Any
 
 from quantities import P_ATM, dimension, to_si
 
-FORMULA_VERSION = "C3-1.1.0"
+FORMULA_VERSION = "C3-1.2.0"
 EQUAL_REL = 1e-9
 SIMMER_FRACTION = 0.90
 SEVERITY = {"PASS": 0, "NEEDS_MOC": 1, "NEEDS_DATA": 2, "BLOCK": 3}

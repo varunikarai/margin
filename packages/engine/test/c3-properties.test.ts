@@ -92,6 +92,20 @@ describe("C3 setpoint ordering, properties", () => {
     expect(() => C3.run(touch("V-1", "alarmHigh", 9, "furlong"), plant([5, 6, 7, 8, 9]), { g: m(9.81, "m/s2"), estimateBand: 0.1 })).toThrow(EngineInputError);
   });
 
+  it("rejects a pressure below absolute zero, proposed or on record, and accepts a full vacuum", () => {
+    const cfg = { g: m(9.81, "m/s2"), estimateBand: 0.1 };
+    fc.assert(
+      fc.property(fc.double({ min: -100, max: -1.0133, noNaN: true }), fc.constantFrom(0, 1, 2, 4), (v, k) => {
+        expect(() => C3.run(touch("V-1", KEYS[k]!, v), plant([5, 6, 7, 8, 9]), cfg)).toThrow(EngineInputError);
+      }),
+    );
+    expect(() => C3.run(touch("PSV-1", "setPressure", -2), plant([5, 6, 7, 8, 9]), cfg)).toThrow(EngineInputError);
+    expect(() => C3.run(touch("V-1", "alarmHigh", -0.5, "bara"), plant([5, 6, 7, 8, 9]), cfg)).toThrow(EngineInputError);
+    expect(() => C3.run(touch("V-1", "alarmHigh", 6.5), plant([-3, 6, 7, 8, 9]), cfg)).toThrow(EngineInputError);
+    const vac = C3.run(touch("V-1", "operatingPressureMax", 0, "bara"), plant([5, 6, 7, 8, 9]), cfg);
+    expect(vac.status).toBe("PASS");
+  });
+
   it("does not apply to a pump change or to a change with no setpoint", () => {
     const p = plant([5, 6, 7, 8, 9]);
     expect(C3.appliesTo(touch("V-1", "sealPartNumber", 1), p)).toBe(false);

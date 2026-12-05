@@ -18,7 +18,7 @@ import { EngineInputError, STATUS_SEVERITY } from "../contracts.ts";
 import { type Quantity, DIM, UnitError, fmt, q, sameDim } from "../units.ts";
 
 export const C3_ID = "C3";
-export const C3_VERSION = "C3-1.1.0";
+export const C3_VERSION = "C3-1.2.0";
 export const C3_FORMULA = "operatingPressureMax < alarmHigh < tripHighHigh < setPressure ≤ designPressure";
 
 /** Manufacturer guidance for spring-loaded valves: operating at most ~90% of set (gauge). A note only. */
@@ -70,6 +70,7 @@ function pressure(tag: string, key: string, m: Measured): Quantity {
     throw err;
   }
   if (!sameDim(x.dim, DIM.pressure)) throw new EngineInputError(`${tag}: ${key} must be a pressure, got ${m.unit}`);
+  if (x.si < 0) throw new EngineInputError(`${tag}: ${key} of ${m.value} ${m.unit} is below absolute zero pressure`);
   return x;
 }
 
