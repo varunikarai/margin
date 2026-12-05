@@ -36,11 +36,24 @@ interface State {
   by?: string;
   how: "seed" | "import";
 }
+interface ImportRecord {
+  id: string;
+  at: string;
+  by?: string;
+  outcome: "imported" | "failed";
+  error?: string;
+  oldHash?: string;
+  newHash: string;
+  count: number;
+  diff: Diff;
+}
 interface Status {
   source: "bundled" | "sql";
   count?: number;
   state?: State;
   error?: string;
+  imports?: ImportRecord[];
+  importsError?: string;
 }
 interface Check {
   errors: RegisterError[];
@@ -80,6 +93,28 @@ function StatusBox({ s }: { s: Status }) {
           : "Seeded from the demo plant."}
       </Text>
     </SectionMessage>
+  );
+}
+
+const short = (h?: string) => (h ? h.slice(0, 12) : "unreadable");
+
+function History({ s }: { s: Status }) {
+  if (s.source !== "sql") return null;
+  if (s.importsError) return <Text>{`The import history could not be read: ${s.importsError}`}</Text>;
+  if (!s.imports?.length) return <Text>No imports recorded yet.</Text>;
+  return (
+    <Stack space="space.050">
+      <Heading as="h3">Last imports</Heading>
+      <List type="unordered">
+        {s.imports.map((r) => (
+          <ListItem key={r.id}>
+            {`${r.at}${r.by ? ` by account ${r.by}` : ""}: ${r.outcome === "imported" ? `imported ${r.count} items` : `failed (${r.error ?? "no reason recorded"})`}; ` +
+              `${r.diff.added.length} added, ${r.diff.changed.length} changed, ${r.diff.removed.length} removed` +
+              `${r.diff.changed.length ? ` (changed: ${tags(r.diff.changed)})` : ""}; plant ${short(r.oldHash)} to ${short(r.newHash)}`}
+          </ListItem>
+        ))}
+      </List>
+    </Stack>
   );
 }
 
@@ -123,10 +158,13 @@ function Register() {
     setDone(undefined);
     setFailure(undefined);
     try {
-      const r = (await invoke("registerImport", { csv })) as { errors: RegisterError[]; state?: State };
-      if (r.errors.length) setFailure(r.errors);
+      const r = (await invoke("registerImport", { csv })) as { errors: RegisterError[]; state?: State; historyError?: string };
+      if (r.errors.length) setFailure(r.historyError ? [...r.errors, { line: 0, message: r.historyError }] : r.errors);
       else {
-        setDone(`Imported ${r.state?.count ?? 0} items. Every check from now on runs against this register.`);
+        setDone(
+          `Imported ${r.state?.count ?? 0} items. Every check from now on runs against this register.` +
+            (r.historyError ? ` Warning: ${r.historyError}, so this import is not in the list below.` : ""),
+        );
         setChecked(undefined);
       }
     } catch (err) {
@@ -230,6 +268,7 @@ function Register() {
           </Stack>
         </SectionMessage>
       )}
+      {status && <History s={status} />}
       {exported && <CodeBlock language="text" text={exported} />}
       {exported && (
         <Button appearance="subtle" onClick={() => setExported(undefined)}>

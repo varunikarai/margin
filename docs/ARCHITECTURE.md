@@ -81,6 +81,7 @@ among the checks that apply (BLOCK, then NEEDS_DATA, NEEDS_MOC, PASS).
 | Plant data (default) | `demo-plant/plant.json`, bundled into the app | `demo-plant/build_plant.py` |
 | Plant data (`MARGIN_PLANT_SOURCE=sql`) | Forge SQL table `equipment`, plus a register state in `@forge/kvs` (ready or importing, with the plant hash) | seeded at install; replaced from the admin page's CSV import |
 | Verdict history | Jira app properties: one per run, `margin.run.<key>.<time>.<id>`; each plant data set once under `margin.plant.<sha256>`. Older runs stay readable in the Custom Entity Store entity `verdict` | every engine run on a work item, from either installation (only the app can write it) |
+| Register import history | Jira app properties: one per import, `margin.import.<time>.<id>` (account, time, plant hash before and after, tags added, changed and removed) | the admin page's CSV import (only the app can write it) |
 | MOC package link | Jira app property `margin.package.<key>` | panel button, `draft_moc_package` |
 | MOC package | Confluence page per change, linked from the item | panel button, `draft_moc_package` |
 | Equipment history | read live from the Teamwork Graph, as the viewing user | nothing (seeded demo records at install) |
