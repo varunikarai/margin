@@ -49,14 +49,48 @@ Margin's setup runs once, right after the install, as the app:
    Engineering** (key `PLANT`), linked from each of its work items. What it
    made is recorded on the project (property `margin.records`). The panel's
    *Equipment history* reads these back from the Teamwork Graph.
-4. **Approval check.** It adds the *Margin design-limit check* validator to
-   every transition into a Done status in the project's workflow.
+4. **MOC workflow.** It creates a global workflow, **Margin MOC workflow**,
+   the management-of-change lifecycle of OSHA 29 CFR 1910.119(l):
+
+   ```
+   Draft → Technical review → Hazard review → Approved → Implemented (PSSR) → Closed
+   ```
+
+   with *Return to draft* from either review and from Approved, *Reject* from
+   either review (to **Rejected**) and *Reopen*. A status that already exists
+   on your site with one of these names is reused as it is, never changed.
+5. **Margin's checks on it.**
+   - *Approve* (Hazard review → Approved) carries the *Margin design-limit
+     check*: BLOCK and NEEDS_DATA are refused with the arithmetic.
+   - *Close* (Implemented → Closed) carries the *Margin temporary-change close
+     check*: a temporary change past its approved end (check C4), or with no
+     end on record, is refused. The person records a decision instead:
+     *Close: temporary change removed* once it is out and the plant restored,
+     or *Extend: new review*, which sends it back to Technical review, where
+     the approval check runs again on the new end date. Jira's history shows
+     who took which, and when.
+6. **The project on it.** If the `MOC` project still has the To Do /
+   In Progress / Done workflow it was created with, setup moves its change
+   work type (Task) onto the MOC workflow through a new scheme, **Margin MOC
+   workflow scheme**. Items in To Do go to Draft, In Progress to Technical
+   review, and Done to Approved (the old check sat on Done, so Done meant
+   approved). Every other work type, incidents included, keeps its workflow.
+   A project whose workflow you have shaped yourself is left as it is, with
+   the design-limit check on every transition into a Done status, and no
+   other project is touched.
 
 Open any of the new work items: the **Margin** panel in the right-hand column
 shows the verdict, and under it the equipment history (it can take a minute
-after the install for the graph to have the new links). Try moving *P-101: replace impeller 240 mm → 260 mm* to Done:
-Jira refuses it and shows the arithmetic. *P-102* with the same impeller goes
-through.
+after the install for the graph to have the new links). Move *P-101: replace
+impeller 240 mm → 260 mm* through Technical review and Hazard review, then
+*Approve*: Jira refuses it and shows the arithmetic. *P-102* with the same
+impeller goes through. The temporary bypass on *E-101* can be approved and
+implemented, but *Close* refuses it once it is past 2026-12-01.
+
+To put the MOC workflow on a project you shaped yourself: *Settings → Work
+items → Workflow schemes*, add **Margin MOC workflow** to the project's
+scheme for the work type you file changes as, and publish. Margin's checks
+are already on it.
 
 Setup writes what it did to the app log (`forge logs` for a copy installed from
 source, lines starting `setup:`).
@@ -75,6 +109,10 @@ To use a different key in a copy installed from source:
 `forge variables set -e development MARGIN_PROJECT_KEY <KEY>`, deploy, reinstall.
 The project must be company-managed: Margin adds its check through Jira's
 workflow API for company-managed projects.
+
+Setup needs no extra permission for the workflow: creating statuses,
+workflows and schemes and switching a project's scheme all come under the
+*Manage Jira configuration* scope Margin already has for its check.
 
 ## 3. Accept the update that adds the verdict history
 
@@ -130,15 +168,17 @@ What goes and what stays:
   an uninstalled app's storage only for a limited period.
 - **Stays:** the project, its work items (incidents included) and their links,
   the Plant Engineering space and its datasheets, each item's `margin.change`,
-  the `margin.demo` and `margin.records` records, and the *Margin design-limit check*
-  on the workflow's Done transitions. Margin never deletes anything on your
-  site. If you are not reinstalling, remove the check from the workflow
-  (*Project settings → Workflows*, edit the workflow, the transition into
-  Done → *Rules*) and delete the project if you no longer want it.
+  the `margin.demo` and `margin.records` records, the **Margin MOC workflow**
+  and its scheme, and Margin's checks on the workflows. Margin never deletes
+  anything on your site. If you are not reinstalling, move the project back
+  to its old scheme (*Project settings → Workflows → Switch scheme*), delete
+  the Margin MOC workflow and scheme, remove the check from any other
+  workflow (the transition into Done → *Rules*), and delete the project if
+  you no longer want it.
 
-Reinstalling finds the same project, the same six demo items and the check
-already on the workflow: no second project, no duplicate items, no second
-check.
+Reinstalling finds the same project, the same six demo items, the same
+workflow and scheme and the checks already on them: no second project, no
+duplicate items, no second workflow, no second check.
 
 ## Optional: plant data in Forge SQL
 
