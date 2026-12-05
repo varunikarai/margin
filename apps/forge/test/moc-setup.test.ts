@@ -122,6 +122,7 @@ const posts = (p: string) => h.calls.filter((c) => c.method === "POST" && c.path
 beforeEach(() => {
   h.calls.length = 0;
   deps.sleep = async () => {};
+  deps.now = () => 0;
 });
 
 describe("ensureMocWorkflow", () => {
@@ -221,6 +222,23 @@ describe("assignMocWorkflow", () => {
     const lines = await assignMocWorkflow(project, "10001");
     expect(lines.at(-1)).toMatch(/still running \(task task-1, RUNNING\)/);
     expect(h.calls.filter((c) => c.path === "/rest/api/3/task/task-1")).toHaveLength(8);
+  });
+});
+
+describe("assignMocWorkflow inside the function's time limit", () => {
+  it("stops waiting before the deadline and leaves the switch to Jira (the dev site timed out at 25 s)", async () => {
+    const s = site({ taskStates: Array(20).fill("RUNNING") });
+    s.workflows.set(MOC_WORKFLOW_NAME, mocRead());
+    let t = 10_000;
+    deps.now = () => t;
+    deps.sleep = async (ms) => {
+      t += ms;
+    };
+    const lines = await assignMocWorkflow(project, "10001", 14_000);
+    expect(lines.at(-1)).toMatch(/still running \(task task-1, RUNNING\)/);
+    // 10.0 s → polls at 11.5 and 13.0 s; a third wait would end at 14.5 s, past the deadline.
+    expect(h.calls.filter((c) => c.path === "/rest/api/3/task/task-1")).toHaveLength(2);
+    expect(t).toBeLessThanOrEqual(14_000);
   });
 });
 

@@ -33,8 +33,8 @@ export interface MocProject {
   key: string;
 }
 
-/** Waiting between task polls; replaced in tests. */
-export const deps = { sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) };
+/** The clock and the wait between task polls; replaced in tests. */
+export const deps = { sleep: (ms: number) => new Promise<void>((r) => setTimeout(r, ms)), now: () => Date.now() };
 
 /** How long setup waits for Jira's scheme switch before leaving it to finish on its own. */
 export const SWITCH_POLLS = 8;
@@ -98,8 +98,13 @@ interface Task {
   message?: string;
 }
 
-/** Follow Jira's async task to its end, for at most SWITCH_POLLS polls. */
-async function waitForTask(first: Task | undefined): Promise<string> {
+/**
+ * Follow Jira's async task to its end, for at most SWITCH_POLLS polls and
+ * never past `deadline` (ms since the epoch): setup runs in a function with a
+ * 25 s limit, and on the dev site a first install had used 14 s before the
+ * switch and timed out waiting. Jira finishes the switch either way.
+ */
+async function waitForTask(first: Task | undefined, deadline: number): Promise<string> {
   if (!first?.id) return "switch requested (Jira returned no task to follow)";
   const id = first.id;
   let task: Task = first;
@@ -107,7 +112,7 @@ async function waitForTask(first: Task | undefined): Promise<string> {
     const status = task.status ?? "?";
     if (status === "COMPLETE") return `switch complete (task ${id})`;
     if (["FAILED", "CANCELLED", "DEAD"].includes(status)) throw new Error(`the workflow scheme switch ${status} (task ${id}): ${task.message ?? "no message"}`);
-    if (i >= SWITCH_POLLS) return `switch still running (task ${id}, ${status}); Jira finishes it on its own`;
+    if (i >= SWITCH_POLLS || deps.now() + SWITCH_POLL_MS > deadline) return `switch still running (task ${id}, ${status}); Jira finishes it on its own`;
     await deps.sleep(SWITCH_POLL_MS);
     task = { id, ...(await jiraJson<Task>(route`/rest/api/3/task/${id}`)).body };
   }
@@ -117,7 +122,7 @@ async function waitForTask(first: Task | undefined): Promise<string> {
  * Put the MOC project's change work type on the MOC workflow, if the project
  * still has its template workflow. Returns what it did, one line each.
  */
-export async function assignMocWorkflow(project: MocProject, changeTypeId: string): Promise<string[]> {
+export async function assignMocWorkflow(project: MocProject, changeTypeId: string, deadline = Number.POSITIVE_INFINITY): Promise<string[]> {
   const assoc = await jiraJson<{ values?: { workflowScheme: Scheme }[] }>(route`/rest/api/3/workflowscheme/project?projectId=${project.id}`);
   const current = assoc.body.values?.[0]?.workflowScheme;
   if (!current) throw new Error(`project ${project.key} has no workflow scheme Jira will name`);
@@ -166,6 +171,6 @@ export async function assignMocWorkflow(project: MocProject, changeTypeId: strin
     },
     accept: [303],
   });
-  lines.push(`project ${project.key}: ${await waitForTask(r.body)}`);
+  lines.push(`project ${project.key}: ${await waitForTask(r.body, deadline)}`);
   return lines;
 }
