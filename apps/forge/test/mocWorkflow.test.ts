@@ -13,6 +13,7 @@ import {
   planStatuses,
   statusMappings,
 } from "../backend/core/mocWorkflow.ts";
+import { loadPlant } from "../backend/core/plant.ts";
 import { checkRaw } from "../backend/core/run.ts";
 import { type ForgeRule, type StatusRead, type WfRead, withValidators } from "../backend/core/workflow.ts";
 
@@ -200,7 +201,7 @@ describe("closeGate (the real engine, fixed clock)", () => {
   const permanent = DEMO_CHANGES.find((d) => d.slot === "change-1")!.change; // P-101 260 mm impeller: BLOCK on C2
 
   it("refuses to close a temporary change past its end, and names both decisions", () => {
-    const d = closeGate(checkRaw("MOC-7", temporary, undefined, new Date("2026-12-05T10:00:00Z")));
+    const d = closeGate(checkRaw("MOC-7", temporary, loadPlant(), new Date("2026-12-05T10:00:00Z")));
     expect(d.allowed).toBe(false);
     expect(d.message).toMatch(/^Margin: C4 BLOCK\. E-101: .*4 days overdue\./);
     expect(d.message).toContain('"Close: temporary change removed"');
@@ -208,23 +209,23 @@ describe("closeGate (the real engine, fixed clock)", () => {
   });
 
   it("lets a temporary change inside its period close", () => {
-    expect(closeGate(checkRaw("MOC-7", temporary, undefined, new Date("2026-11-20T00:00:00Z")))).toEqual({ allowed: true });
+    expect(closeGate(checkRaw("MOC-7", temporary, loadPlant(), new Date("2026-11-20T00:00:00Z")))).toEqual({ allowed: true });
   });
 
   it("lets a permanent change close whatever its design-limit verdict: those were checked on Approve", () => {
-    const a = checkRaw("MOC-3", permanent, undefined, new Date("2026-12-05T00:00:00Z"));
+    const a = checkRaw("MOC-3", permanent, loadPlant(), new Date("2026-12-05T00:00:00Z"));
     expect(a.status).toBe("BLOCK");
     expect(closeGate(a)).toEqual({ allowed: true });
   });
 
   it("refuses a temporary change with no end date (fail closed)", () => {
-    const d = closeGate(checkRaw("MOC-7", { ...temporary, expiry: undefined }, undefined, new Date("2026-12-05T00:00:00Z")));
+    const d = closeGate(checkRaw("MOC-7", { ...temporary, expiry: undefined }, loadPlant(), new Date("2026-12-05T00:00:00Z")));
     expect(d.allowed).toBe(false);
     expect(d.message).toMatch(/^Margin: C4 NEEDS_DATA\./);
   });
 
   it("refuses when there is no change to read (fail closed)", () => {
-    const d = closeGate(checkRaw("MOC-9", undefined, undefined, new Date("2026-12-05T00:00:00Z")));
+    const d = closeGate(checkRaw("MOC-9", undefined, loadPlant(), new Date("2026-12-05T00:00:00Z")));
     expect(d.allowed).toBe(false);
     expect(d.message).toMatch(/cannot be read/);
   });
