@@ -255,13 +255,18 @@ export function gateTransitions(wf: WfRead, statuses: StatusRead[]): Record<Gate
   return out;
 }
 
-/** The statuses of a project still on the Jira template Margin created it with. */
-export const TEMPLATE_STATUS_NAMES: ReadonlySet<string> = new Set(["to do", "in progress", "done"]);
+/**
+ * The statuses of the Jira templates Margin creates the project with: the
+ * Kanban software template (Backlog, Selected for Development, In Progress,
+ * Done, as read on the dev site) and the business task-tracking template
+ * (To Do, In Progress, Done).
+ */
+export const TEMPLATE_STATUS_NAMES: ReadonlySet<string> = new Set(["backlog", "selected for development", "to do", "in progress", "done"]);
 
 /**
- * True when the project's workflows use only the template statuses (To Do,
- * In Progress, Done): the demo setup, which Margin may replace. A project
- * whose workflow someone has shaped is left alone.
+ * True when the project's workflow uses only template statuses: the demo
+ * setup, which Margin may replace. A project whose workflow someone has
+ * shaped is left alone.
  */
 export function isTemplateSetup(statuses: StatusRead[]): boolean {
   return statuses.length > 0 && statuses.every((s) => TEMPLATE_STATUS_NAMES.has(s.name.trim().toLowerCase()));

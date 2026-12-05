@@ -169,6 +169,10 @@ describe("isTemplateSetup", () => {
     expect(isTemplateSetup([st("To Do", "TODO"), st("Awaiting sign-off", "IN_PROGRESS"), st("Done", "DONE")])).toBe(false);
     expect(isTemplateSetup([])).toBe(false);
   });
+
+  it("is true for the Kanban template as the dev site has it (found by hand: setup left MOC alone)", () => {
+    expect(isTemplateSetup([st("Done", "DONE"), st("Selected for Development", "TODO"), st("In Progress", "IN_PROGRESS"), st("Backlog", "TODO")])).toBe(true);
+  });
 });
 
 describe("statusMappings", () => {
