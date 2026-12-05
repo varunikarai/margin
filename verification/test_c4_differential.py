@@ -2,8 +2,10 @@
 agree on thousands of random expiries and evaluation times.
 
 Seeded, so a failure is reproducible. Needs Node 22.6+; skipped without it.
-Compares the status, the days left (to the millisecond), the "N days left /
-overdue" wording and whether a warning note is given. Every case carries an
+Compares the status, the approved end and the evaluation time the engine
+read (to the millisecond, from its listed inputs), the whole-day output
+(daysOverdue or daysLeft, C4-1.1.0), the "N days left / overdue" wording and
+whether a warning note is given. Every case carries an
 evaluation time: evaluate() falls back to the real clock without one, so C4's
 own "no clock, NEEDS_DATA" rule is covered by the property tests instead.
 """
@@ -18,7 +20,7 @@ from pathlib import Path
 
 import pytest
 
-from c4 import DAY_MS, Rejected, end_of_expiry_ms, verify
+from c4 import DAY_MS, Rejected, end_of_expiry_ms, now_ms, verify
 from test_c2_differential import NODE
 
 N_CASES = 3000
@@ -99,9 +101,16 @@ def compare(cases: list[dict]) -> list:
             continue
         if py.days_left is None:
             continue
-        d = (ts.get("outputs") or {}).get("daysLeft")
-        if d is None or abs(d["value"] - py.days_left) > 1e-9 * max(1.0, abs(py.days_left)):
-            bad.append((c["id"], "daysLeft", py.days_left, d))
+        read = ts.get("textInputs") or {}
+        end_ref = (read.get("expiry") or {}).get("ref", "")
+        got_end = end_of_expiry_ms(end_ref.removeprefix("read as ")) if end_ref.startswith("read as ") else None
+        got_now = now_ms(read["now"]["value"]) if "now" in read else None
+        want_end, want_now = end_of_expiry_ms(c["change"]["expiry"]), now_ms(c["config"]["now"])
+        outputs = {k: v["value"] for k, v in (ts.get("outputs") or {}).items()}
+        if (got_end, got_now) != (want_end, want_now):
+            bad.append((c["id"], "inputs read", (want_end, want_now), read))
+        elif outputs != py.outputs or any(v["unit"] != "d" for v in ts["outputs"].values()):
+            bad.append((c["id"], "outputs", py.outputs, ts.get("outputs")))
         elif not any(py.phrase in line for line in ts["arithmetic"]):
             bad.append((c["id"], "phrase", py.phrase, ts["arithmetic"]))
         elif py.status == "PASS" and py.warns != bool(ts["notes"]):
