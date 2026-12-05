@@ -12,6 +12,7 @@ flowchart LR
     PN[Issue panel and<br/>context panel]
     AP[Admin page<br/>equipment register]
     GP[Global page<br/>plant explorer]
+    CL[Daily C4 clock<br/>scheduledTrigger]
   end
   subgraph Agents
     RV[Rovo skill + actions]
@@ -21,6 +22,10 @@ flowchart LR
   WV --> CK
   PN --> CK
   GP --> CK
+  CL --> CK
+  CL --> CLK[(C4 clock flags<br/>Jira app property)]
+  CLK --> GP
+  CLK --> PN
   RV --> CK
   MCP --> CK
   PS[(Plant data<br/>bundled demo plant, or<br/>Forge SQL register)] --> CK
@@ -84,6 +89,7 @@ among the checks that apply (BLOCK, then NEEDS_DATA, NEEDS_MOC, PASS).
 | Plant data (`MARGIN_PLANT_SOURCE=sql`) | Forge SQL table `equipment`, plus a register state in `@forge/kvs` (ready or importing, with the plant hash) | seeded at install; replaced from the admin page's CSV import |
 | Verdict history | Jira app properties: one per run, `margin.run.<key>.<time>.<id>`; each plant data set once under `margin.plant.<sha256>`. Older runs stay readable in the Custom Entity Store entity `verdict` | every engine run on a work item, from either installation (only the app can write it) |
 | Register import history | Jira app properties: one per import, `margin.import.<time>.<id>` (account, time, plant hash before and after, tags added, changed and removed) | the admin page's CSV import (only the app can write it) |
+| C4 clock flags | Jira app property `margin.clock`: the last run's time, how many open temporary changes it checked, the overdue ones with C4's line, the ones with no end date | the daily scheduled trigger (only the app can write it); read by the plant explorer and the panel |
 | MOC package link | Jira app property `margin.package.<key>` | panel button, `draft_moc_package` |
 | MOC package | Confluence page per change, linked from the item | panel button, `draft_moc_package` |
 | Equipment history | read live from the Teamwork Graph, as the viewing user | nothing (seeded demo records at install) |
@@ -110,6 +116,8 @@ on; nothing is deleted, so a reinstall reuses what is there. See
 - The plant explorer searches the MOC project and reads each change as the
   viewing user, so it lists only items that person may browse. It computes
   every verdict through `checkRaw` and records none.
+- The daily C4 clock has no user: it searches the open items of the MOC
+  project and stores its flags as the app. Its run is not a verdict record.
 - The MOC package is written as the user, and as the app only when
   Confluence refuses the person (the page holds engine output only).
 - Only the admin page can call the register resolver, and Jira shows that

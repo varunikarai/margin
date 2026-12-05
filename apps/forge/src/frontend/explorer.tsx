@@ -40,6 +40,7 @@ interface Row {
   refused: boolean;
   overdue: boolean;
   clock?: string;
+  flagged?: { at: string; line: string };
 }
 
 interface Page {
@@ -48,6 +49,7 @@ interface Page {
   counts: Record<Filter, number>;
   warnings: string[];
   computedAt: string;
+  clock: { at: string; checked: number; overdue: number } | null;
 }
 
 const FILTER_LABEL: Record<Filter, string> = {
@@ -101,6 +103,7 @@ function cells(r: Row, site: string) {
             Overdue
           </Lozenge>
         ) : null}
+        {r.flagged ? <Text>{`Flagged by the daily C4 clock ${r.flagged.at.slice(0, 10)}`}</Text> : null}
       </Stack>
     ) : (
       <Text>{r.changeType === "permanent" ? "Permanent" : r.verdict ? "Not readable" : "No change recorded"}</Text>
@@ -190,6 +193,11 @@ const Explorer = () => {
     <Stack space="space.200">
       <Heading size="large">{`Plant explorer: ${page.project}`}</Heading>
       <Text>{`Every work item in ${page.project}. Verdicts are computed now against the plant data on record, ${page.computedAt.slice(0, 16).replace("T", " ")} UTC; opening this page records nothing.`}</Text>
+      <Text>
+        {page.clock
+          ? `Daily C4 clock: last run ${page.clock.at.slice(0, 16).replace("T", " ")} UTC, ${page.clock.checked} open temporary change${page.clock.checked === 1 ? "" : "s"} checked, ${page.clock.overdue} overdue.`
+          : "Daily C4 clock: no run yet. It runs once a day after the app is deployed."}
+      </Text>
       {error ? (
         <SectionMessage appearance="error" title="Refresh failed">
           <Text>{error}</Text>

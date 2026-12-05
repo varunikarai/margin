@@ -56,6 +56,8 @@ export interface ExplorerRow {
   overdue: boolean;
   /** C4's own arithmetic line for a temporary change, e.g. "... 3 days overdue." */
   clock?: string;
+  /** The daily C4 clock's last run flagged this item overdue (see core/clock.ts). */
+  flagged?: { at: string; line: string };
 }
 
 function isObject(x: unknown): x is Record<string, unknown> {
@@ -84,9 +86,17 @@ export function clockLine(a: Assessment | null): Assessment["checks"][number] | 
  * One row. `raw` is the `margin.change` property (undefined when the item has
  * none), `assessment` the verdict computed on it now (null when there is no
  * change), `approval` the state from its history (undefined when the history
- * could not be read).
+ * could not be read), `flagged` what the daily clock said, if it flagged it.
+ * "overdue" is always C4 computed now: a flag from this morning does not keep
+ * an item overdue after its end date was extended.
  */
-export function explorerRow(issue: ExplorerIssue, raw: unknown, assessment: Assessment | null, approval: ApprovalState | undefined): ExplorerRow {
+export function explorerRow(
+  issue: ExplorerIssue,
+  raw: unknown,
+  assessment: Assessment | null,
+  approval: ApprovalState | undefined,
+  flagged?: { at: string; line: string },
+): ExplorerRow {
   const changeType = changeTypeOf(raw);
   const tag = isObject(raw) && typeof raw["assetTag"] === "string" && raw["assetTag"].trim() ? raw["assetTag"].trim() : null;
   const expiry = isObject(raw) && typeof raw["expiry"] === "string" ? raw["expiry"] : null;
@@ -106,6 +116,7 @@ export function explorerRow(issue: ExplorerIssue, raw: unknown, assessment: Asse
     refused: assessment !== null && !assessment.allowed,
     overdue: open && changeType === "temporary" && c4?.status === "BLOCK",
     ...(c4?.arithmetic[0] ? { clock: c4.arithmetic[0] } : {}),
+    ...(flagged ? { flagged } : {}),
   };
 }
 

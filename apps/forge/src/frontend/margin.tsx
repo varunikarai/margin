@@ -126,8 +126,15 @@ interface PackageResult extends PackageRef {
   error?: string;
 }
 
+interface ClockFlag {
+  at: string;
+  line: string;
+  stillOverdue: boolean;
+}
+
 interface PanelData {
   mocPackage?: PackageRef | null;
+  clock?: ClockFlag | null;
   equipment?: EquipmentOption[];
   proposal?: Proposal | null;
   assessment?: Assessment | null;
@@ -512,6 +519,16 @@ const Verdict = ({
   const [showMaths, setShowMaths] = useState(mode === "panel");
   return (
     <Stack space="space.200">
+      {data.clock ? (
+        <SectionMessage appearance={data.clock.stillOverdue ? "error" : "information"} title={data.clock.stillOverdue ? "Overdue: flagged by the daily C4 clock" : "Flagged overdue by the daily C4 clock"}>
+          <Text>
+            {`${data.clock.line} Flagged ${data.clock.at.slice(0, 10)} ${data.clock.at.slice(11, 16)} UTC.` +
+              (data.clock.stillOverdue
+                ? " Take the temporary change out, or extend it through a new review."
+                : " It checks as within its period now, so the next daily run clears the flag.")}
+          </Text>
+        </SectionMessage>
+      ) : null}
       {data.notice ? (
         <SectionMessage appearance={data.notice.appearance} title={data.notice.title}>
           <Text>{data.notice.text}</Text>
