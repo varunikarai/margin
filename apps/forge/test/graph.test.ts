@@ -18,8 +18,8 @@ import {
   unregistered,
 } from "../backend/core/graph.ts";
 
-const CLOUD = "f595a1d4-2b7a-440c-a392-c16261be781a";
-const SITE = "https://one-atlas-odht.atlassian.net";
+const CLOUD = "00000000-0000-4000-8000-000000000001";
+const SITE = "https://example-site.atlassian.net";
 
 function item(key: string, summary: string, type = "Task", createdAt = "2026-12-03T11:58:23.883Z"): WorkItemNode {
   return { __typename: "JiraWorkItem", key, summary, issueType: { name: type }, status: { name: "Backlog" }, createdAt, webUrl: `${SITE}/browse/${key}` };
