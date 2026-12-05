@@ -54,6 +54,8 @@ export interface JsonInit {
   method?: string;
   body?: unknown;
   as?: Actor;
+  /** Statuses that also count as success, e.g. 303 for an endpoint that answers with an async task. */
+  accept?: number[];
 }
 
 /** GET/POST helper: JSON in, JSON out, errors carry the body. Runs as the app unless `as: "user"`. */
@@ -70,7 +72,7 @@ export async function jiraJson<T>(path: ReturnType<typeof route>, init: JsonInit
   } catch {
     body = text;
   }
-  if (!res.ok) {
+  if (!res.ok && !init.accept?.includes(res.status)) {
     throw new JiraError(`${init.method ?? "GET"} ${path.value} → HTTP ${res.status}: ${text.slice(0, 500)}`, res.status);
   }
   return { status: res.status, body: body as T };

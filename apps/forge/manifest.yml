@@ -6,6 +6,12 @@ modules:
         exceeds a design limit or cannot be confirmed with the data on record.
         Shows the arithmetic.
       function: validate-fn
+    - key: margin-close-validator
+      name: Margin temporary-change close check
+      description: Refuses to close a temporary change that is past its approved end
+        (check C4), so the person records a decision instead (removed, or extended
+        through a new review).
+      function: close-validate-fn
   jira:issuePanel:
     - key: margin-verdict-panel
       title: Margin
@@ -145,6 +151,8 @@ modules:
   function:
     - key: validate-fn
       handler: index.validate
+    - key: close-validate-fn
+      handler: index.validateClose
     - key: check-change-fn
       handler: index.checkChange
     - key: explain-verdict-fn

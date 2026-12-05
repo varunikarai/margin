@@ -23,9 +23,13 @@ Privacy: [PRIVACY.md](PRIVACY.md). Help: [SUPPORT.md](SUPPORT.md).
 - **Engine:** typed physical units (adding a pressure to a length is an
   error), a pure `evaluate(change, plant)` and checks C1 to C6. Every
   result carries its inputs, units, sources and each arithmetic step.
-- **Approval gate:** a Jira workflow validator refuses a BLOCK or NEEDS_DATA
-  change on every transition into Done and shows the arithmetic. It fails
-  closed.
+- **MOC workflow:** setup creates a management-of-change lifecycle in Jira
+  (Draft → Technical review → Hazard review → Approved → Implemented (PSSR)
+  → Closed, OSHA 29 CFR 1910.119(l)) and puts the demo project on it.
+- **Approval gate:** a Jira workflow validator on *Approve* refuses a BLOCK or
+  NEEDS_DATA change and shows the arithmetic. It fails closed. On *Close*, a
+  temporary change past its approved end (C4) is refused until someone
+  records a decision: removed, or extended through a new review.
 - **Panel:** the verdict on every MOC work item, a gauge for each limit, what to do next, a form to
   propose a change, the verdict history, and "show the maths": for each check the arithmetic, the
   formula and its version, every input with its unit, source and reference, the results and what
@@ -42,7 +46,7 @@ Privacy: [PRIVACY.md](PRIVACY.md). Help: [SUPPORT.md](SUPPORT.md).
 - **Agents:** a Rovo skill and three MCP tools (`check_change`,
   `explain_verdict`, `draft_moc_package`) that pass on the engine's verdict
   unchanged.
-- **Tests:** 154 engine, 308 Forge app and 114 independent Python verifier
+- **Tests:** 154 engine, 346 Forge app and 114 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash

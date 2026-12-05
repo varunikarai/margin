@@ -292,6 +292,7 @@ const ChangeForm = ({
 
 const SURFACES: Record<string, string> = {
   validator: "Workflow transition",
+  "close-validator": "Close check",
   "panel-save": "Saved in the panel",
   "panel-recheck": "Re-check",
   "panel-view": "New version seen",
