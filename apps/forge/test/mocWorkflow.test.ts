@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { APPROVAL_PATH, MOC_STATUSES, MOC_TRANSITIONS } from "../backend/core/mocWorkflow.ts";
+import { APPROVAL_PATH, MOC_STATUSES, MOC_TRANSITIONS, type SiteStatus, planStatuses } from "../backend/core/mocWorkflow.ts";
+
+const byKey = (k: string) => MOC_STATUSES.find((s) => s.key === k)!;
 
 describe("the MOC lifecycle", () => {
   it("has the six OSHA 1910.119(l) states plus Rejected, with Closed and Rejected as the only done states", () => {
@@ -55,5 +57,28 @@ describe("the MOC lifecycle", () => {
       at = t.to;
     }
     expect(at).toBe("approved");
+  });
+});
+
+describe("planStatuses", () => {
+  const site: SiteStatus[] = [
+    { id: "3", name: "Done", statusCategory: "DONE", scope: { type: "GLOBAL" } },
+    { id: "10050", name: "approved", statusCategory: "DONE", description: "JSM approvals", scope: { type: "GLOBAL" } },
+    { id: "10060", name: "Draft", statusCategory: "TODO", scope: { type: "PROJECT" } },
+    { id: "10070", name: "Closed", statusCategory: "DONE", scope: { type: "GLOBAL" } },
+  ];
+
+  it("reuses a global status with our name by id, exactly as it is, and says when its category differs", () => {
+    const { statuses, notes } = planStatuses(site);
+    const approved = statuses.find((s) => s.statusReference === byKey("approved").ref)!;
+    expect(approved).toEqual({ id: "10050", name: "approved", statusCategory: "DONE", statusReference: byKey("approved").ref, description: "JSM approvals" });
+    expect(notes).toEqual([expect.stringContaining('"approved" already exists as DONE')]);
+    expect(statuses.find((s) => s.statusReference === byKey("closed").ref)?.id).toBe("10070");
+  });
+
+  it("does not reuse a project-scoped status; creates ours instead", () => {
+    const draft = planStatuses(site).statuses.find((s) => s.statusReference === byKey("draft").ref)!;
+    expect(draft.id).toBeUndefined();
+    expect(draft.name).toBe("Draft");
   });
 });

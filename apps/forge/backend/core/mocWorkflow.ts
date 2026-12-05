@@ -162,3 +162,38 @@ function statusByKey(key: string): MocStatus {
   if (!s) throw new Error(`no MOC status ${key}`);
   return s;
 }
+
+/** A status that exists on the site, as GET /rest/api/3/statuses/search returns it. */
+export interface SiteStatus {
+  id: string;
+  name: string;
+  statusCategory: Category;
+  description?: string;
+  scope?: { type?: string };
+}
+
+export interface StatusPlan {
+  /** The statuses for the create request: existing ones by id, unchanged; new ones by name. */
+  statuses: { id?: string; name: string; statusCategory: Category; statusReference: string; description: string }[];
+  /** What a person should know, e.g. an existing status whose category differs from ours. */
+  notes: string[];
+}
+
+/**
+ * Reuse a global status that already has our name (status names are unique
+ * on a site), and never change it: its name, category and description go back
+ * exactly as they are, so other projects' workflows see no difference.
+ */
+export function planStatuses(site: SiteStatus[]): StatusPlan {
+  const global = site.filter((s) => s.scope?.type === undefined || s.scope.type === "GLOBAL");
+  const notes: string[] = [];
+  const statuses = MOC_STATUSES.map((m) => {
+    const found = global.find((s) => s.name.trim().toLowerCase() === m.name.toLowerCase());
+    if (!found) return { name: m.name, statusCategory: m.category, statusReference: m.ref, description: m.description };
+    if (found.statusCategory !== m.category) {
+      notes.push(`status "${found.name}" already exists as ${found.statusCategory} (Margin would use ${m.category}); reused unchanged`);
+    }
+    return { id: found.id, name: found.name, statusCategory: found.statusCategory, statusReference: m.ref, description: found.description ?? "" };
+  });
+  return { statuses, notes };
+}
