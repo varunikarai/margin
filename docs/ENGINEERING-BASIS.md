@@ -474,6 +474,25 @@ their calculation.
 | Same, but pump flow 36 m³/h | BLOCK: undersized for this scenario |
 | Same, but no rated capacity on record | NEEDS_DATA |
 
+### Sources
+Labels as in [C4's sources](#c4): **READ**, **DOI**, **NOT READ** (named
+only, so this section does not quote or paraphrase its clauses) and **Own
+choice**. OSHA 3918 pages are its printed page numbers.
+
+| Rule or value | Source | Label |
+|---|---|---|
+| Before a change, the MOC procedure must address its technical basis and its impact on safety and health | OSHA 29 CFR 1910.119(l)(2)(i) and (ii) | READ 2026-12-03 |
+| A relief device is sized for a written list of scenarios, its relief basis; blocked outlet is one of them | API Standard 521, 7th edition (2020), *Pressure-relieving and Depressuring Systems* | NOT READ (named for the list of scenarios only) |
+| Protection by design: with p_max below the design pressure, a blocked outlet is not a credible scenario; at or above it, it is | the reasoning in Background above, with p_max from [C2](#c2) | Own choice; no outside source read yet |
+| No relief device on record for a credible scenario is BLOCK; the relief basis has to be on record | OSHA 3918 (2017) p.4 (process safety information lacked information on missing relief devices) and p.8 (many refineries did not have relief system design basis documentation) | READ 2026-12-06 |
+| A scenario the relief basis does not list is BLOCK, relief review required | OSHA 3918 p.4, p.8 as above; Berwanger, Kreder and Lee (1999), "Pressure-relief systems: your work isn't done yet", AIChE Spring National Meeting (missing protection for credible scenarios, blocked outlet among them) | READ 2026-12-06; Berwanger READ 2026-12-05 (web page) |
+| Pump flow at relieving pressure above the rated capacity is BLOCK (undersized) | OSHA 3918 p.4 (undersized safety relief valves) | READ 2026-12-06 |
+| C5 compares capacities and does not size relief valves; sizing stays with the relief engineer | API Standard 520 Part I, sizing and selection of pressure-relieving devices | NOT READ |
+| Set pressure against MAWP (one valve; 105 % for an additional valve; 110 % for a supplementary fire valve) and the accumulation allowances in Background | ASME Boiler and Pressure Vessel Code, Section VIII Division 1; Section XIII since the 2021 edition | NOT READ: the values are as commonly stated, to be checked against the code text or by a practitioner. The rule is not applied by the engine or the verifier |
+| Wrong set pressures and missing relief protection are common findings | OSHA 3918 p.4 (incorrect relief valve set points); Berwanger et al. (1999): about 40 % of equipment items had at least one relief deficiency; the most common installation problem was a set pressure too high | READ as above. Berwanger: 1999, an audit firm, per equipment item and not per valve |
+| A scenario matches only as `blocked outlet: <pump tag>`; the worst item decides; capacities are compared volumetrically after conversion to SI | none | Own choice |
+| Relief analysis as part of management of change | Hellemans (2022), "Management of change and pressure relief analysis", in *Overpressure Protection in the Process Industry*, doi:10.1016/b978-0-323-90956-3.00015-0 | DOI (further reading) |
+
 <a id="c6"></a>
 ## C6: Trapped-liquid thermal expansion
 
