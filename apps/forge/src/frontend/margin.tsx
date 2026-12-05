@@ -179,11 +179,20 @@ const FIELDS: { key: string; label: string; kinds: string[] }[] = [
   { key: "tripHighHighBarg", label: "High-high trip, PAHH (barg)", kinds: PROTECTED_KINDS },
   { key: "designPressureBarg", label: "Design pressure (barg)", kinds: PROTECTED_KINDS },
   { key: "setPressureBarg", label: "Relief valve set pressure (barg)", kinds: ["psv"] },
+  { key: "blockedInPressureBarg", label: "Pressure when closed in (barg)", kinds: ["line"] },
+  { key: "maxTemperatureC", label: "Highest liquid temperature (°C)", kinds: ["line"] },
 ];
 
 const TYPE_OPTIONS = [
   { name: "type", value: "permanent", label: "Permanent" },
   { name: "type", value: "temporary", label: "Temporary (needs an end date)" },
+];
+
+// Mirrors BLOCKABLE_FIELD in backend/core/proposal.ts: the C6 yes/no question for a line.
+const BLOCKABLE_OPTIONS = [
+  { label: "Unchanged", value: "" },
+  { label: "Yes: it can now be closed in at both ends", value: "yes" },
+  { label: "No: it cannot be closed in", value: "no" },
 ];
 
 const ChangeForm = ({
@@ -269,6 +278,18 @@ const ChangeForm = ({
           {eq?.current[f.key] ? <HelperMessage>{`Design value now: ${eq.current[f.key]}`}</HelperMessage> : null}
         </Box>
       ))}
+      {eq?.kind === "line" ? (
+        <Box>
+          <Label labelFor="margin-canBeBlockedIn">Can be closed in at both ends while full of liquid</Label>
+          <Select
+            inputId="margin-canBeBlockedIn"
+            options={BLOCKABLE_OPTIONS}
+            value={BLOCKABLE_OPTIONS.find((o) => o.value === (p["canBeBlockedIn"] ?? "")) ?? BLOCKABLE_OPTIONS[0]}
+            onChange={(o: { value: string } | null) => set("canBeBlockedIn", o?.value || undefined)}
+          />
+          {eq.current["canBeBlockedIn"] ? <HelperMessage>{`Recorded now: ${eq.current["canBeBlockedIn"]}`}</HelperMessage> : null}
+        </Box>
+      ) : null}
       <Box>
         <Label labelFor="margin-description">Description (optional)</Label>
         <Textfield
