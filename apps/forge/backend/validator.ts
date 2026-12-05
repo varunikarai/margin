@@ -11,14 +11,14 @@
 import { checkIssueAndRecord } from "./check.ts";
 import { refusalMessage } from "./core/verdict.ts";
 
-interface ValidatorEvent {
+export interface ValidatorEvent {
   issue: { key: string };
   transition?: { from?: { id: string }; to?: { id: string } };
   atlassianId?: string;
   user?: { accountId?: string };
 }
 
-interface InvocationContext {
+export interface InvocationContext {
   principal?: { accountId?: string };
 }
 
