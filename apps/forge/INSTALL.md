@@ -79,6 +79,12 @@ Margin's setup runs once, right after the install, as the app:
    A project whose workflow you have shaped yourself is left as it is, with
    the design-limit check on every transition into a Done status, and no
    other project is touched.
+7. **The board, by hand.** Jira has no API for board columns, so the board
+   shows the seven MOC statuses as hidden until you map them: board menu
+   (*…*) → *Configure columns*, drag Draft to Backlog, the two reviews to
+   Selected for Development, Approved and Implemented (PSSR) to In Progress,
+   Closed and Rejected to Done, then *Publish*. Until then the change items
+   are on the workflow but not on the board.
 
 Open any of the new work items: the **Margin** panel in the right-hand column
 shows the verdict, and under it the equipment history (it can take a minute
