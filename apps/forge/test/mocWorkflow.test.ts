@@ -5,11 +5,23 @@ import {
   MOC_TRANSITIONS,
   MOC_WORKFLOW_NAME,
   type SiteStatus,
+  gateTransitions,
   mocCreateBody,
   planStatuses,
 } from "../backend/core/mocWorkflow.ts";
+import { type ForgeRule, type StatusRead, type WfRead, withValidators } from "../backend/core/workflow.ts";
 
 const byKey = (k: string) => MOC_STATUSES.find((s) => s.key === k)!;
+
+/** The workflow as Jira reads it back after the create: same refs, ids assigned. */
+function readBack(): { wf: WfRead; statuses: StatusRead[] } {
+  const { body } = mocCreateBody([]);
+  const w = body.workflows[0]!;
+  return {
+    wf: { id: "wf-moc", name: w.name, version: { id: "v", versionNumber: 1 }, statuses: w.statuses, transitions: w.transitions },
+    statuses: body.statuses.map((s, i) => ({ ...s, id: String(10100 + i) })),
+  };
+}
 
 describe("the MOC lifecycle", () => {
   it("has the six OSHA 1910.119(l) states plus Rejected, with Closed and Rejected as the only done states", () => {
@@ -110,5 +122,37 @@ describe("planStatuses", () => {
     const draft = planStatuses(site).statuses.find((s) => s.statusReference === byKey("draft").ref)!;
     expect(draft.id).toBeUndefined();
     expect(draft.name).toBe("Draft");
+  });
+});
+
+describe("gateTransitions", () => {
+  it("finds Approve and Close by name and target in the workflow Jira read back", () => {
+    const { wf, statuses } = readBack();
+    const g = gateTransitions(wf, statuses);
+    expect([...g.approval]).toEqual(["31"]);
+    expect([...g.close]).toEqual(["51"]);
+  });
+
+  it("refuses a workflow whose Approve transition was removed: there is nowhere safe to put the check", () => {
+    const { wf, statuses } = readBack();
+    wf.transitions = wf.transitions.filter((t) => t.name !== "Approve");
+    expect(() => gateTransitions(wf, statuses)).toThrow(/no "Approve" transition/);
+  });
+
+  it("puts both of Margin's validators in one update, and nothing on the decision transitions", () => {
+    const { wf, statuses } = readBack();
+    const g = gateTransitions(wf, statuses);
+    const approval: ForgeRule = { id: "ari:x/static/margin-change-validator", ruleKey: "forge:expression-validator" };
+    const close: ForgeRule = { id: "ari:x/static/margin-close-validator", ruleKey: "forge:expression-validator" };
+    const update = withValidators(wf, statuses, [
+      { rule: approval, transitionIds: g.approval },
+      { rule: close, transitionIds: g.close },
+    ])!;
+    expect(update.added).toEqual(["Approve", "Close"]);
+    const t = (name: string) => update.workflows[0]!.transitions.find((x) => x.name === name)!;
+    expect(t("Approve").validators).toEqual([{ ruleKey: "forge:expression-validator", parameters: { key: approval.id } }]);
+    expect(t("Close").validators).toEqual([{ ruleKey: "forge:expression-validator", parameters: { key: close.id } }]);
+    expect(t("Close: temporary change removed").validators).toEqual([]);
+    expect(update.statuses).toHaveLength(MOC_STATUSES.length);
   });
 });

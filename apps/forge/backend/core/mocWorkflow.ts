@@ -22,6 +22,8 @@
  * setup.ts does the HTTP; this file only builds bodies and reads answers.
  */
 
+import type { StatusRead, WfRead } from "./workflow.ts";
+
 export const MOC_WORKFLOW_NAME = "Margin MOC workflow";
 export const MOC_SCHEME_NAME = "Margin MOC workflow scheme";
 export const MOC_WORKFLOW_DESCRIPTION =
@@ -228,4 +230,26 @@ export function mocCreateBody(site: SiteStatus[]) {
     },
     notes: plan.notes,
   };
+}
+
+/**
+ * Find the gated transitions in the workflow as Jira returns it. Matched by
+ * transition name and target status name, never by id alone, so a workflow
+ * someone edited by hand is read as it now is. Throws when a gate's
+ * transition is gone: then there is nowhere safe to put the check.
+ */
+export function gateTransitions(wf: WfRead, statuses: StatusRead[]): Record<Gate, Set<string>> {
+  const nameOf = new Map(statuses.map((s) => [s.statusReference, s.name.toLowerCase()]));
+  const out: Record<Gate, Set<string>> = { approval: new Set(), close: new Set() };
+  for (const def of MOC_TRANSITIONS) {
+    if (!def.gate) continue;
+    const target = statusByKey(def.to).name.toLowerCase();
+    for (const t of wf.transitions) {
+      if (t.type === "INITIAL" || t.toStatusReference === undefined) continue;
+      if ((t.name ?? "").trim().toLowerCase() === def.name.toLowerCase() && nameOf.get(t.toStatusReference) === target) out[def.gate].add(t.id);
+    }
+  }
+  if (out.approval.size === 0) throw new Error(`workflow ${wf.name ?? wf.id} has no "Approve" transition into Approved`);
+  if (out.close.size === 0) throw new Error(`workflow ${wf.name ?? wf.id} has no "Close" transition into Closed`);
+  return out;
 }
