@@ -107,7 +107,9 @@ on; nothing is deleted, so a reinstall reuses what is there. See
 - The MOC package is written as the user, and as the app only when
   Confluence refuses the person (the page holds engine output only).
 - Only the admin page can call the register resolver, and Jira shows that
-  page to Jira administrators only.
+  page to Jira administrators only. Each call also asks Jira, as the
+  calling user, whether they hold the global ADMINISTER permission, and
+  refuses if not or if the answer cannot be had.
 
 ## Layout
 | Path | What |

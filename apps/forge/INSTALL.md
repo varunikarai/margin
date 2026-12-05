@@ -212,7 +212,8 @@ than falling back to the bundled plant. Unset the variable to go back.
 ### Import your own equipment register
 
 Jira settings → Apps → **Margin equipment register** (Jira administrators
-only). Paste the register as CSV, one row per value:
+only: on every call the app also asks Jira whether you hold **Administer
+Jira**, and refuses if not). Paste the register as CSV, one row per value:
 
 ```
 tag,kind,name,field,value,unit,source,ref

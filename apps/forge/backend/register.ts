@@ -1,14 +1,19 @@
 /**
  * Resolver for the "Margin equipment register" Jira admin page: check a
  * pasted CSV register, import it into the Forge SQL register, or copy out the
- * register in use. Only the admin page can call it (Jira shows that page to
- * Jira administrators only), and an import happens only for a register that
- * reads with no errors.
+ * register in use. Every call must come from the admin page (Jira shows that
+ * page to Jira administrators only) and from a user Jira says holds the global
+ * ADMINISTER permission, asked again on each call, so the register stays shut
+ * even if the page were ever shown to someone else. Anything that stops that
+ * answer (an error, an odd reply) refuses. An import happens only for a
+ * register that reads with no errors.
  */
 
+import { route } from "@forge/api";
 import Resolver from "@forge/resolver";
 import type { Equipment } from "@margin/engine";
 import { type RegisterDiff, type RegisterError, diffRegister, readRegister, writeRegister } from "./core/registerCsv.ts";
+import { jiraJson } from "./jira.ts";
 import { type RegisterState, getPlant, plantSource, registerState, replacePlant } from "./plantSource.ts";
 
 export const REGISTER_MODULE = "margin-register";
@@ -33,8 +38,27 @@ function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
-function onlyFromAdminPage(context: { moduleKey?: string } | undefined): void {
-  if (context?.moduleKey !== REGISTER_MODULE) throw new Error("The equipment register can only be changed from its admin page.");
+export const NOT_ADMIN_PAGE = "The equipment register can only be changed from its admin page.";
+export const NOT_ADMIN = "The equipment register can only be read or changed by a Jira administrator.";
+
+interface MyPermissions {
+  permissions?: { ADMINISTER?: { havePermission?: unknown } };
+}
+
+/** Whether the calling user holds Jira's global ADMINISTER permission. False on any error. */
+export async function callerIsJiraAdmin(): Promise<boolean> {
+  try {
+    const r = await jiraJson<MyPermissions>(route`/rest/api/3/mypermissions?permissions=ADMINISTER`, { as: "user" });
+    return r.body?.permissions?.ADMINISTER?.havePermission === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Refuses unless the call comes from the admin page and the caller is a Jira administrator. */
+export async function onlyAdminsFromAdminPage(context: { moduleKey?: string } | undefined): Promise<void> {
+  if (context?.moduleKey !== REGISTER_MODULE) throw new Error(NOT_ADMIN_PAGE);
+  if (!(await callerIsJiraAdmin())) throw new Error(NOT_ADMIN);
 }
 
 async function current(): Promise<{ items: Equipment[]; error?: string }> {
@@ -58,20 +82,20 @@ export async function checkRegister(csv: unknown): Promise<RegisterCheck & { ite
 const resolver = new Resolver();
 
 resolver.define("registerStatus", async ({ context }): Promise<RegisterStatus> => {
-  onlyFromAdminPage(context);
+  await onlyAdminsFromAdminPage(context);
   const source = plantSource();
   const now = await current();
   return { source, count: now.error ? undefined : now.items.length, state: source === "sql" ? await registerState() : undefined, error: now.error };
 });
 
 resolver.define("registerCheck", async ({ payload, context }): Promise<RegisterCheck> => {
-  onlyFromAdminPage(context);
+  await onlyAdminsFromAdminPage(context);
   const { items: _items, ...result } = await checkRegister((payload as { csv?: unknown })?.csv);
   return result;
 });
 
 resolver.define("registerImport", async ({ payload, context }) => {
-  onlyFromAdminPage(context);
+  await onlyAdminsFromAdminPage(context);
   const checked = await checkRegister((payload as { csv?: unknown })?.csv);
   if (checked.errors.length) return { errors: checked.errors };
   try {
@@ -83,7 +107,7 @@ resolver.define("registerImport", async ({ payload, context }) => {
 });
 
 resolver.define("registerExport", async ({ context }) => {
-  onlyFromAdminPage(context);
+  await onlyAdminsFromAdminPage(context);
   const now = await current();
   return now.error ? { error: now.error } : { csv: writeRegister(now.items) };
 });
