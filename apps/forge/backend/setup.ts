@@ -65,14 +65,20 @@ async function readDemoKeys(projectKey: string): Promise<Record<string, string>>
   }
 }
 
+/** The work type plant changes are filed as: a Task, or else the first standard type. */
+export function changeType(project: Project): { id: string; name: string } {
+  const type = project.issueTypes.find((t) => !t.subtask && /task/i.test(t.name)) ?? project.issueTypes.find((t) => !t.subtask);
+  if (!type) throw new Error(`project ${project.key} has no standard work type`);
+  return type;
+}
+
 /** Create (or find) the demo work items. Returns slot → issue key. */
 export async function seedDemoChanges(project: Project): Promise<Record<string, string>> {
   // The keys live in a project property, not app storage: app storage is
   // wiped on uninstall, a project property is not, so a reinstall reuses the
   // same demo items instead of creating new ones.
   const known = await readDemoKeys(project.key);
-  const type = project.issueTypes.find((t) => !t.subtask && /task/i.test(t.name)) ?? project.issueTypes.find((t) => !t.subtask);
-  if (!type) throw new Error(`project ${project.key} has no standard work type`);
+  const type = changeType(project);
 
   const out: Record<string, string> = {};
   for (const demo of DEMO_CHANGES) {
