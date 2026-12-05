@@ -78,6 +78,12 @@ export function approvalTransitions(wf: WfRead, statuses: StatusRead[]): WfTrans
   return wf.transitions.filter((t) => t.type !== "INITIAL" && t.toStatusReference !== undefined && done.has(t.toStatusReference));
 }
 
+/** A validator to place, and the transitions it goes on. */
+export interface Placement {
+  rule: ForgeRule;
+  transitionIds: ReadonlySet<string>;
+}
+
 /**
  * The update body that adds our validator to every approval transition, or
  * undefined when every one of them already has it (setup is idempotent).
@@ -85,7 +91,23 @@ export function approvalTransitions(wf: WfRead, statuses: StatusRead[]): WfTrans
 export function withValidator(wf: WfRead, statuses: StatusRead[], rule: ForgeRule) {
   const targets = new Set(approvalTransitions(wf, statuses).map((t) => t.id));
   if (targets.size === 0) throw new Error(`workflow ${wf.name ?? wf.id} has no transition into a DONE status`);
-  const missing = wf.transitions.filter((t) => targets.has(t.id) && !hasRule(t, rule.id));
+  return withValidators(wf, statuses, [{ rule, transitionIds: targets }]);
+}
+
+/**
+ * The update body that puts each validator on its transitions, or undefined
+ * when every one is already there. Validators already on a transition stay,
+ * in their order; ours go after them.
+ */
+export function withValidators(wf: WfRead, statuses: StatusRead[], placements: Placement[]) {
+  const ids = new Set(wf.transitions.map((t) => t.id));
+  for (const p of placements) {
+    for (const id of p.transitionIds) {
+      if (!ids.has(id)) throw new Error(`workflow ${wf.name ?? wf.id} has no transition ${id}`);
+    }
+  }
+  const toAdd = (t: WfTransition) => placements.filter((p) => p.transitionIds.has(t.id) && !hasRule(t, p.rule.id)).map((p) => p.rule);
+  const missing = wf.transitions.filter((t) => toAdd(t).length > 0);
   if (missing.length === 0) return undefined;
 
   const transitions = wf.transitions.map((t) => {
@@ -94,8 +116,9 @@ export function withValidator(wf: WfRead, statuses: StatusRead[], rule: ForgeRul
     // requires `operation` whenever conditions are sent.
     const c = out.conditions as { operation?: string } | null | undefined;
     if (!c || !c.operation) delete out.conditions;
-    if (targets.has(t.id) && !hasRule(t, rule.id)) {
-      out.validators = [...(t.validators ?? []), { ruleKey: rule.ruleKey, parameters: { key: rule.id } }];
+    const rules = toAdd(t);
+    if (rules.length > 0) {
+      out.validators = [...(t.validators ?? []), ...rules.map((r) => ({ ruleKey: r.ruleKey, parameters: { key: r.id } }))];
     }
     return out;
   });
