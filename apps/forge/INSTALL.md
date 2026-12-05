@@ -69,11 +69,12 @@ Margin's setup runs once, right after the install, as the app:
      or *Extend: new review*, which sends it back to Technical review, where
      the approval check runs again on the new end date. Jira's history shows
      who took which, and when.
-6. **The project on it.** If the `MOC` project still has the To Do /
-   In Progress / Done workflow it was created with, setup moves its change
-   work type (Task) onto the MOC workflow through a new scheme, **Margin MOC
-   workflow scheme**. Items in To Do go to Draft, In Progress to Technical
-   review, and Done to Approved (the old check sat on Done, so Done meant
+6. **The project on it.** If the `MOC` project still has the workflow its
+   template created (Backlog, Selected for Development, In Progress, Done; or
+   To Do, In Progress, Done), setup moves its change work type (Task) onto
+   the MOC workflow through a new scheme, **Margin MOC workflow scheme**.
+   Items in a to-do status go to Draft, In Progress to Technical review, and
+   Done to Approved (the old check sat on Done, so Done meant
    approved). Every other work type, incidents included, keeps its workflow.
    A project whose workflow you have shaped yourself is left as it is, with
    the design-limit check on every transition into a Done status, and no
