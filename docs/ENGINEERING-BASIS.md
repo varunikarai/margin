@@ -378,6 +378,27 @@ through `evaluate()` C4 always has a time.
 | V-201 bypass, no expiry | any | NEEDS_DATA |
 | V-201 bypass, expiry exactly now | 2026-12-10T23:59:59.999 (site tz) | BLOCK |
 
+### Sources
+Labels: **READ**, the primary text was read on the date given. **DOI**, the
+DOI, title and venue were checked, the text was not read. **NOT READ**, a
+standard or guide named here but not read by us, so this section does not
+quote or paraphrase its clauses. **Own choice**, a rule of this check with no
+outside source. OSHA 3918 pages are its printed page numbers.
+
+| Rule or value | Source | Label |
+|---|---|---|
+| A temporary change must carry an approved time period; no `expiry` is NEEDS_DATA | OSHA 29 CFR 1910.119(l)(2)(iv), "necessary time period for the change" (osha.gov; eCFR as of 2025-01-01) | READ 2026-11-30, re-checked 2026-12-03 |
+| Not defining the time limit of a temporary change is a cited failure | OSHA 3918 (2017), *PSM for Petroleum Refineries: Lessons Learned from the Refinery National Emphasis Program*, p.27 | READ 2026-12-06 |
+| At or after `expiry` is BLOCK, not a reminder: an overdue temporary change is a failure | OSHA 3918 p.27 (not adhering to the time limit) and p.25 (excessive time limits for temporary changes); CCPS as quoted by OSHA on p.27 (confirm the removal of temporary changes) | READ 2026-12-06; the CCPS original NOT READ |
+| A deviation or variance needs MOC, and its procedure should state how long it lasts | US CSB Safety Bulletin 2001-04-SB, *Management of Change* (2001), p.1, quoting CCPS | READ 2026-12-03 |
+| A modification is designed, built and tested to the original plant's standard, temporary or not | Flixborough Court of Inquiry report (HMSO, 1975), paras 62 and 209(i) | READ 2026-12-03 |
+| Management of change guidance for Indian oil and gas sites (listed in the check's citations) | OISD-GDN-178, *Guidelines on Management of Change* | NOT READ |
+| Management of change practice, including temporary changes | CCPS (2008), *Guidelines for the Management of Change for Process Safety*, Wiley, doi:10.1002/9780470924969 | DOI |
+| Temporary changes appear among MOC causes in accident records: 15 of the 149 MOC cause attributions in 630 cases, 1990 to 2015 | Piong et al. (2017), *Chemical Engineering Transactions* 56, 1363 to 1368. Attributions, not incidents; the authors call it preliminary | READ 2026-12-03 |
+| Warning window of 7 days | none | Own choice (site-configurable later) |
+| A date-only `expiry` means 23:59:59.999 that day in the site's time zone, UTC by default | none | Own choice (agreed by both authors) |
+| Times are ISO 8601, extended format (the RFC 3339 profile); other date formats are rejected | ISO 8601; IETF RFC 3339 | NOT READ (format named only) |
+
 <a id="c5"></a>
 ## C5: Relief basis
 
