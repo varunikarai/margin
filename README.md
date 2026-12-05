@@ -30,9 +30,9 @@ check it hands on to (C5, relief basis):
 <img src="docs/img/show-the-maths.png" alt="C1 and C2 arithmetic for MOC-13: H0 = 95 m x (260/240)^2 = 111.493 m, rho g H0 = 9.2968 bar, p_max = 10.7968 barg, exceeded" width="560">
 
 The plant explorer: every change in the project, its verdict computed now,
-its approval state and the overdue temporary ones:
+its approval state and the overdue temporary ones, as flagged by the daily C4 clock:
 
-<img src="docs/img/plant-explorer.png" alt="Margin plant explorer filtered to approval refused: MOC-18 NEEDS_DATA, MOC-17 BLOCK and overdue, edited after approval, MOC-13 BLOCK" width="700">
+<img src="docs/img/plant-explorer.png" alt="Margin plant explorer filtered to approval refused: MOC-18 NEEDS_DATA, MOC-17 BLOCK, overdue and flagged by the daily C4 clock, edited after approval, MOC-13 BLOCK" width="700">
 
 Screenshots from the development site, 2026-12-05.
 

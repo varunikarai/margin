@@ -108,6 +108,16 @@ are already on it.
 Setup writes what it did to the app log (`forge logs` for a copy installed from
 source, lines starting `setup:`).
 
+Setup runs in a Forge lifecycle trigger, which stops after 25 s. On the
+development site it ran past that twice, on an upgrade and on a reinstall
+(2026-12-05); each time Forge delivered the same event again within a minute, and the second run
+reused what the first had made and finished. Forge's documentation does not
+promise that second delivery. If, a few minutes after the install, the `MOC`
+project lacks the six demo items or the Margin MOC workflow, `forge logs`
+shows where setup stopped (a `Function timed out` line after the last
+`setup:` line). Uninstall and install again: setup reuses the project and
+whatever demo items and records the first run made.
+
 ### The plant explorer
 
 **Apps** (top bar) → **Margin plant explorer** is one page listing every work
