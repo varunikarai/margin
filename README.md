@@ -11,7 +11,7 @@ exchanger is rated 16 barg, goes through.
 > Built for Atlassian Codegeist 2026, Specialized Industries.
 > **Status: in development.** All six checks are in the engine, and everything
 > under "What works today" runs on the development Jira site (app version
-> 8.7.0, 2026-12-06).
+> 8.9.0, 2026-12-06).
 
 **Install it:** [apps/forge/INSTALL.md](apps/forge/INSTALL.md). It works on a
 site with no setup: the app creates its project, six demo changes and the
@@ -78,7 +78,7 @@ Screenshots from the development site, 2026-12-05.
   `explain_verdict`, `draft_moc_package`) that pass on the engine's verdict
   unchanged. A Rovo Studio agent built from the skill:
   [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 156 engine, 435 Forge app and 212 independent Python verifier
+- **Tests:** 160 engine, 443 Forge app and 212 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
