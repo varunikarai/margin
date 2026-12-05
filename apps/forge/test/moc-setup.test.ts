@@ -26,6 +26,7 @@ vi.mock("../backend/records.ts", () => ({ seedRecords: vi.fn() }));
 import { MOC_SCHEME_NAME, MOC_STATUSES, MOC_WORKFLOW_NAME, mocCreateBody } from "../backend/core/mocWorkflow.ts";
 import type { StatusRead, WfRead } from "../backend/core/workflow.ts";
 import { assignMocWorkflow, deps, ensureMocWorkflow } from "../backend/mocSetup.ts";
+import { wireValidator } from "../backend/setup.ts";
 
 const project = { id: "10202", key: "MOC", issueTypes: [{ id: "10001", name: "Task", subtask: false }, { id: "10003", name: "Bug", subtask: false }] };
 const TEMPLATE = "Software Simplified Workflow for Project MOC";
@@ -220,5 +221,31 @@ describe("assignMocWorkflow", () => {
     const lines = await assignMocWorkflow(project, "10001");
     expect(lines.at(-1)).toMatch(/still running \(task task-1, RUNNING\)/);
     expect(h.calls.filter((c) => c.path === "/rest/api/3/task/task-1")).toHaveLength(8);
+  });
+});
+
+describe("wireValidator on the MOC workflow", () => {
+  it("puts the design-limit check on Approve and the close check on Close, nowhere else", async () => {
+    const s = site();
+    s.workflows.set(MOC_WORKFLOW_NAME, mocRead());
+    const report = await wireValidator(project, [MOC_WORKFLOW_NAME]);
+    const updates = posts("/rest/api/3/workflows/update");
+    const moc = updates.map((u) => (u.body as { workflows: { id: string; transitions: { name: string; validators?: { parameters: { key: string } }[] }[] }[] }).workflows[0]!).find((w) => w.id === "wf-moc")!;
+    const gated = moc.transitions.filter((t) => (t.validators ?? []).length > 0).map((t) => [t.name, t.validators!.map((v) => v.parameters.key.split("/").pop())]);
+    expect(gated).toEqual([
+      ["Approve", ["margin-change-validator"]],
+      ["Close", ["margin-close-validator"]],
+    ]);
+    expect(report).toContain(`${MOC_WORKFLOW_NAME}: validator attached to Approve, Close`);
+    // The template workflow still gets the design-limit check on its transition into Done.
+    expect(report).toContain(`${TEMPLATE}: validator attached to Done`);
+  });
+
+  it("still places the approval check when Jira does not offer the close check, and says so", async () => {
+    const s = site({ forgeRules: [APP_RULE("margin-change-validator")] });
+    s.workflows.set(MOC_WORKFLOW_NAME, mocRead());
+    const report = await wireValidator(project, [MOC_WORKFLOW_NAME]);
+    expect(report).toContain(`${MOC_WORKFLOW_NAME}: Margin close check not offered by Jira for this workflow`);
+    expect(report).toContain(`${MOC_WORKFLOW_NAME}: validator attached to Approve`);
   });
 });

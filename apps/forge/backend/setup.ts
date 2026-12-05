@@ -22,12 +22,14 @@
 import { route } from "@forge/api";
 import { appId } from "./app.ts";
 import { DEMO_CHANGES } from "./core/demo.ts";
-import { type ForgeRule, type StatusRead, type WfRead, findOurRule, withValidator } from "./core/workflow.ts";
+import { MOC_WORKFLOW_NAME, gateTransitions } from "./core/mocWorkflow.ts";
+import { type ForgeRule, type Placement, type StatusRead, type WfRead, findOurRule, withValidator, withValidators } from "./core/workflow.ts";
 import { JiraError, jiraJson, writeChangeProperty } from "./jira.ts";
 import { plantSource, seedPlantIfEmpty } from "./plantSource.ts";
 import { seedRecords } from "./records.ts";
 
 export const VALIDATOR_MODULE_KEY = "margin-change-validator";
+export const CLOSE_VALIDATOR_MODULE_KEY = "margin-close-validator";
 
 interface Project {
   id: string;
@@ -106,8 +108,11 @@ export async function seedDemoChanges(project: Project): Promise<Record<string, 
   return out;
 }
 
-/** Attach the validator to the project's workflows. */
-export async function wireValidator(project: Project): Promise<string[]> {
+/**
+ * Attach Margin's validators to the project's workflows, and to any workflow
+ * named in `extra` (the MOC workflow, before a project uses it).
+ */
+export async function wireValidator(project: Project, extra: string[] = []): Promise<string[]> {
   const schemes = await jiraJson<{ values: { workflowScheme: { defaultWorkflow?: string; issueTypeMappings?: Record<string, string> } }[] }>(
     route`/rest/api/3/workflowscheme/project?projectId=${project.id}`,
   );
@@ -117,6 +122,7 @@ export async function wireValidator(project: Project): Promise<string[]> {
     for (const n of Object.values(v.workflowScheme.issueTypeMappings ?? {})) names.add(n);
   }
   if (names.size === 0) throw new Error(`no workflow found for project ${project.key}`);
+  for (const n of extra) names.add(n);
 
   const read = await jiraJson<{ workflows: WfRead[]; statuses: StatusRead[] }>(route`/rest/api/3/workflows`, {
     method: "POST",
@@ -135,7 +141,17 @@ export async function wireValidator(project: Project): Promise<string[]> {
       report.push(`${wf.name}: Margin validator not offered by Jira for this workflow`);
       continue;
     }
-    const update = withValidator(wf, read.body.statuses, rule);
+    let update: ReturnType<typeof withValidators>;
+    if (wf.name === MOC_WORKFLOW_NAME) {
+      const gates = gateTransitions(wf, read.body.statuses);
+      const placements: Placement[] = [{ rule, transitionIds: gates.approval }];
+      const close = findOurRule(caps.body.forgeRules ?? [], CLOSE_VALIDATOR_MODULE_KEY, appId());
+      if (close) placements.push({ rule: close, transitionIds: gates.close });
+      else report.push(`${wf.name}: Margin close check not offered by Jira for this workflow`);
+      update = withValidators(wf, read.body.statuses, placements);
+    } else {
+      update = withValidator(wf, read.body.statuses, rule);
+    }
     if (!update) {
       report.push(`${wf.name}: validator already attached`);
       continue;
