@@ -324,14 +324,25 @@ Is a temporary change (a bypass, a temporary hose, a jumper on a trip) still
 inside the time it was approved for?
 
 ### Why it matters
-A temporary change is still a change. At Flixborough (1974) a temporary pipe
-bypassing reactor 5, fitted after the reactor was taken out of service in late
-March, was built with no drawing and only limited calculations; it ruptured on
-1 June 1974 and the explosion killed 28 people (HSE case summary). Temporary
-changes need the same review as permanent ones, and they must also end on
-time: OSHA 29 CFR 1910.119(l)(2)(iv) lists "necessary time period for the
-change" among the things an MOC procedure must address (osha.gov text, read
-2026-11-30). C4 enforces the second part.
+A temporary change is still a change, and it has to end when it was approved
+to end.
+
+- **The review.** At Flixborough (1974) reactor 5 was taken out and replaced
+  by a 20-inch pipe with a bellows at each end so that production could
+  continue. There were no design calculations, and "no drawing of the pipe
+  was made, other than in chalk" (Court of Inquiry, para 62). The explosion on
+  1 June 1974 killed 28 people on site and injured 36. The Court recommended
+  that modifications be designed, built and tested to the same standard as
+  the original plant (para 209(i)). That is the review every change needs;
+  C1, C2 and C5 check parts of it, whatever the change's duration.
+- **The clock.** OSHA 29 CFR 1910.119(l)(2)(iv) lists "necessary time period
+  for the change" among the things an MOC procedure must address. In its
+  lessons from the refinery inspections (OSHA 3918, 2017), OSHA reports MOC
+  procedures that "fail to define or fail to adhere to the time limit" of a
+  temporary change (printed p.27) and cites "excessive time limits for
+  temporary changes" (p.25). On p.27 it quotes CCPS: the MOC system should
+  "confirm the removal of temporary changes" within the approved period.
+  C4 is that clock: no end date is NEEDS_DATA, and past the end is BLOCK.
 
 ### Rule
 A dead-man clock: the change carries an approved end date, and the engine
