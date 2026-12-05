@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../backend/jira.ts", () => ({ readChangeProperty: vi.fn(), writeChangeProperty: vi.fn() }));
 
 import { readChangeProperty, writeChangeProperty } from "../backend/jira.ts";
-import { PROPOSAL_FIELDS, buildChange, equipmentOptions, proposalFromChange } from "../backend/core/proposal.ts";
+import { PROPOSAL_FIELDS, buildChange, equipmentOptions, fieldsNotFor, proposalFromChange } from "../backend/core/proposal.ts";
 import { ChangeDataError, parseChange } from "../backend/core/change.ts";
 import { checkRaw } from "../backend/core/run.ts";
 import { readFileSync } from "node:fs";
@@ -185,5 +185,28 @@ describe("saving a line change from the panel", () => {
     const r = await saveChange("MOC-9", { assetTag: "L-101", canBeBlockedIn: "perhaps" });
     expect(r).toEqual({ error: expect.stringContaining("answer yes or no") });
     expect(write).not.toHaveBeenCalled();
+  });
+});
+
+describe("fields from another kind of equipment", () => {
+  it("are named: an impeller on a line, a closed-in answer on a pump", () => {
+    expect(fieldsNotFor({ assetTag: "L-101", impellerDiameterMm: "245", canBeBlockedIn: "yes" }, "line")).toEqual(["Impeller diameter (mm)"]);
+    expect(fieldsNotFor({ assetTag: "P-101", impellerDiameterMm: "260", canBeBlockedIn: "yes", maxTemperatureC: "40" }, "pump")).toEqual([
+      "Highest liquid temperature (°C)",
+      "Can be closed in at both ends",
+    ]);
+    expect(fieldsNotFor({ assetTag: "E-101", designPressureBarg: "12", description: "rerate" }, "exchanger")).toEqual([]);
+  });
+
+  it("are refused by the panel save instead of being stored on the wrong item", async () => {
+    const r = await saveChange("MOC-9", { assetTag: "L-101", impellerDiameterMm: "245", canBeBlockedIn: "yes" });
+    expect(r).toEqual({ error: expect.stringContaining("Impeller diameter (mm): not a field of L-101 (a line)") });
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("are cleared by the form when the equipment changes", () => {
+    const src = readFileSync(new URL("../src/frontend/margin.tsx", import.meta.url), "utf8");
+    expect(src).toContain("setP((prev) => forEquipment(prev, o?.value, equipment))");
+    expect(src).toMatch(/for \(const f of FIELDS\) if \(!f\.kinds\.includes\(kind\)\) delete next\[f\.key\]/);
   });
 });
