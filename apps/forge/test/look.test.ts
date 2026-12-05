@@ -53,7 +53,7 @@ describe("one status vocabulary for every surface", () => {
 describe("help for the numbers", () => {
   it("explains barg, shutoff, design pressure and the impeller for a C2 gauge", () => {
     const terms = helpFor(limitsOf("change-1")).map((l) => l.term);
-    expect(terms).toEqual(["barg", "Pump shutoff pressure", "Design pressure", "Why a bigger impeller matters"]);
+    expect(terms).toEqual(["barg", "Pump shutoff pressure", "Design pressure", "Why a bigger impeller or a faster pump matters"]);
   });
 
   it("is one sentence or two per term, not a wall of text", () => {
@@ -62,7 +62,8 @@ describe("help for the numbers", () => {
 
   it("the impeller line's 17% is the affinity law on 240 to 260 mm", () => {
     const line = helpFor(limitsOf("change-1")).find((l) => l.term.includes("impeller"))!;
-    expect(line.text).toContain("240 mm to 260 mm");
+    expect(line.text).toContain("for example, 240 mm to 260 mm");
+    expect(line.text).toContain("speed");
     expect(Math.round(((260 / 240) ** 2 - 1) * 100)).toBe(17);
     expect(line.text).toContain("17%");
   });

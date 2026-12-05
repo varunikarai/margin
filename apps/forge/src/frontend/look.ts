@@ -63,8 +63,8 @@ const DESIGN: HelpLine = {
   text: "The most the equipment is built and certified to hold. Whatever a pump can push into it must stay below this.",
 };
 const IMPELLER: HelpLine = {
-  term: "Why a bigger impeller matters",
-  text: "The impeller is the spinning wheel inside the pump. Its pressure grows with the square of its diameter, so 240 mm to 260 mm raises the shutoff head by about 17%.",
+  term: "Why a bigger impeller or a faster pump matters",
+  text: "The impeller is the spinning wheel inside the pump. The head it makes grows with the square of its diameter and of its speed: for example, 240 mm to 260 mm raises the shutoff head by about 17%, which is why a small change can cross a limit.",
 };
 
 /**
