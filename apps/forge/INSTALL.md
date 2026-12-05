@@ -237,4 +237,8 @@ While an import runs, and if one stops half way, every check refuses until an
 import completes; if an import fails or times out, the page says so and shows
 the register as not finished. Whoever owns the plant's design data (usually process safety
 or document control) imports again after each change to the register; the page
-shows when it was last imported and by which account.
+shows when it was last imported and by which account, and lists the last five
+imports. Every import that touches the register, including one that fails part
+way, is kept as a Jira app property that only the app can write
+(`margin.import.<time>.<id>`): the account, the time, the plant hash before and
+after, and which tags were added, changed or removed.
