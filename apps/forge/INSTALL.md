@@ -115,6 +115,22 @@ records none. It reads as the person viewing it, so it lists only the items
 they can browse, and shows the newest 200. It needs no new permission, so the
 update that adds it is a minor version.
 
+### The daily C4 clock
+
+Once a day, a scheduled trigger runs check C4 on every open temporary change
+in the `MOC` project, as the app, and stores which ones are past their
+approved end (and which have no end date) in a Jira app property,
+`margin.clock`, that only the app can write. The plant explorer shows the last
+run and marks the flagged items; the Margin panel on a flagged item says so,
+and whether C4 computed now still agrees (an end date extended since clears
+the flag at the next run). The run is not a verdict: it is not added to the
+verdict history and never counts as an approval. Forge starts the first run
+some time after the deploy, so the explorer says "no run yet" until then. The
+app is installed in Jira and in Confluence and each installation runs its own
+trigger, so the clock may run twice a day; the second run only refreshes the
+same property. `forge logs` shows each run on a line starting `c4-clock`. The
+trigger needs no new permission, so the update that adds it is a minor version.
+
 ### If setup could not create the project
 
 It creates nothing and logs the reason when:
