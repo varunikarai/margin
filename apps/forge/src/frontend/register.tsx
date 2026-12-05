@@ -97,29 +97,52 @@ function Register() {
     refresh();
   }, []);
 
+  // A call that fails (an error, or Forge's time limit on a large register) must
+  // never leave the button spinning or the old status on screen: say so, and
+  // read the status again, which shows a register left refusing checks.
+  const failed = (what: string, err: unknown) =>
+    setFailure([{ line: 0, message: `${what} did not finish: ${err instanceof Error ? err.message : String(err)}` }]);
+
   const check = async () => {
     setBusy("check");
     setDone(undefined);
     setFailure(undefined);
-    setChecked({ text: csv, result: (await invoke("registerCheck", { csv })) as Check });
-    setBusy(undefined);
+    try {
+      setChecked({ text: csv, result: (await invoke("registerCheck", { csv })) as Check });
+    } catch (err) {
+      failed("The check", err);
+    } finally {
+      setBusy(undefined);
+    }
   };
   const doImport = async () => {
     setBusy("import");
-    const r = (await invoke("registerImport", { csv })) as { errors: RegisterError[]; state?: State };
-    setBusy(undefined);
-    if (r.errors.length) setFailure(r.errors);
-    else {
-      setDone(`Imported ${r.state?.count ?? 0} items. Every check from now on runs against this register.`);
-      setChecked(undefined);
-      await refresh();
+    setDone(undefined);
+    setFailure(undefined);
+    try {
+      const r = (await invoke("registerImport", { csv })) as { errors: RegisterError[]; state?: State };
+      if (r.errors.length) setFailure(r.errors);
+      else {
+        setDone(`Imported ${r.state?.count ?? 0} items. Every check from now on runs against this register.`);
+        setChecked(undefined);
+      }
+    } catch (err) {
+      failed("The import", err);
+    } finally {
+      setBusy(undefined);
+      await refresh().catch(() => undefined);
     }
   };
   const doExport = async () => {
     setBusy("export");
-    const r = (await invoke("registerExport")) as { csv?: string; error?: string };
-    setExported(r.csv ?? `Could not read the register: ${r.error}`);
-    setBusy(undefined);
+    try {
+      const r = (await invoke("registerExport")) as { csv?: string; error?: string };
+      setExported(r.csv ?? `Could not read the register: ${r.error}`);
+    } catch (err) {
+      setExported(`Could not read the register: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(undefined);
+    }
   };
 
   const result = checked && checked.text === csv ? checked.result : undefined;

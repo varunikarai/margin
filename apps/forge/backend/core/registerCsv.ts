@@ -169,6 +169,7 @@ export function readRegister(text: string): RegisterRead {
       return fail(line, `${tag}: kind "${kind}" contradicts "${item.kind}" on line ${item.line}`);
     }
     if (name) {
+      if (Array.from(name).length > 255) return fail(line, `${tag}: name is longer than 255 characters`);
       if (item.name !== undefined && item.name !== name) return fail(line, `${tag}: name "${name}" contradicts "${item.name}"`);
       item.name = name;
     }
@@ -215,7 +216,8 @@ export function readRegister(text: string): RegisterRead {
     if (want && !units.sameDim(quantity.dim, want.dim)) {
       return fail(line, `${tag}.${field}: "${unit}" is not a ${want.name} unit (use one such as ${want.example})`);
     }
-    const src = source ? source.toUpperCase() : "DATASHEET";
+    if (!source) return fail(line, `${tag}.${field}: a number needs a source (one of ${[...SOURCES].join(", ")})`);
+    const src = source.toUpperCase();
     if (!SOURCES.has(src)) return fail(line, `${tag}.${field}: source "${source}" must be one of ${[...SOURCES].join(", ")}`);
     const m: Measured = { value: Number(value), unit, source: src as DataSource };
     if (ref) m.ref = ref;

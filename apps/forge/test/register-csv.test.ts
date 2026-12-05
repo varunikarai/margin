@@ -38,7 +38,7 @@ describe("readRegister", () => {
     const r = readRegister(
       csv(
         "E-1,exchanger,Cooler,reliefBasis.scenarios,fire; blocked outlet: P-1,,,",
-        "E-1,exchanger,,designPressure,10,barg,,nameplate",
+        "E-1,exchanger,,designPressure,10,barg,DATASHEET,nameplate",
         "E-1,exchanger,,reliefBasis.psvTag,PSV-1,,,",
         "P-1,pump,Pump,shutoffHead,95,m,vendor,\"vendor curve, 240 mm\"",
         "P-1,pump,,downstream,E-1,,,",
@@ -83,6 +83,8 @@ describe("readRegister", () => {
     ["a yes/no where a check reads a number", csv("E-1,exchanger,,designPressure,TRUE,,,"), /must be a pressure with a unit/],
     ["a number where a check reads a yes/no", csv("L-1,line,,canBeBlockedIn,1,,,"), /must be true or false/],
     ["a yes/no with a unit", csv("L-1,line,,canBeBlockedIn,true,m,,"), /a yes\/no takes no unit/],
+    ["a number with no source (it would read as a firm datasheet value)", csv("E-1,exchanger,,designPressure,10,barg,,"), /E-1\.designPressure: a number needs a source/],
+    ["a name longer than the register keeps", csv(`E-1,exchanger,${"x".repeat(256)},designPressure,10,barg,DATASHEET,`), /name is longer than 255 characters/],
   ];
   for (const [what, text, msg] of bad) {
     it(`refuses ${what}, imports nothing, and says which line`, () => {
@@ -101,7 +103,7 @@ describe("readRegister", () => {
   });
 
   it("accepts any unit of the right kind for a field a check reads", () => {
-    const r = readRegister(csv("E-1,exchanger,,designPressure,150,psig,,", "P-1,pump,,shutoffHead,310,ft,VENDOR,"));
+    const r = readRegister(csv("E-1,exchanger,,designPressure,150,psig,DATASHEET,", "P-1,pump,,shutoffHead,310,ft,VENDOR,"));
     expect(r.errors).toEqual([]);
   });
 
