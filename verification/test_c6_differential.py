@@ -212,11 +212,7 @@ KNOWN_GAPS = {
     # G1: the basis rejects a negative beta; the engine rejects zero too (water at 4 C: no rise).
     "G1 zero beta": (_probe(1, _l101(thermalExpansionCoeff=q(0.0, "1/K")), {"canBeBlockedIn": True}),
                      ("PASS", "rejected")),
-    # G2: a change that sets bulkModulus is ignored when the record has compressibility.
-    # A liquid 2.5x stiffer, warmed 0.5 K: rise 8.46 bar, past the 10 barg design from 3 barg;
-    # the engine uses the old kappa (rise 3.38 bar) and passes.
-    "G2 changed bulk modulus": (_probe(2, _l101(maxTemperature=q(25.5, "degC")), {"bulkModulus": q(5580.0, "MPa")}),
-                                ("BLOCK", "PASS")),
+    # G2 (a changed bulk modulus ignored) fixed in C6-1.2.0; vector c6-010.
     # G3: a change that only adds a relief basis does not trigger C6 in the engine.
     "G3 relief basis in the change": (_probe(3, _l101(), {"reliefBasis": {"psvTag": "TRV-1", "scenariosCovered": ["thermal expansion"]}}, relief=True),
                                       ("PASS", "missing")),

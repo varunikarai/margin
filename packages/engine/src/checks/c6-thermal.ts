@@ -18,7 +18,7 @@ import { EngineInputError } from "../contracts.ts";
 import { type Quantity, DIM, UnitError, fmt, q, sameDim, toDelta } from "../units.ts";
 
 export const C6_ID = "C6";
-export const C6_VERSION = "C6-1.1.0";
+export const C6_VERSION = "C6-1.2.0";
 export const C6_FORMULA = "p_final = p_blocked + (β / κ) · (T_max − T_blocked)";
 
 const REL_TOL = 1e-9;
@@ -62,6 +62,32 @@ function measured(tag: string, key: string, v: unknown, dim: (typeof DIM)[keyof 
   }
   if (!sameDim(x.dim, dim)) throw new EngineInputError(`${tag}: ${key} has the wrong unit (${m.unit})`);
   return x;
+}
+
+/**
+ * κ in 1/Pa, level by level: what the change sets wins over the record, and
+ * compressibility beats bulk modulus only at the same level. A change that
+ * sets a bulk modulus replaces the record's compressibility too.
+ */
+function compressibility(change: Change, line: Equipment, inputs: Record<string, Measured>): number | undefined {
+  const tag = line.tag;
+  for (const spec of [change.newSpec, line.design as Record<string, unknown>]) {
+    const k = spec.compressibility;
+    if (k !== undefined && k !== null) {
+      const x = measured(tag, "compressibility", k, DIM.perPascal)!;
+      if (x.si <= 0) throw new EngineInputError(`${tag}: compressibility must be positive`);
+      inputs[`${tag}.compressibility`] = k as Measured;
+      return x.si;
+    }
+    const b = spec.bulkModulus;
+    if (b !== undefined && b !== null) {
+      const x = measured(tag, "bulkModulus", b, DIM.pressure)!;
+      if (x.si <= 0) throw new EngineInputError(`${tag}: bulk modulus must be positive`);
+      inputs[`${tag}.bulkModulus`] = b as Measured;
+      return 1 / x.si;
+    }
+  }
+  return undefined;
 }
 
 function coversThermal(line: Equipment, plant: Equipment[]): boolean {
@@ -116,14 +142,10 @@ export const C6: Check = {
     const t0 = get("blockedInTemperature", DIM.temperature);
     const t1 = get("maxTemperature", DIM.temperature);
     const beta = get("thermalExpansionCoeff", DIM.perKelvin);
-    const kappaGiven = get("compressibility", DIM.perPascal);
-    const bulk = get("bulkModulus", DIM.pressure);
+    const kappa = compressibility(change, line, inputs);
     const design = get("designPressure", DIM.pressure);
 
     if (beta && beta.si <= 0) throw new EngineInputError(`${tag}: thermal expansion coefficient must be positive (C6 does not model water below 4 °C)`);
-    if (kappaGiven && kappaGiven.si <= 0) throw new EngineInputError(`${tag}: compressibility must be positive`);
-    if (bulk && bulk.si <= 0) throw new EngineInputError(`${tag}: bulk modulus must be positive`);
-    const kappa = kappaGiven?.si ?? (bulk ? 1 / bulk.si : undefined);
 
     if (coversThermal(line, plant)) {
       const extra =

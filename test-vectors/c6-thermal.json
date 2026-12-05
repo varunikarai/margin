@@ -1,6 +1,6 @@
 {
   "check": "C6",
-  "formulaVersion": "C6-1.1.0",
+  "formulaVersion": "C6-1.2.0",
   "tolerance": {
     "relative": 1e-09
   },
@@ -672,6 +672,90 @@
           },
           "finalPressure": {
             "value": 3.0,
+            "unit": "barg"
+          }
+        }
+      }
+    },
+    {
+      "id": "c6-010",
+      "description": "Same as c6-001 warmed only 0.5 K (to 25.5 °C), but the change sets a bulk modulus of 5580 MPa (a liquid 2.5 times stiffer) while the record has a compressibility: what the change sets wins",
+      "plant": [
+        {
+          "tag": "L-101",
+          "kind": "line",
+          "name": "Cooling water line L-101",
+          "design": {
+            "canBeBlockedIn": true,
+            "blockedInPressure": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "blockedInTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "maxTemperature": {
+              "value": 25.5,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "thermalExpansionCoeff": {
+              "value": 0.000303,
+              "unit": "1/K",
+              "source": "DATASHEET"
+            },
+            "compressibility": {
+              "value": 4.48e-10,
+              "unit": "1/Pa",
+              "source": "DATASHEET"
+            },
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c6-010",
+        "assetTag": "L-101",
+        "type": "permanent",
+        "oldSpec": {
+          "compressibility": {
+            "value": 4.48e-10,
+            "unit": "1/Pa",
+            "source": "DATASHEET"
+          }
+        },
+        "newSpec": {
+          "bulkModulus": {
+            "value": 5580,
+            "unit": "MPa",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "BLOCK",
+        "outputs": {
+          "pressureRise": {
+            "value": 8.4537,
+            "unit": "bar"
+          },
+          "finalPressure": {
+            "value": 11.4537,
             "unit": "barg"
           }
         }
