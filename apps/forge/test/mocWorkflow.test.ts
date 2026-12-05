@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { APPROVAL_PATH, MOC_STATUSES, MOC_TRANSITIONS, type SiteStatus, planStatuses } from "../backend/core/mocWorkflow.ts";
+import {
+  APPROVAL_PATH,
+  MOC_STATUSES,
+  MOC_TRANSITIONS,
+  MOC_WORKFLOW_NAME,
+  type SiteStatus,
+  mocCreateBody,
+  planStatuses,
+} from "../backend/core/mocWorkflow.ts";
 
 const byKey = (k: string) => MOC_STATUSES.find((s) => s.key === k)!;
 
@@ -57,6 +65,28 @@ describe("the MOC lifecycle", () => {
       at = t.to;
     }
     expect(at).toBe("approved");
+  });
+});
+
+describe("mocCreateBody", () => {
+  it("creates a global workflow with unique transition ids, links from real statuses, and no validators yet", () => {
+    const { body, notes } = mocCreateBody([]);
+    expect(notes).toEqual([]);
+    expect(body.scope).toEqual({ type: "GLOBAL" });
+    const w = body.workflows[0]!;
+    expect(w.name).toBe(MOC_WORKFLOW_NAME);
+    expect(new Set(w.transitions.map((t) => t.id)).size).toBe(w.transitions.length);
+    const refs = new Set(body.statuses.map((s) => s.statusReference));
+    expect(w.statuses.every((s) => refs.has(s.statusReference))).toBe(true);
+    for (const t of w.transitions) {
+      expect(refs.has(t.toStatusReference)).toBe(true);
+      expect(t.links.every((l) => refs.has(l.fromStatusReference))).toBe(true);
+      expect(t.validators).toEqual([]);
+    }
+    expect(w.transitions.filter((t) => t.type === "INITIAL")).toHaveLength(1);
+    const approve = w.transitions.find((t) => t.name === "Return to draft")!;
+    expect(approve.links).toHaveLength(3);
+    expect(body.statuses.every((s) => !("id" in s))).toBe(true);
   });
 });
 

@@ -197,3 +197,35 @@ export function planStatuses(site: SiteStatus[]): StatusPlan {
   });
   return { statuses, notes };
 }
+
+/** The body for POST /rest/api/3/workflows/create. Validators are added afterwards, through the same path as every workflow. */
+export function mocCreateBody(site: SiteStatus[]) {
+  const plan = planStatuses(site);
+  return {
+    body: {
+      scope: { type: "GLOBAL" as const },
+      statuses: plan.statuses,
+      workflows: [
+        {
+          name: MOC_WORKFLOW_NAME,
+          description: MOC_WORKFLOW_DESCRIPTION,
+          startPointLayout: { x: -120, y: 0 },
+          statuses: MOC_STATUSES.map((s) => ({ statusReference: s.ref, layout: s.layout, properties: {} })),
+          transitions: MOC_TRANSITIONS.map((t) => ({
+            id: t.id,
+            name: t.name,
+            description: t.description,
+            type: t.type,
+            toStatusReference: statusByKey(t.to).ref,
+            links: t.from.map((f) => ({ fromStatusReference: statusByKey(f).ref })),
+            actions: [],
+            validators: [],
+            triggers: [],
+            properties: {},
+          })),
+        },
+      ],
+    },
+    notes: plan.notes,
+  };
+}
