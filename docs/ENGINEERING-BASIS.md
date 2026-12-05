@@ -9,12 +9,12 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 
 | Check | Status | Author | Verifier |
 |---|---|---|---|
-| [C1 Replacement in kind](#c1) | draft, awaiting verifier | Aeshvarya | Varunika |
+| [C1 Replacement in kind](#c1) | written, engine done; verifier written, open G1 and G2 for the author ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C2 Pump shutoff pressure](#c2) | written, engine done | Varunika | Aeshvarya |
-| [C3 Setpoint ordering](#c3) | draft, awaiting verifier; engine done, vectors c3-001..012 | Varunika | Aeshvarya |
-| [C4 Temporary-change clock](#c4) | draft, awaiting verifier; engine done, vectors c4-001..006 | Aeshvarya | Varunika |
-| [C5 Relief basis](#c5) | draft, awaiting verifier; engine done, vectors c5-001..009 | Aeshvarya | Varunika |
-| [C6 Trapped-liquid thermal expansion](#c6) | draft, awaiting verifier; engine done, vectors c6-001..008 | Varunika | Aeshvarya |
+| [C3 Setpoint ordering](#c3) | written, engine done (C3-1.2.0), vectors c3-001..013; verifier written, open G1 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
+| [C4 Temporary-change clock](#c4) | written, engine done, vectors c4-001..006; verifier written and agrees ([verification](../verification/README.md)) | Aeshvarya | Varunika |
+| [C5 Relief basis](#c5) | written, engine done, vectors c5-001..009; verifier written and agrees ([verification](../verification/README.md)) | Aeshvarya | Varunika |
+| [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.2.0), vectors c6-001..010; verifier written, open G1, G3, G4 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 
 ---
 

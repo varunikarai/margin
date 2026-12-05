@@ -17,3 +17,6 @@ __pycache__/
 *.pem
 .forge/
 .DS_Store
+
+# Claude Code local worktrees and settings
+.claude/
