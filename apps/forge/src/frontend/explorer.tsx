@@ -14,14 +14,14 @@ import ForgeReconciler, {
   Link,
   Lozenge,
   SectionMessage,
-  Spinner,
   Stack,
   Text,
   useProductContext,
 } from "@forge/react";
 import { invoke } from "@forge/bridge";
+import { approvalText, plainError, tally, utc, type Status } from "./look";
+import { Failure, Loading, StatusKey, StatusLozenge } from "./parts";
 
-type Status = "PASS" | "BLOCK" | "NEEDS_MOC" | "NEEDS_DATA";
 type Filter = "all" | "open" | "refused" | "overdue";
 type Approval = "approved" | "edited" | "not-approved" | "unknown";
 
@@ -59,13 +59,6 @@ const FILTER_LABEL: Record<Filter, string> = {
   overdue: "Overdue temporary",
 };
 
-const APPEARANCE: Record<Status, "success" | "inprogress" | "moved" | "removed"> = {
-  PASS: "success",
-  NEEDS_MOC: "inprogress",
-  NEEDS_DATA: "moved",
-  BLOCK: "removed",
-};
-
 const APPROVAL: Record<Approval, { text: string; appearance: "success" | "removed" | "default" | "moved" }> = {
   approved: { text: "Approved", appearance: "success" },
   edited: { text: "Edited after approval", appearance: "removed" },
@@ -73,11 +66,17 @@ const APPROVAL: Record<Approval, { text: string; appearance: "success" | "remove
   unknown: { text: "History unreadable", appearance: "moved" },
 };
 
-const EMPTY: Record<Filter, string> = {
-  all: "Nothing to show.",
-  open: "No work item is open.",
-  refused: "No recorded change is refused approval now.",
-  overdue: "No open temporary change is past its approved end.",
+const EMPTY: Record<Filter, { header: string; description: string }> = {
+  all: { header: "Nothing to show", description: "No work item matches." },
+  open: { header: "No open work items", description: "Every work item in the project is closed. Choose All to see them." },
+  refused: {
+    header: "No change is refused approval",
+    description: "Every recorded change checks as PASS or NEEDS_MOC against the plant data on record now.",
+  },
+  overdue: {
+    header: "Nothing overdue",
+    description: "No open temporary change is past its approved end. The daily C4 clock checks again every day.",
+  },
 };
 
 const matches = (r: Row, f: Filter) => (f === "all" ? true : f === "open" ? r.open : f === "refused" ? r.refused : r.overdue);
@@ -103,7 +102,7 @@ function cells(r: Row, site: string) {
             Overdue
           </Lozenge>
         ) : null}
-        {r.flagged ? <Text>{`Flagged by the daily C4 clock ${r.flagged.at.slice(0, 10)}`}</Text> : null}
+        {r.flagged ? <Text>{`Flagged by the daily C4 clock ${utc(r.flagged.at)}`}</Text> : null}
       </Stack>
     ) : (
       <Text>{r.changeType === "permanent" ? "Permanent" : r.verdict ? "Not readable" : "No change recorded"}</Text>
@@ -124,10 +123,8 @@ function cells(r: Row, site: string) {
       key: "verdict",
       content: r.verdict ? (
         <Stack space="space.025">
-          <Lozenge appearance={APPEARANCE[r.verdict.status]} isBold={r.verdict.status === "BLOCK"}>
-            {r.verdict.status}
-          </Lozenge>
-          <Text>{r.verdict.allowed ? "may be approved" : "approval refused"}</Text>
+          <StatusLozenge status={r.verdict.status} />
+          <Text>{approvalText(r.verdict.allowed)}</Text>
         </Stack>
       ) : (
         <Text>-</Text>
@@ -138,7 +135,7 @@ function cells(r: Row, site: string) {
       content: r.verdict ? (
         <Stack space="space.025">
           <Lozenge appearance={APPROVAL[r.approval].appearance}>{APPROVAL[r.approval].text}</Lozenge>
-          {r.approvedAt ? <Text>{`${r.approvedAt.slice(0, 10)} ${r.approvedAt.slice(11, 16)} UTC`}</Text> : null}
+          {r.approvedAt ? <Text>{utc(r.approvedAt)}</Text> : null}
         </Stack>
       ) : (
         <Text>-</Text>
@@ -165,43 +162,47 @@ const Explorer = () => {
         if ("error" in r) setError(r.error);
         else setPage(r);
       })
-      .catch((e: unknown) => setError(`The plant explorer could not load: ${e instanceof Error ? e.message : String(e)}`))
+      .catch((e: unknown) => setError(plainError(e)))
       .finally(() => setLoading(false));
   };
   useEffect(load, []);
 
   if (loading && !page) {
     return (
-      <Inline space="space.100" alignBlock="center">
-        <Spinner label="Loading the MOC project" />
-        <Text>Checking every change in the MOC project...</Text>
-      </Inline>
+      <Stack space="space.200">
+        <Heading size="large">Plant explorer</Heading>
+        <Loading text="Checking every change in the MOC project..." />
+      </Stack>
     );
   }
-  if (error && !page) {
+  if (!page) {
     return (
-      <SectionMessage appearance="error" title="The plant explorer could not load">
-        <Text>{error}</Text>
-        <Button onClick={load}>Try again</Button>
-      </SectionMessage>
+      <Stack space="space.200">
+        <Heading size="large">Plant explorer</Heading>
+        <Failure
+          title="The plant explorer could not load"
+          reason={error ?? "No reason was given."}
+          next="This page only reads, so nothing was changed. Try again; if it keeps failing, check that the MOC project exists and that you can browse it."
+          onRetry={load}
+        />
+      </Stack>
     );
   }
-  if (!page) return null;
 
   const shown = page.rows.filter((r) => matches(r, filter));
+  const checked = page.rows.filter((r) => r.verdict).length;
+  const counts = Object.fromEntries(tally(page.rows.map((r) => r.verdict?.status)).map((t) => [t.status, t.count]));
   return (
     <Stack space="space.200">
       <Heading size="large">{`Plant explorer: ${page.project}`}</Heading>
-      <Text>{`Every work item in ${page.project}. Verdicts are computed now against the plant data on record, ${page.computedAt.slice(0, 16).replace("T", " ")} UTC; opening this page records nothing.`}</Text>
+      <Text>{`Every work item in ${page.project}. Verdicts are computed now against the plant data on record, ${utc(page.computedAt)}; opening this page records nothing.`}</Text>
       <Text>
         {page.clock
-          ? `Daily C4 clock: last run ${page.clock.at.slice(0, 16).replace("T", " ")} UTC, ${page.clock.checked} open temporary change${page.clock.checked === 1 ? "" : "s"} checked, ${page.clock.overdue} overdue.`
+          ? `Daily C4 clock: last run ${utc(page.clock.at)}, ${page.clock.checked} open temporary change${page.clock.checked === 1 ? "" : "s"} checked, ${page.clock.overdue} overdue.`
           : "Daily C4 clock: no run yet. It runs once a day after the app is deployed."}
       </Text>
       {error ? (
-        <SectionMessage appearance="error" title="Refresh failed">
-          <Text>{error}</Text>
-        </SectionMessage>
+        <Failure appearance="warning" title="Refresh failed" reason={error} next="The table below is from the last successful load." onRetry={load} />
       ) : null}
       {page.warnings.map((w) => (
         <SectionMessage key={w} appearance="warning">
@@ -220,15 +221,24 @@ const Explorer = () => {
           {loading ? "Refreshing..." : "Refresh"}
         </Button>
       </Inline>
+      {page.rows.length > 0 ? (
+        <Stack space="space.100">
+          <Heading size="small">{`Verdicts now: ${checked} of ${page.rows.length} work item${page.rows.length === 1 ? "" : "s"} carry a change`}</Heading>
+          <StatusKey counts={counts} />
+        </Stack>
+      ) : null}
       {page.rows.length === 0 ? (
-        <EmptyState header={`No work items in ${page.project}`} description="Changes filed in the MOC project appear here with their verdict." />
+        <EmptyState
+          header={`No work items in ${page.project}`}
+          description={`Changes filed in ${page.project} appear here with their verdict. Create a work item there and describe the change in its Margin panel.`}
+        />
       ) : (
         <DynamicTable
           head={HEAD}
           rows={shown.map((r) => ({ key: r.key, cells: cells(r, site) }))}
           rowsPerPage={25}
           isLoading={loading}
-          emptyView={<Text>{EMPTY[filter]}</Text>}
+          emptyView={<EmptyState header={EMPTY[filter].header} description={EMPTY[filter].description} />}
         />
       )}
     </Stack>
