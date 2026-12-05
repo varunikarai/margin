@@ -316,7 +316,13 @@ export function isConfluenceInstall(context: TriggerContext | undefined): boolea
   return /^ari:cloud:confluence:/.test(context?.installContext ?? "");
 }
 
+/** Setup runs in a function with a 25 s limit; it stops starting work that may not finish this long after it began. */
+export const SETUP_BUDGET_MS = 20_000;
+/** The self-test needs about 7 s on the dev site; it is skipped when setup has used more than this. */
+export const SELFTEST_LATEST_START_MS = 15_000;
+
 export async function run(event: unknown, context?: TriggerContext): Promise<void> {
+  const started = Date.now();
   const key = projectKey();
   const ev = (event ?? {}) as LifecycleEvent;
   console.log(`setup: ${JSON.stringify(ev.eventType ?? "lifecycle")} for project ${key} (${context?.installContext ?? "no install context"})`);
@@ -371,13 +377,15 @@ export async function run(event: unknown, context?: TriggerContext): Promise<voi
   // Only the demo project, seeded by Margin, is moved onto the MOC workflow.
   if (mocWorkflow && Object.keys(keys).length > 0) {
     try {
-      for (const line of await assignMocWorkflow(project, changeType(project).id)) console.log(`setup: ${line}`);
+      for (const line of await assignMocWorkflow(project, changeType(project).id, started + SETUP_BUDGET_MS)) console.log(`setup: ${line}`);
     } catch (e) {
       console.error(`setup: moving ${project.key} onto the MOC workflow failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 
-  if (process.env["MARGIN_SELFTEST"] === "on") {
+  if (process.env["MARGIN_SELFTEST"] === "on" && Date.now() - started > SELFTEST_LATEST_START_MS) {
+    console.log(`selftest skipped: setup has used ${((Date.now() - started) / 1000).toFixed(1)} s of its 25 s; it runs on the next upgrade`);
+  } else if (process.env["MARGIN_SELFTEST"] === "on") {
     try {
       await selfTest(keys);
     } catch (e) {
