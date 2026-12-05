@@ -10,10 +10,10 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | Check | Status | Author | Verifier |
 |---|---|---|---|
 | [C1 Replacement in kind](#c1) | written, engine done; verifier written, open G1 and G2 for the author ([verification](../verification/README.md)) | Aeshvarya | Varunika |
-| [C2 Pump shutoff pressure](#c2) | written, engine done | Varunika | Aeshvarya |
+| [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.1.0), vectors c2-001..011; verifier done and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | written, engine done (C3-1.2.0), vectors c3-001..013; verifier written, open G1 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C4 Temporary-change clock](#c4) | written, engine done, vectors c4-001..006; verifier written and agrees ([verification](../verification/README.md)) | Aeshvarya | Varunika |
-| [C5 Relief basis](#c5) | written, engine done, vectors c5-001..009; verifier written and agrees ([verification](../verification/README.md)) | Aeshvarya | Varunika |
+| [C5 Relief basis](#c5) | written, engine done except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..009; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.2.0), vectors c6-001..010; verifier written, open G1, G3, G4 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 
 ---
@@ -349,12 +349,14 @@ Times are ISO 8601. An expiry given as a date only (`2026-12-10`) means the
 end of that day in the site's time zone (default UTC).
 
 ### Contract: the evaluation time (agreed by both authors, 2026-12-01)
-The engine is a pure function, so the check cannot read a clock.
+The check itself does not read a clock.
 `EngineConfig` carries `now?: string` (ISO 8601), and `evaluate()` passes its
 `now` argument into the config it gives every check, so all checks and the
 verdict's `computedAt` share one instant. If a caller sets `config.now` and
-passes no `now`, that time is the clock. Without `now`, C4 returns NEEDS_DATA
-rather than guessing the time.
+passes no `now`, that time is the clock. A check given no time returns
+NEEDS_DATA rather than guessing it. `evaluate()` itself falls back to the
+current time when its caller passes none (the Forge app passes none), so
+through `evaluate()` C4 always has a time.
 
 ### Reference cases
 | Change | Evaluation time | Expected |
@@ -417,7 +419,7 @@ sized for one pump's blocked outlet says nothing about a different pump.
 |---|---|
 | C2 shutoff p_max below the item's design pressure | **PASS** (protection by design still holds) |
 | p_max at or above design pressure and the item has no relief device | **BLOCK**: credible overpressure with no relief |
-| PSV set pressure above the item's MAWP (one valve, or the first of several); above 105 % of MAWP for an additional valve; above 110 % for a supplementary fire valve | **BLOCK**: set pressure above the code limit |
+| PSV set pressure above the item's MAWP (one valve, or the first of several); above 105 % of MAWP for an additional valve; above 110 % for a supplementary fire valve | **BLOCK**: set pressure above the code limit. Not applied yet: neither the engine nor the verifier checks this rule |
 | p_max at or above design pressure and `blocked outlet: <pump>` is not in the relief basis | **BLOCK**: new relief scenario, relief basis invalidated, relief review required |
 | Scenario covered, but the rated capacity or the pump flow at relieving pressure is missing | **NEEDS_DATA** |
 | Scenario covered and pump flow at relieving pressure > PSV rated capacity | **BLOCK**: relief valve undersized for this scenario |

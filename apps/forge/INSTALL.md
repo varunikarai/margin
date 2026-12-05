@@ -39,8 +39,9 @@ Margin's setup runs once, right after the install, as the app:
    admin who installed the app. If another project already has that name it
    is called *Plant Changes (MOC)*. If Jira refuses the software template it
    uses the business task-tracking template instead.
-2. **Demo changes.** It creates six work items in that project, one per outcome
-   (BLOCK, NEEDS_MOC, PASS, NEEDS_DATA and an overdue temporary change), each
+2. **Demo changes.** It creates six work items in that project, covering all
+   four outcomes (two BLOCK, one on C2 and one an overdue temporary change on
+   C4; two NEEDS_MOC; one PASS; one NEEDS_DATA), each
    with its proposed change in the `margin.change` property. Their keys are
    recorded on the project (property `margin.demo`).
 3. **Plant records.** Around the demo changes it creates three incident work
@@ -50,7 +51,8 @@ Margin's setup runs once, right after the install, as the app:
    made is recorded on the project (property `margin.records`). The panel's
    *Equipment history* reads these back from the Teamwork Graph.
 4. **MOC workflow.** It creates a global workflow, **Margin MOC workflow**,
-   the management-of-change lifecycle of OSHA 29 CFR 1910.119(l):
+   a management-of-change lifecycle for OSHA 29 CFR 1910.119(l), with the
+   pre-startup safety review of 1910.119(i) as *Implemented (PSSR)*:
 
    ```
    Draft → Technical review → Hazard review → Approved → Implemented (PSSR) → Closed
@@ -93,8 +95,10 @@ equipment history (it can take a minute
 after the install for the graph to have the new links). Move *P-101: replace
 impeller 240 mm → 260 mm* through Technical review and Hazard review, then
 *Approve*: Jira refuses it and shows the arithmetic. *P-102* with the same
-impeller goes through. The temporary bypass on *E-101* can be approved and
-implemented, but *Close* refuses it once it is past 2026-12-01.
+impeller goes through. The temporary bypass on *E-101* was approved until 2026-12-01;
+now that it is past that date C4 gives BLOCK, so *Approve* refuses it, and on
+an item already implemented *Close* refuses it until someone records a
+decision (MOC-17 on the demo site shows this).
 
 To put the MOC workflow on a project you shaped yourself: *Settings → Work
 items → Workflow schemes*, add **Margin MOC workflow** to the project's
@@ -120,8 +124,8 @@ update that adds it is a minor version.
 
 ### The daily C4 clock
 
-Once a day, a scheduled trigger runs check C4 on every open temporary change
-in the `MOC` project, as the app, and stores which ones are past their
+Once a day, a scheduled trigger runs check C4 on the open temporary changes
+in the `MOC` project (the newest 200 open items), as the app, and stores which ones are past their
 approved end (and which have no end date) in a Jira app property,
 `margin.clock`, that only the app can write. The plant explorer shows the last
 run and marks the flagged items; the Margin panel on a flagged item says so,
@@ -155,8 +159,9 @@ workflows and schemes and switching a project's scheme all come under the
 
 ## 3. Accept the update that adds the verdict history
 
-Margin keeps every verdict in its own storage, which needs the `storage:app`
-permission. Adding a permission makes a major version, and Jira keeps running
+Margin needs the `storage:app` permission for its own storage: the equipment
+register state and the verdict runs recorded before the history moved to Jira
+app properties (still readable). Adding a permission makes a major version, and Jira keeps running
 the old version on a site until an admin accepts it. A fresh install already
 has it. On a site that installed Margin before the history was added:
 

@@ -2,7 +2,8 @@
 
 Margin is one pure engine and several Jira surfaces that call it the same way.
 Every surface goes through `checkRaw` (parse the change, run the engine, word
-the verdict), so the validator, the panel, Rovo and MCP can never disagree.
+the verdict), so given the same change, plant data and time, the validator,
+the panel, Rovo and MCP give the same verdict.
 
 ```mermaid
 flowchart LR
@@ -39,8 +40,9 @@ flowchart LR
 
 ## Principles
 - **The engine decides, nothing else does.** `evaluate(change, plant, config,
-  checks, now)` in `packages/engine` is a pure TypeScript function: no I/O, no
-  clock of its own, no language model. Rovo and the MCP tools pass its verdict
+  checks, now)` in `packages/engine` is a TypeScript function with no I/O and
+  no language model. The time is an input: when a caller passes no `now`,
+  `evaluate` uses the current time, which is what the Forge app does. Rovo and the MCP tools pass its verdict
   on unchanged; `explain_verdict` restates it from a fixed template.
 - **Fail closed.** Missing, malformed or contradictory data gives NEEDS_DATA,
   never PASS. The validator refuses when it cannot run the check, and refuses
