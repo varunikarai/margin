@@ -67,6 +67,8 @@ export interface ShutoffInputs {
 /** Absolute discharge pressure at shutoff. */
 export function shutoffDischarge(i: ShutoffInputs): Quantity {
   if (!sameDim(i.suctionMax.dim, DIM.pressure)) throw new EngineInputError("suction must be a pressure");
+  // A gauge suction below about -1.013 barg is below absolute zero: a typo, never a plant value, and it would lower p_max.
+  if (i.suctionMax.si < 0) throw new EngineInputError("maximum suction pressure is below absolute zero pressure");
   if (i.density.si <= 0) throw new EngineInputError("density must be positive");
   if (i.g.si <= 0) throw new EngineInputError("g must be positive");
   if (i.shutoffHead.si < 0) throw new EngineInputError("shutoff head cannot be negative");
