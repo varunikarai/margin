@@ -253,3 +253,39 @@ export function gateTransitions(wf: WfRead, statuses: StatusRead[]): Record<Gate
   if (out.close.size === 0) throw new Error(`workflow ${wf.name ?? wf.id} has no "Close" transition into Closed`);
   return out;
 }
+
+/** The statuses of a project still on the Jira template Margin created it with. */
+export const TEMPLATE_STATUS_NAMES: ReadonlySet<string> = new Set(["to do", "in progress", "done"]);
+
+/**
+ * True when the project's workflows use only the template statuses (To Do,
+ * In Progress, Done): the demo setup, which Margin may replace. A project
+ * whose workflow someone has shaped is left alone.
+ */
+export function isTemplateSetup(statuses: StatusRead[]): boolean {
+  return statuses.length > 0 && statuses.every((s) => TEMPLATE_STATUS_NAMES.has(s.name.trim().toLowerCase()));
+}
+
+/** Where items in each old status category go when the project moves to the MOC workflow. */
+export const CATEGORY_TO_MOC: Readonly<Record<Category, string>> = {
+  TODO: "draft",
+  IN_PROGRESS: "technical",
+  // Under the old workflow the gate sat on the transition into Done, so Done meant approved.
+  DONE: "approved",
+};
+
+/**
+ * The status mappings for POST /rest/api/3/workflowscheme/project/switch:
+ * every old status of the issue type, to a MOC status by its category.
+ */
+export function statusMappings(old: StatusRead[], moc: { id: string; name: string }[]): { oldStatusId: string; newStatusId: string }[] {
+  const idOf = new Map(moc.map((s) => [s.name.toLowerCase(), s.id]));
+  return old
+    .filter((s) => s.id !== undefined)
+    .map((s) => {
+      const name = statusByKey(CATEGORY_TO_MOC[s.statusCategory]).name;
+      const id = idOf.get(name.toLowerCase());
+      if (!id) throw new Error(`MOC status "${name}" not found on the site`);
+      return { oldStatusId: s.id as string, newStatusId: id };
+    });
+}

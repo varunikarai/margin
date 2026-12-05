@@ -6,8 +6,10 @@ import {
   MOC_WORKFLOW_NAME,
   type SiteStatus,
   gateTransitions,
+  isTemplateSetup,
   mocCreateBody,
   planStatuses,
+  statusMappings,
 } from "../backend/core/mocWorkflow.ts";
 import { type ForgeRule, type StatusRead, type WfRead, withValidators } from "../backend/core/workflow.ts";
 
@@ -154,5 +156,34 @@ describe("gateTransitions", () => {
     expect(t("Close").validators).toEqual([{ ruleKey: "forge:expression-validator", parameters: { key: close.id } }]);
     expect(t("Close: temporary change removed").validators).toEqual([]);
     expect(update.statuses).toHaveLength(MOC_STATUSES.length);
+  });
+});
+
+describe("isTemplateSetup", () => {
+  const st = (name: string, statusCategory: StatusRead["statusCategory"]): StatusRead => ({ name, statusCategory, statusReference: name });
+  it("is true only for the template's To Do / In Progress / Done", () => {
+    expect(isTemplateSetup([st("To Do", "TODO"), st("In Progress", "IN_PROGRESS"), st("Done", "DONE")])).toBe(true);
+    expect(isTemplateSetup([st("To Do", "TODO"), st("Awaiting sign-off", "IN_PROGRESS"), st("Done", "DONE")])).toBe(false);
+    expect(isTemplateSetup([])).toBe(false);
+  });
+});
+
+describe("statusMappings", () => {
+  it("maps old statuses by category: to do → Draft, in progress → Technical review, done → Approved", () => {
+    const old: StatusRead[] = [
+      { id: "10000", name: "To Do", statusCategory: "TODO", statusReference: "a" },
+      { id: "3", name: "In Progress", statusCategory: "IN_PROGRESS", statusReference: "b" },
+      { id: "10001", name: "Done", statusCategory: "DONE", statusReference: "c" },
+    ];
+    const moc = MOC_STATUSES.map((s, i) => ({ id: String(200 + i), name: s.name }));
+    expect(statusMappings(old, moc)).toEqual([
+      { oldStatusId: "10000", newStatusId: "200" },
+      { oldStatusId: "3", newStatusId: "201" },
+      { oldStatusId: "10001", newStatusId: "203" },
+    ]);
+  });
+
+  it("refuses when a MOC status is missing on the site", () => {
+    expect(() => statusMappings([{ id: "1", name: "Done", statusCategory: "DONE", statusReference: "c" }], [])).toThrow(/Approved/);
   });
 });
