@@ -100,6 +100,15 @@ now that it is past that date C4 gives BLOCK, so *Approve* refuses it, and on
 an item already implemented *Close* refuses it until someone records a
 decision (MOC-17 on the demo site shows this).
 
+To try a check yourself, create a work item in the `MOC` project and use
+**Propose a change** in its Margin panel. For the trapped-liquid check (C6):
+choose *L-101 · Cooling water supply to E-101*, set *Can be closed in at both
+ends while full of liquid* to *Yes*, and *Save and check*. C6 gives BLOCK:
+the closed-in water heated to its highest temperature would reach 36.82 barg,
+above the line's 10.00 barg design pressure. Editing one of the six demo items
+instead replaces its demo change until setup runs again (an update you
+accept, see section 3) and puts it back.
+
 To put the MOC workflow on a project you shaped yourself: *Settings → Work
 items → Workflow schemes*, add **Margin MOC workflow** to the project's
 scheme for the work type you file changes as, and publish. Margin's checks
@@ -107,6 +116,20 @@ are already on it.
 
 Setup writes what it did to the app log (`forge logs` for a copy installed from
 source, lines starting `setup:`).
+
+Setup does not run inside the install itself. The lifecycle trigger, which
+Forge stops after 25 s, only puts a setup job on a Forge queue; a queue
+consumer with up to 300 s does the work, one job at a time, so a re-sent
+install event waits and then reuses what the first run made. **Give it a
+minute or two after the install, then refresh the `MOC` project**: the
+project, the six demo items, the incidents, the PLANT datasheets and the MOC
+workflow appear as setup reaches them. The log shows `setup: queued`, then
+`setup: consumer started` and `setup: finished in … s`. A step that fails is
+retried a minute later, up to three times. If the project still lacks the
+demo items or the Margin MOC workflow after that, `forge logs` shows which
+step failed (`setup: finished … failed: …` or `giving up`); uninstall and
+install again, and setup reuses the project and whatever demo items and
+records the earlier runs made.
 
 ### The plant explorer
 

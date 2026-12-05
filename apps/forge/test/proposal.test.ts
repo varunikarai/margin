@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../backend/jira.ts", () => ({ readChangeProperty: vi.fn(), writeChangeProperty: vi.fn() }));
 
 import { readChangeProperty, writeChangeProperty } from "../backend/jira.ts";
-import { PROPOSAL_FIELDS, buildChange, equipmentOptions, proposalFromChange } from "../backend/core/proposal.ts";
-import { parseChange } from "../backend/core/change.ts";
+import { PROPOSAL_FIELDS, buildChange, equipmentOptions, fieldsNotFor, proposalFromChange } from "../backend/core/proposal.ts";
+import { ChangeDataError, parseChange } from "../backend/core/change.ts";
+import { checkRaw } from "../backend/core/run.ts";
+import { readFileSync } from "node:fs";
 import { loadPlant } from "../backend/core/plant.ts";
 import { getPanel, saveChange } from "../backend/resolvers.ts";
 
@@ -122,5 +124,89 @@ describe("setpoint fields", () => {
     expect(kinds["setPressureBarg"]).toEqual(["psv"]);
     expect(kinds["alarmHighBarg"]).toContain("vessel");
     expect(kinds["impellerDiameterMm"]).toEqual(["pump"]);
+  });
+});
+
+describe("line fields for C6 (trapped liquid)", () => {
+  it("turn yes / no into the boolean C6 reads, and typed values into measured ones", () => {
+    const c = buildChange({ assetTag: "L-101", canBeBlockedIn: "Yes", maxTemperatureC: "55", blockedInPressureBarg: "4" });
+    expect(c["newSpec"]).toEqual({
+      canBeBlockedIn: true,
+      maxTemperature: { value: 55, unit: "degC", source: "USER" },
+      blockedInPressure: { value: 4, unit: "barg", source: "USER" },
+    });
+    expect(buildChange({ assetTag: "L-101", canBeBlockedIn: "no" })["newSpec"]).toEqual({ canBeBlockedIn: false });
+    expect(buildChange({ assetTag: "L-101", canBeBlockedIn: true })["newSpec"]).toEqual({ canBeBlockedIn: true });
+    expect(buildChange({ assetTag: "L-101", canBeBlockedIn: "", maxTemperatureC: "40" })["newSpec"]).toEqual({
+      maxTemperature: { value: 40, unit: "degC", source: "USER" },
+    });
+  });
+
+  it("refuse an answer that is not yes or no instead of guessing", () => {
+    expect(() => buildChange({ assetTag: "L-101", canBeBlockedIn: "maybe" })).toThrow(ChangeDataError);
+  });
+
+  it("round-trip through the stored change", () => {
+    const p = { assetTag: "L-101", changeType: "permanent", canBeBlockedIn: "yes", maxTemperatureC: "55" };
+    expect(proposalFromChange(buildChange(p))).toEqual(p);
+  });
+
+  it("show what the register records now beside the form, only for lines", () => {
+    const opts = equipmentOptions(loadPlant());
+    expect(opts.find((o) => o.tag === "L-101")!.current).toMatchObject({
+      canBeBlockedIn: "no",
+      blockedInPressureBarg: "3 barg",
+      maxTemperatureC: "30 °C",
+    });
+    expect(opts.find((o) => o.tag === "P-101")!.current["canBeBlockedIn"]).toBeUndefined();
+    const kinds = Object.fromEntries(PROPOSAL_FIELDS.map((f) => [f.key, f.kinds as readonly string[]]));
+    expect(kinds["maxTemperatureC"]).toEqual(["line"]);
+    expect(kinds["blockedInPressureBarg"]).toEqual(["line"]);
+  });
+
+  it("let a person reach the Williams pattern from the form: L-101 closed in at both ends is refused by C6", () => {
+    const raw = buildChange({ assetTag: "L-101", canBeBlockedIn: "yes" });
+    const a = checkRaw("MOC-X", raw, loadPlant());
+    const c6 = a.checks.find((c) => c.checkId === "C6")!;
+    expect(c6.status).toBe("BLOCK");
+    expect(a.status).toBe("BLOCK");
+    expect(a.headline).toContain("36.82 barg");
+  });
+
+  it("are offered by the panel form (frontend mirror of PROPOSAL_FIELDS)", () => {
+    const src = readFileSync(new URL("../src/frontend/margin.tsx", import.meta.url), "utf8");
+    for (const f of PROPOSAL_FIELDS) expect(src).toContain(`key: "${f.key}"`);
+    expect(src).toContain('"margin-canBeBlockedIn"');
+  });
+});
+
+describe("saving a line change from the panel", () => {
+  it("returns the refusal as a message when the yes/no answer is not yes or no", async () => {
+    const r = await saveChange("MOC-9", { assetTag: "L-101", canBeBlockedIn: "perhaps" });
+    expect(r).toEqual({ error: expect.stringContaining("answer yes or no") });
+    expect(write).not.toHaveBeenCalled();
+  });
+});
+
+describe("fields from another kind of equipment", () => {
+  it("are named: an impeller on a line, a closed-in answer on a pump", () => {
+    expect(fieldsNotFor({ assetTag: "L-101", impellerDiameterMm: "245", canBeBlockedIn: "yes" }, "line")).toEqual(["Impeller diameter (mm)"]);
+    expect(fieldsNotFor({ assetTag: "P-101", impellerDiameterMm: "260", canBeBlockedIn: "yes", maxTemperatureC: "40" }, "pump")).toEqual([
+      "Highest liquid temperature (°C)",
+      "Can be closed in at both ends",
+    ]);
+    expect(fieldsNotFor({ assetTag: "E-101", designPressureBarg: "12", description: "rerate" }, "exchanger")).toEqual([]);
+  });
+
+  it("are refused by the panel save instead of being stored on the wrong item", async () => {
+    const r = await saveChange("MOC-9", { assetTag: "L-101", impellerDiameterMm: "245", canBeBlockedIn: "yes" });
+    expect(r).toEqual({ error: expect.stringContaining("Impeller diameter (mm): not a field of L-101 (a line)") });
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("are cleared by the form when the equipment changes", () => {
+    const src = readFileSync(new URL("../src/frontend/margin.tsx", import.meta.url), "utf8");
+    expect(src).toContain("setP((prev) => forEquipment(prev, o?.value, equipment))");
+    expect(src).toMatch(/for \(const f of FIELDS\) if \(!f\.kinds\.includes\(kind\)\) delete next\[f\.key\]/);
   });
 });

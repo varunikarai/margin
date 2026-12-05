@@ -18,12 +18,16 @@
  * 3. In a development install with MARGIN_SELFTEST=on, tries the approval on
  *    both demo items as the app and logs what Jira answered: the gate check.
  *
- * Every step logs and carries on; a failure here never breaks the install.
+ * The lifecycle trigger has 25 s, too little for a fresh site, so `run` only
+ * queues the job and `consume` (the margin-setup queue consumer, 300 s) does
+ * steps 0 to 3. Every step logs and carries on; a failure never breaks the
+ * install, and a failed step is retried a minute later.
  * Nothing here deletes anything, so a reinstall reuses the project and items.
  * The project key defaults to MOC (set MARGIN_PROJECT_KEY to change it).
  */
 
 import { route } from "@forge/api";
+import { type AsyncEvent, InvocationError, InvocationErrorCode, Queue } from "@forge/events";
 import { appId } from "./app.ts";
 import { DEMO_CHANGES } from "./core/demo.ts";
 import { APPROVAL_PATH, MOC_WORKFLOW_NAME, gateTransitions } from "./core/mocWorkflow.ts";
@@ -316,27 +320,41 @@ export function isConfluenceInstall(context: TriggerContext | undefined): boolea
   return /^ari:cloud:confluence:/.test(context?.installContext ?? "");
 }
 
-/** Setup runs in a function with a 25 s limit; it stops starting work that may not finish this long after it began. */
-export const SETUP_BUDGET_MS = 20_000;
-/** The self-test needs about 7 s on the dev site; it is skipped when setup has used more than this. */
-export const SELFTEST_LATEST_START_MS = 15_000;
+/**
+ * Time limits for one setup run. The lifecycle trigger stops after 25 s, which
+ * a fresh site does not fit in (project, items, records, workflow, scheme
+ * switch); so the trigger only queues the work, and the queue consumer
+ * (timeoutSeconds 300 in manifest.yml) does it. The trigger limits are kept
+ * for the fallback that runs setup in the trigger when the queue refuses.
+ */
+export interface SetupLimits {
+  /** Stop waiting for the workflow-scheme switch this long after setup began. */
+  budgetMs: number;
+  /** Skip the development self-test (about 7 s) when setup has used more than this. */
+  selfTestLatestStartMs: number;
+  /** What the log calls the limit, for the skip message. */
+  label: string;
+}
 
-export async function run(event: unknown, context?: TriggerContext): Promise<void> {
+export const TRIGGER_LIMITS: SetupLimits = { budgetMs: 20_000, selfTestLatestStartMs: 15_000, label: "25 s (lifecycle trigger)" };
+export const CONSUMER_LIMITS: SetupLimits = { budgetMs: 240_000, selfTestLatestStartMs: 240_000, label: "300 s (queue consumer)" };
+
+export const SETUP_QUEUE = "margin-setup";
+
+/**
+ * Do the whole setup once. Every step logs and carries on; a failure never
+ * breaks the install. Returns the steps that failed, so the queue consumer can
+ * ask for a retry (every step reuses what an earlier run made).
+ */
+export async function runSetup(ev: LifecycleEvent, limits: SetupLimits = CONSUMER_LIMITS): Promise<string[]> {
   const started = Date.now();
   const key = projectKey();
-  const ev = (event ?? {}) as LifecycleEvent;
-  console.log(`setup: ${JSON.stringify(ev.eventType ?? "lifecycle")} for project ${key} (${context?.installContext ?? "no install context"})`);
-  // The app is also installed in Confluence (for the datasheets). That install
-  // fires this trigger too, at the same moment as the Jira one on an upgrade;
-  // one run per site is enough, and two at once could seed twice.
-  if (isConfluenceInstall(context)) {
-    console.log("setup: Confluence installation; the Jira installation does the setup");
-    return;
-  }
+  const failed: string[] = [];
   if (plantSource() === "sql") {
     try {
       console.log(`setup: equipment register seeded with ${await seedPlantIfEmpty()} item(s)`);
     } catch (e) {
+      failed.push("register");
       console.error(`setup: equipment register: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
@@ -345,7 +363,7 @@ export async function run(event: unknown, context?: TriggerContext): Promise<voi
     project = await findOrCreateProject(key, ev);
   } catch (e) {
     console.error(`setup: ${e instanceof Error ? e.message : String(e)}`);
-    return;
+    return [...failed, "project"];
   }
 
   let keys: Record<string, string> = {};
@@ -353,6 +371,7 @@ export async function run(event: unknown, context?: TriggerContext): Promise<voi
     keys = await seedDemoChanges(project);
     console.log(`setup: demo changes ${JSON.stringify(keys)}`);
   } catch (e) {
+    failed.push("demo changes");
     console.error(`setup: seeding failed: ${e instanceof Error ? e.message : String(e)}`);
   }
 
@@ -363,6 +382,7 @@ export async function run(event: unknown, context?: TriggerContext): Promise<voi
     for (const line of await ensureMocWorkflow()) console.log(`setup: ${line}`);
     mocWorkflow = true;
   } catch (e) {
+    failed.push("MOC workflow");
     console.error(`setup: the MOC workflow could not be created: ${e instanceof Error ? e.message : String(e)}`);
   }
 
@@ -371,20 +391,22 @@ export async function run(event: unknown, context?: TriggerContext): Promise<voi
   try {
     for (const line of await wireValidator(project, mocWorkflow ? [MOC_WORKFLOW_NAME] : [])) console.log(`setup: ${line}`);
   } catch (e) {
+    failed.push("validators");
     console.error(`setup: wiring the validator failed: ${e instanceof Error ? e.message : String(e)}`);
   }
 
   // Only the demo project, seeded by Margin, is moved onto the MOC workflow.
   if (mocWorkflow && Object.keys(keys).length > 0) {
     try {
-      for (const line of await assignMocWorkflow(project, changeType(project).id, started + SETUP_BUDGET_MS)) console.log(`setup: ${line}`);
+      for (const line of await assignMocWorkflow(project, changeType(project).id, started + limits.budgetMs)) console.log(`setup: ${line}`);
     } catch (e) {
+      failed.push("workflow scheme");
       console.error(`setup: moving ${project.key} onto the MOC workflow failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
 
-  if (process.env["MARGIN_SELFTEST"] === "on" && Date.now() - started > SELFTEST_LATEST_START_MS) {
-    console.log(`selftest skipped: setup has used ${((Date.now() - started) / 1000).toFixed(1)} s of its 25 s; it runs on the next upgrade`);
+  if (process.env["MARGIN_SELFTEST"] === "on" && Date.now() - started > limits.selfTestLatestStartMs) {
+    console.log(`selftest skipped: setup has used ${((Date.now() - started) / 1000).toFixed(1)} s of its ${limits.label}; it runs on the next upgrade`);
   } else if (process.env["MARGIN_SELFTEST"] === "on") {
     try {
       await selfTest(keys);
@@ -392,4 +414,62 @@ export async function run(event: unknown, context?: TriggerContext): Promise<voi
       console.error(`selftest failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
+  console.log(`setup: finished in ${((Date.now() - started) / 1000).toFixed(1)} s${failed.length ? `; failed: ${failed.join(", ")}` : ""}`);
+  return failed;
+}
+
+/** The part of the lifecycle event setup needs; it is all that goes on the queue. */
+function setupBody(ev: LifecycleEvent): Record<string, string> {
+  const body: Record<string, string> = {};
+  if (ev.eventType) body["eventType"] = ev.eventType;
+  if (ev.installerAccountId) body["installerAccountId"] = ev.installerAccountId;
+  if (ev.upgraderAccountId) body["upgraderAccountId"] = ev.upgraderAccountId;
+  return body;
+}
+
+/**
+ * The lifecycle trigger (installed or upgraded). It only puts one setup job on
+ * the queue and returns. The queue runs one setup at a time (concurrency limit
+ * 1), so a re-sent lifecycle event or a redelivered job waits for the run
+ * before it and then reuses everything that run made.
+ */
+export async function run(event: unknown, context?: TriggerContext): Promise<void> {
+  const ev = (event ?? {}) as LifecycleEvent;
+  console.log(`setup: ${JSON.stringify(ev.eventType ?? "lifecycle")} for project ${projectKey()} (${context?.installContext ?? "no install context"})`);
+  // The app is also installed in Confluence (for the datasheets). That install
+  // fires this trigger too, at the same moment as the Jira one on an upgrade;
+  // one run per site is enough, and two at once could seed twice.
+  if (isConfluenceInstall(context)) {
+    console.log("setup: Confluence installation; the Jira installation does the setup");
+    return;
+  }
+  try {
+    const { jobId } = await new Queue({ key: SETUP_QUEUE }).push({
+      body: setupBody(ev),
+      concurrency: { key: SETUP_QUEUE, limit: 1 },
+    });
+    console.log(`setup: queued (job ${jobId}); the setup consumer does the work`);
+  } catch (e) {
+    // Without the queue, do what fits in the trigger; a reinstall finishes it.
+    console.error(`setup: could not queue the setup (${e instanceof Error ? e.message : String(e)}); running it here within 25 s`);
+    await runSetup(ev, TRIGGER_LIMITS);
+  }
+}
+
+/** A failed step is retried this many times, a minute apart. */
+export const SETUP_RETRIES = 3;
+export const SETUP_RETRY_AFTER_S = 60;
+
+/** The queue consumer: the setup itself, with up to 300 s. */
+export async function consume(event: AsyncEvent): Promise<InvocationError | void> {
+  const attempt = event.retryContext?.retryCount ?? 0;
+  console.log(`setup: consumer started (job ${event.jobId}, attempt ${attempt + 1})`);
+  const failed = await runSetup((event.body ?? {}) as LifecycleEvent, CONSUMER_LIMITS);
+  if (failed.length === 0) return;
+  if (attempt >= SETUP_RETRIES) {
+    console.error(`setup: giving up after ${attempt + 1} attempts; failed: ${failed.join(", ")}. Uninstall and install again (INSTALL.md)`);
+    return;
+  }
+  console.log(`setup: retrying in ${SETUP_RETRY_AFTER_S} s (failed: ${failed.join(", ")})`);
+  return new InvocationError({ retryAfter: SETUP_RETRY_AFTER_S, retryReason: InvocationErrorCode.FUNCTION_RETRY_REQUEST, retryData: { failed } });
 }

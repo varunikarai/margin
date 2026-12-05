@@ -155,6 +155,10 @@ modules:
       events:
         - avi:forge:installed:app
         - avi:forge:upgraded:app
+  consumer:
+    - key: margin-setup-consumer
+      queue: margin-setup
+      function: setup-consumer-fn
   scheduledTrigger:
     - key: margin-c4-clock
       function: c4-clock-fn
@@ -174,6 +178,9 @@ modules:
       handler: index.panelResolver
     - key: setup-fn
       handler: index.setup
+    - key: setup-consumer-fn
+      handler: index.setupConsumer
+      timeoutSeconds: 300
     - key: glance-fn
       handler: index.glance
     - key: register-resolver-fn

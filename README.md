@@ -11,7 +11,7 @@ exchanger is rated 16 barg, goes through.
 > Built for Atlassian Codegeist 2026, Specialized Industries.
 > **Status: in development.** All six checks are in the engine, and everything
 > under "What works today" runs on the development Jira site (app version
-> 8.5.0, 2026-12-05).
+> 8.7.0, 2026-12-06).
 
 **Install it:** [apps/forge/INSTALL.md](apps/forge/INSTALL.md). It works on a
 site with no setup: the app creates its project, six demo changes and the
@@ -30,9 +30,9 @@ check it hands on to (C5, relief basis):
 <img src="docs/img/show-the-maths.png" alt="C1 and C2 arithmetic for MOC-13: H0 = 95 m x (260/240)^2 = 111.493 m, rho g H0 = 9.2968 bar, p_max = 10.7968 barg, exceeded" width="560">
 
 The plant explorer: every change in the project, its verdict computed now,
-its approval state and the overdue temporary ones:
+its approval state and the overdue temporary ones, as flagged by the daily C4 clock:
 
-<img src="docs/img/plant-explorer.png" alt="Margin plant explorer filtered to approval refused: MOC-18 NEEDS_DATA, MOC-17 BLOCK and overdue, edited after approval, MOC-13 BLOCK" width="700">
+<img src="docs/img/plant-explorer.png" alt="Margin plant explorer filtered to approval refused: MOC-18 NEEDS_DATA, MOC-17 BLOCK, overdue and flagged by the daily C4 clock, edited after approval, MOC-13 BLOCK" width="700">
 
 Screenshots from the development site, 2026-12-05.
 
@@ -50,7 +50,7 @@ Screenshots from the development site, 2026-12-05.
   records a decision: removed, or extended through a new review.
 - **Panel:** the verdict on every MOC work item, a gauge for each limit with a one-line
   explanation of barg, pump shutoff pressure and design pressure, what to do next, a form to
-  propose a change, the verdict history, and "show the maths": for each check the arithmetic, the
+  propose a change (pump, setpoints, or a line that can now be closed in), the verdict history, and "show the maths": for each check the arithmetic, the
   formula and its version, every input the check read with its unit, source and reference (old
   and new values, the expiry and evaluation time, the relief scenarios; g marked as a constant,
   not as entered), the results and what the formula rests on, enough to redo it by hand. The panel, its collapsed glance, the plant
@@ -77,8 +77,9 @@ Screenshots from the development site, 2026-12-05.
   empty sign-off table. Written again, it updates the same page.
 - **Agents:** a Rovo skill and three MCP tools (`check_change`,
   `explain_verdict`, `draft_moc_package`) that pass on the engine's verdict
-  unchanged.
-- **Tests:** 162 engine, 434 Forge app and 212 independent Python verifier
+  unchanged. A Rovo Studio agent built from the skill:
+  [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
+- **Tests:** 166 engine, 449 Forge app and 212 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash

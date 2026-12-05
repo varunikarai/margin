@@ -35,16 +35,49 @@ vi.mock("../backend/jira.ts", () => ({
   }),
 }));
 
+const q = vi.hoisted(() => ({
+  pushed: [] as { key: string; event: unknown }[],
+  refuse: false,
+}));
+vi.mock("@forge/events", () => {
+  class InvocationError {
+    constructor(readonly retryOptions: { retryAfter: number; retryReason: string; retryData?: unknown }) {}
+  }
+  class Queue {
+    constructor(readonly params: { key: string }) {}
+    async push(event: unknown) {
+      if (q.refuse) throw new Error("queue unavailable");
+      q.pushed.push({ key: this.params.key, event });
+      return { jobId: "job-1" };
+    }
+  }
+  return { Queue, InvocationError, InvocationErrorCode: { FUNCTION_RETRY_REQUEST: "FUNCTION_RETRY_REQUEST" } };
+});
+
+// The MOC workflow steps have their own tests (moc-setup.test.ts); here they run for real unless a test stubs them.
+const moc = vi.hoisted(() => ({ stub: false }));
+vi.mock("../backend/mocSetup.ts", async (importActual) => {
+  const real = await importActual<typeof import("../backend/mocSetup.ts")>();
+  return {
+    ...real,
+    ensureMocWorkflow: vi.fn(async () => (moc.stub ? ["MOC workflow found"] : real.ensureMocWorkflow())),
+    assignMocWorkflow: vi.fn(async (...a: Parameters<typeof real.assignMocWorkflow>) => (moc.stub ? ["project MOC: on the MOC workflow"] : real.assignMocWorkflow(...a))),
+  };
+});
+
 // The plant records have their own tests (records.test.ts); here only that setup hands them the demo keys.
 const seedRecords = vi.hoisted(() => vi.fn(async (_p: unknown, _k: unknown) => {}));
 vi.mock("../backend/records.ts", () => ({ seedRecords }));
 
-import { isConfluenceInstall, run, seedDemoChanges } from "../backend/setup.ts";
+import { CONSUMER_LIMITS, SETUP_RETRIES, TRIGGER_LIMITS, consume, isConfluenceInstall, run, runSetup, seedDemoChanges } from "../backend/setup.ts";
 
 const project = { id: "10202", key: "MOC", issueTypes: [{ id: "1", name: "Sub-task", subtask: true }, { id: "2", name: "Task", subtask: false }] };
 
 beforeEach(() => {
   calls.length = 0;
+  q.pushed.length = 0;
+  q.refuse = false;
+  moc.stub = false;
   vi.spyOn(console, "log").mockImplementation(() => {});
 });
 
@@ -132,7 +165,7 @@ describe("setup on a site with no MOC project", () => {
 
   it("creates a company-managed MOC project led by the installing admin, then seeds it and wires the validator", async () => {
     coldSite();
-    await run({ eventType: "avi:forge:installed:app", installerAccountId: "admin-1" });
+    await runSetup({ eventType: "avi:forge:installed:app", installerAccountId: "admin-1" });
     expect(projectPosts()).toHaveLength(1);
     expect(projectPosts()[0]!.body).toMatchObject({
       key: "MOC",
@@ -149,13 +182,13 @@ describe("setup on a site with no MOC project", () => {
 
   it("uses the upgrading admin as lead on an upgrade", async () => {
     coldSite();
-    await run({ eventType: "avi:forge:upgraded:app", upgraderAccountId: "admin-2" });
+    await runSetup({ eventType: "avi:forge:upgraded:app", upgraderAccountId: "admin-2" });
     expect(projectPosts()[0]!.body).toMatchObject({ leadAccountId: "admin-2" });
   });
 
   it("falls back to a company-managed business project when Jira refuses the software template", async () => {
     coldSite({ refuseSoftware: true });
-    await run({ installerAccountId: "admin-1" });
+    await runSetup({ installerAccountId: "admin-1" });
     expect(projectPosts().map((c) => (c.body as { projectTypeKey: string }).projectTypeKey)).toEqual(["software", "business"]);
     expect(projectPosts()[1]!.body).toMatchObject({
       projectTemplateKey: "com.atlassian.jira-core-project-templates:jira-core-simplified-task-tracking",
@@ -165,7 +198,7 @@ describe("setup on a site with no MOC project", () => {
 
   it("adds the key to the name when another project already has the name (found by hand on the dev site)", async () => {
     coldSite({ takenNames: ["Plant Changes"] });
-    await run({ installerAccountId: "admin-1" });
+    await runSetup({ installerAccountId: "admin-1" });
     expect(projectPosts().map((c) => [(c.body as { name: string }).name, (c.body as { projectTypeKey: string }).projectTypeKey])).toEqual([
       ["Plant Changes", "software"],
       ["Plant Changes (MOC)", "software"],
@@ -175,7 +208,7 @@ describe("setup on a site with no MOC project", () => {
 
   it("stops with a message naming the manual step when Jira refuses every template", async () => {
     coldSite({ refuseAll: true });
-    await run({ installerAccountId: "admin-1" });
+    await runSetup({ installerAccountId: "admin-1" });
     expect(issuePosts()).toHaveLength(0);
     const said = vi.mocked(console.error).mock.calls.flat().join("\n");
     expect(said).toMatch(/could not create project MOC/);
@@ -184,7 +217,7 @@ describe("setup on a site with no MOC project", () => {
 
   it("does not guess a lead: with no admin in the event it creates nothing and says what to do", async () => {
     coldSite();
-    await run({ eventType: "avi:forge:installed:app" });
+    await runSetup({ eventType: "avi:forge:installed:app" });
     expect(projectPosts()).toHaveLength(0);
     expect(issuePosts()).toHaveLength(0);
     expect(vi.mocked(console.error).mock.calls.flat().join("\n")).toMatch(/no admin account.*INSTALL\.md/);
@@ -192,14 +225,14 @@ describe("setup on a site with no MOC project", () => {
 
   it("never creates a second project or second demo items on a reinstall", async () => {
     coldSite();
-    await run({ installerAccountId: "admin-1" });
+    await runSetup({ installerAccountId: "admin-1" });
     const firstKeys = calls.find((c) => c.method === "PUT" && c.path.endsWith("margin.demo"))?.body;
     // The project and the margin.demo property survive an uninstall; reinstall.
     const before = h.responder.fn;
     h.responder.fn = (method, path, body) =>
       path.endsWith("/properties/margin.demo") && method === "GET" ? { value: firstKeys } : before(method, path, body);
     calls.length = 0;
-    await run({ installerAccountId: "admin-1" });
+    await runSetup({ installerAccountId: "admin-1" });
     expect(projectPosts()).toHaveLength(0);
     expect(issuePosts()).toHaveLength(0);
     expect(calls.find((c) => c.method === "PUT" && c.path.endsWith("margin.demo"))?.body).toEqual(firstKeys);
@@ -210,7 +243,7 @@ describe("setup on a site with no MOC project", () => {
       if (path === "/rest/api/3/project/MOC") throw new JiraError("server error", 500);
       return {};
     };
-    await run({ installerAccountId: "admin-1" });
+    await runSetup({ installerAccountId: "admin-1" });
     expect(projectPosts()).toHaveLength(0);
     expect(issuePosts()).toHaveLength(0);
   });
@@ -223,7 +256,85 @@ describe("one setup per site", () => {
     expect(isConfluenceInstall(context)).toBe(true);
     await run({ eventType: "avi:forge:upgraded:app", upgraderAccountId: "admin-1" }, context);
     expect(calls).toHaveLength(0);
+    expect(q.pushed).toHaveLength(0);
     expect(isConfluenceInstall({ installContext: "ari:cloud:jira::site/f595a1d4" })).toBe(false);
     expect(isConfluenceInstall(undefined)).toBe(false);
+  });
+});
+
+describe("the trigger queues the setup; the consumer does it", () => {
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+  });
+
+  it("the trigger only queues one job, one at a time, with the admin from the event, and calls Jira not at all", async () => {
+    h.responder.fn = () => ({});
+    await run({ eventType: "avi:forge:installed:app", installerAccountId: "admin-1", context: { cloudId: "x" } }, { installContext: "ari:cloud:jira::site/1" });
+    expect(calls).toHaveLength(0);
+    expect(q.pushed).toEqual([
+      {
+        key: "margin-setup",
+        event: { body: { eventType: "avi:forge:installed:app", installerAccountId: "admin-1" }, concurrency: { key: "margin-setup", limit: 1 } },
+      },
+    ]);
+  });
+
+  it("runs the setup in the trigger when the queue refuses the job", async () => {
+    q.refuse = true;
+    h.responder.fn = (method, path) => {
+      if (path === "/rest/api/3/project/MOC") return project;
+      if (path.endsWith("/properties/margin.demo") && method === "GET") return { value: {} };
+      if (path === "/rest/api/3/issue" && method === "POST") return { key: "MOC-1" };
+      if (path.startsWith("/rest/api/3/workflowscheme/project")) return { values: [] };
+      return {};
+    };
+    await run({ eventType: "avi:forge:installed:app", installerAccountId: "admin-1" });
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/issue")).toHaveLength(6);
+    expect(vi.mocked(console.error).mock.calls.flat().join("\n")).toMatch(/could not queue/);
+  });
+
+  function healthySite() {
+    moc.stub = true;
+    let n = 1;
+    h.responder.fn = (method, path) => {
+      if (path === "/rest/api/3/project/MOC") return project;
+      if (path.endsWith("/properties/margin.demo") && method === "GET") throw new JiraError("missing", 404);
+      if (path === "/rest/api/3/issue" && method === "POST") return { key: `MOC-${n++}` };
+      if (path.startsWith("/rest/api/3/workflowscheme/project")) return { values: [{ workflowScheme: { defaultWorkflow: "W" } }] };
+      if (path === "/rest/api/3/workflows" && method === "POST") return { workflows: [], statuses: [] };
+      return {};
+    };
+  }
+
+  it("the consumer seeds the demo from the queued body and asks for no retry when every step worked", async () => {
+    healthySite();
+    const out = await consume({ queueName: "margin-setup", jobId: "job-1", eventId: "e1", body: { eventType: "avi:forge:installed:app", installerAccountId: "admin-1" } });
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/issue")).toHaveLength(6);
+    expect(seedRecords).toHaveBeenLastCalledWith(expect.objectContaining({ key: "MOC" }), expect.objectContaining({ "change-1": "MOC-1" }));
+    expect(out).toBeUndefined();
+  });
+
+  it("the consumer asks Forge to retry a minute later when a step failed, and stops after the last retry", async () => {
+    h.responder.fn = (_m, path) => {
+      if (path === "/rest/api/3/project/MOC") throw new JiraError("server error", 500);
+      return {};
+    };
+    const first = (await consume({ queueName: "margin-setup", jobId: "job-1", eventId: "e1", body: {} })) as { retryOptions: { retryAfter: number; retryData: unknown } };
+    expect(first.retryOptions).toMatchObject({ retryAfter: 60, retryReason: "FUNCTION_RETRY_REQUEST", retryData: { failed: ["project"] } });
+    const last = await consume({
+      queueName: "margin-setup",
+      jobId: "job-1",
+      eventId: "e1",
+      body: {},
+      retryContext: { retryCount: SETUP_RETRIES, retryReason: "FUNCTION_RETRY_REQUEST", retryData: {} },
+    });
+    expect(last).toBeUndefined();
+    expect(vi.mocked(console.error).mock.calls.flat().join("\n")).toMatch(/giving up after 4 attempts/);
+  });
+
+  it("gives the scheme switch most of the consumer's 300 s, and keeps the trigger fallback inside 25 s", () => {
+    expect(CONSUMER_LIMITS.budgetMs).toBeLessThan(300_000);
+    expect(CONSUMER_LIMITS.budgetMs).toBeGreaterThan(TRIGGER_LIMITS.budgetMs);
+    expect(TRIGGER_LIMITS.budgetMs).toBeLessThan(25_000);
   });
 });

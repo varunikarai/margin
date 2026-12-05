@@ -96,7 +96,7 @@ reference speed to scale from.
 | a downstream item has no design pressure on record, or is not in the plant model, and no known limit is exceeded | **NEEDS_DATA**: the item is never skipped |
 | a new speed with no reference speed on record, and no vendor head for the new conditions | **NEEDS_DATA** |
 | a vendor H₀ differs from the affinity estimate by more than 25%, and no known limit is exceeded | **NEEDS_DATA**: confirm the vendor curve |
-| new impeller larger than the casing accepts, or non-physical input | rejected |
+| new impeller larger than the casing accepts, or non-physical input (a non-positive diameter, speed or density; a negative head; a maximum suction pressure below absolute zero, i.e. under −1.01325 barg) | rejected |
 | a value the change sets is not a finite number with a known unit of the right kind | rejected (never replaced by the old value) |
 | site estimate band not strictly between 0 and 1 | rejected |
 
@@ -324,14 +324,25 @@ Is a temporary change (a bypass, a temporary hose, a jumper on a trip) still
 inside the time it was approved for?
 
 ### Why it matters
-A temporary change is still a change. At Flixborough (1974) a temporary pipe
-bypassing reactor 5, fitted after the reactor was taken out of service in late
-March, was built with no drawing and only limited calculations; it ruptured on
-1 June 1974 and the explosion killed 28 people (HSE case summary). Temporary
-changes need the same review as permanent ones, and they must also end on
-time: OSHA 29 CFR 1910.119(l)(2)(iv) lists "necessary time period for the
-change" among the things an MOC procedure must address (osha.gov text, read
-2026-11-30). C4 enforces the second part.
+A temporary change is still a change, and it has to end when it was approved
+to end.
+
+- **The review.** At Flixborough (1974) reactor 5 was taken out and replaced
+  by a 20-inch pipe with a bellows at each end so that production could
+  continue. There were no design calculations, and "no drawing of the pipe
+  was made, other than in chalk" (Court of Inquiry, para 62). The explosion on
+  1 June 1974 killed 28 people on site and injured 36. The Court recommended
+  that modifications be designed, built and tested to the same standard as
+  the original plant (para 209(i)). That is the review every change needs;
+  C1, C2 and C5 check parts of it, whatever the change's duration.
+- **The clock.** OSHA 29 CFR 1910.119(l)(2)(iv) lists "necessary time period
+  for the change" among the things an MOC procedure must address. In its
+  lessons from the refinery inspections (OSHA 3918, 2017), OSHA reports MOC
+  procedures that "fail to define or fail to adhere to the time limit" of a
+  temporary change (printed p.27) and cites "excessive time limits for
+  temporary changes" (p.25). On p.27 it quotes CCPS: the MOC system should
+  "confirm the removal of temporary changes" within the approved period.
+  C4 is that clock: no end date is NEEDS_DATA, and past the end is BLOCK.
 
 ### Rule
 A dead-man clock: the change carries an approved end date, and the engine
@@ -377,6 +388,27 @@ through `evaluate()` C4 always has a time.
 | V-201 bypass, expiry 2026-12-31 | 2026-12-05 | PASS |
 | V-201 bypass, no expiry | any | NEEDS_DATA |
 | V-201 bypass, expiry exactly now | 2026-12-10T23:59:59.999 (site tz) | BLOCK |
+
+### Sources
+Labels: **READ**, the primary text was read on the date given. **DOI**, the
+DOI, title and venue were checked, the text was not read. **NOT READ**, a
+standard or guide named here but not read by us, so this section does not
+quote or paraphrase its clauses. **Own choice**, a rule of this check with no
+outside source. OSHA 3918 pages are its printed page numbers.
+
+| Rule or value | Source | Label |
+|---|---|---|
+| A temporary change must carry an approved time period; no `expiry` is NEEDS_DATA | OSHA 29 CFR 1910.119(l)(2)(iv), "necessary time period for the change" (osha.gov; eCFR as of 2025-01-01) | READ 2026-11-30, re-checked 2026-12-03 |
+| Not defining the time limit of a temporary change is a cited failure | OSHA 3918 (2017), *PSM for Petroleum Refineries: Lessons Learned from the Refinery National Emphasis Program*, p.27 | READ 2026-12-06 |
+| At or after `expiry` is BLOCK, not a reminder: an overdue temporary change is a failure | OSHA 3918 p.27 (not adhering to the time limit) and p.25 (excessive time limits for temporary changes); CCPS as quoted by OSHA on p.27 (confirm the removal of temporary changes) | READ 2026-12-06; the CCPS original NOT READ |
+| A deviation or variance needs MOC, and its procedure should state how long it lasts | US CSB Safety Bulletin 2001-04-SB, *Management of Change* (2001), p.1, quoting CCPS | READ 2026-12-03 |
+| A modification is designed, built and tested to the original plant's standard, temporary or not | Flixborough Court of Inquiry report (HMSO, 1975), paras 62 and 209(i) | READ 2026-12-03 |
+| Management of change guidance for Indian oil and gas sites (listed in the check's citations) | OISD-GDN-178, *Guidelines on Management of Change* | NOT READ |
+| Management of change practice, including temporary changes | CCPS (2008), *Guidelines for the Management of Change for Process Safety*, Wiley, doi:10.1002/9780470924969 | DOI |
+| Temporary changes appear among MOC causes in accident records: 15 of the 149 MOC cause attributions in 630 cases, 1990 to 2015 | Piong et al. (2017), *Chemical Engineering Transactions* 56, 1363 to 1368. Attributions, not incidents; the authors call it preliminary | READ 2026-12-03 |
+| Warning window of 7 days | none | Own choice (site-configurable later) |
+| A date-only `expiry` means 23:59:59.999 that day in the site's time zone, UTC by default | none | Own choice (agreed by both authors) |
+| Times are ISO 8601, extended format (the RFC 3339 profile); other date formats are rejected | ISO 8601; IETF RFC 3339 | NOT READ (format named only) |
 
 <a id="c5"></a>
 ## C5: Relief basis
@@ -452,6 +484,25 @@ their calculation.
 | P-101 swap, but the basis lists `blocked outlet: P-101`, PSV rated 30 m³/h, pump flow at relieving pressure 22 m³/h | PASS |
 | Same, but pump flow 36 m³/h | BLOCK: undersized for this scenario |
 | Same, but no rated capacity on record | NEEDS_DATA |
+
+### Sources
+Labels as in [C4's sources](#c4): **READ**, **DOI**, **NOT READ** (named
+only, so this section does not quote or paraphrase its clauses) and **Own
+choice**. OSHA 3918 pages are its printed page numbers.
+
+| Rule or value | Source | Label |
+|---|---|---|
+| Before a change, the MOC procedure must address its technical basis and its impact on safety and health | OSHA 29 CFR 1910.119(l)(2)(i) and (ii) | READ 2026-12-03 |
+| A relief device is sized for a written list of scenarios, its relief basis; blocked outlet is one of them | API Standard 521, 7th edition (2020), *Pressure-relieving and Depressuring Systems* | NOT READ (named for the list of scenarios only) |
+| Protection by design: with p_max below the design pressure, a blocked outlet is not a credible scenario; at or above it, it is | the reasoning in Background above, with p_max from [C2](#c2) | Own choice; no outside source read yet |
+| No relief device on record for a credible scenario is BLOCK; the relief basis has to be on record | OSHA 3918 (2017) p.4 (process safety information lacked information on missing relief devices) and p.8 (many refineries did not have relief system design basis documentation) | READ 2026-12-06 |
+| A scenario the relief basis does not list is BLOCK, relief review required | OSHA 3918 p.4, p.8 as above; Berwanger, Kreder and Lee (1999), "Pressure-relief systems: your work isn't done yet", AIChE Spring National Meeting (missing protection for credible scenarios, blocked outlet among them) | READ 2026-12-06; Berwanger READ 2026-12-05 (web page) |
+| Pump flow at relieving pressure above the rated capacity is BLOCK (undersized) | OSHA 3918 p.4 (undersized safety relief valves) | READ 2026-12-06 |
+| C5 compares capacities and does not size relief valves; sizing stays with the relief engineer | API Standard 520 Part I, sizing and selection of pressure-relieving devices | NOT READ |
+| Set pressure against MAWP (one valve; 105 % for an additional valve; 110 % for a supplementary fire valve) and the accumulation allowances in Background | ASME Boiler and Pressure Vessel Code, Section VIII Division 1; Section XIII since the 2021 edition | NOT READ: the values are as commonly stated, to be checked against the code text or by a practitioner. The rule is not applied by the engine or the verifier |
+| Wrong set pressures and missing relief protection are common findings | OSHA 3918 p.4 (incorrect relief valve set points); Berwanger et al. (1999): about 40 % of equipment items had at least one relief deficiency; the most common installation problem was a set pressure too high | READ as above. Berwanger: 1999, an audit firm, per equipment item and not per valve |
+| A scenario matches only as `blocked outlet: <pump tag>`; the worst item decides; capacities are compared volumetrically after conversion to SI | none | Own choice |
+| Relief analysis as part of management of change | Hellemans (2022), "Management of change and pressure relief analysis", in *Overpressure Protection in the Process Industry*, doi:10.1016/b978-0-323-90956-3.00015-0 | DOI (further reading) |
 
 <a id="c6"></a>
 ## C6: Trapped-liquid thermal expansion
@@ -540,7 +591,11 @@ thermal relief or a reason it cannot be closed in", not "the pipe will fail".
 | Otherwise | **PASS**, with the margin |
 
 Negative β (water between 0 and 4 °C) or non-positive κ are rejected as
-input: the formula above is not the right model there.
+input: the formula above is not the right model there. So are values no plant
+can have: a blocked-in or design pressure below absolute zero (under
+−1.01325 barg) and a temperature at or below absolute zero (−273.15 °C). A
+temperature typed below absolute zero would otherwise read as a cooling and
+pass the line.
 
 ### What C6 does not do
 It does not size a thermal relief valve, model the pipe's elasticity or the
