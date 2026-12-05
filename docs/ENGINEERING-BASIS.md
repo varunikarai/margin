@@ -434,9 +434,15 @@ their calculation.
 <a id="c6"></a>
 ## C6: Trapped-liquid thermal expansion
 
-**Version:** C6-1.1.0 (draft, awaiting verifier sign-off)
+**Version:** C6-1.2.0 (draft, awaiting verifier sign-off)
 
-**Changes:** C6-1.1.0 (2026-12-05): with no warming (T_max ≤ T_blocked) the
+**Changes:** C6-1.2.0 (2026-12-05): κ is taken level by level. What the
+change sets wins over the record, and compressibility beats bulk modulus only
+at the same level. Before, a recorded compressibility beat a bulk modulus the
+change set, so a change to a stiffer liquid was checked with the old κ and
+could pass (found by the C6 verifier's differential, gap G2).
+
+C6-1.1.0 (2026-12-05): with no warming (T_max ≤ T_blocked) the
 check used to pass at once. It now takes Δp = 0, so p_final = p_blocked, and
 compares that with the design pressure like any other case: a line closed in at
 3 barg whose design pressure is derated to 2 barg is a BLOCK, not a PASS.
@@ -493,6 +499,8 @@ thermal relief or a reason it cannot be closed in", not "the pipe will fail".
 - `thermalExpansionCoeff` (1/K) at `maxTemperature`.
 - `compressibility` (1/Pa), or `bulkModulus` (Pa) as its inverse, at the
   point in the range where κ is lowest (bulk modulus highest), as above.
+  A change that sets either one replaces both on the record; where both
+  are given at the same level, compressibility is used.
 - `designPressure`.
 - `reliefBasis` with a scenario `thermal expansion` (case and spacing
   ignored) and a PSV on record: the section has thermal relief.
@@ -527,6 +535,7 @@ apply).
 | Same, warms only 0.1 K | Δp ≈ 0.68 bar, p_final ≈ 3.68 barg | PASS |
 | Same, no β | | NEEDS_DATA |
 | Same, bulk modulus 2232 MPa given instead of κ | | BLOCK (κ = 1 / bulk modulus) |
+| Same, warms 0.5 K, record has κ 4.48e-10 /Pa, the change sets bulk modulus 5580 MPa | Δp = 3.03e-4 × 5.58e9 × 0.5 = 8.45 bar, p_final = 11.45 barg | BLOCK (the old κ would give 3.38 bar and a PASS) |
 | Same, T_max = T_blocked | | PASS: no warming, 3 barg < 10 |
 | Same, T_max = T_blocked, design pressure derated to 2 barg | | BLOCK: closed in at 3 barg ≥ 2, before any warming |
 | Same, `canBeBlockedIn` not recorded | | NEEDS_DATA |

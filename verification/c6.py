@@ -54,7 +54,7 @@ from typing import Any
 
 from quantities import P_ATM, si
 
-FORMULA_VERSION = "C6-1.1.0"
+FORMULA_VERSION = "C6-1.2.0"
 AT_LIMIT_REL = 1e-9
 
 INPUTS = (
