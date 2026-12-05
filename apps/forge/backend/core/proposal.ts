@@ -111,7 +111,7 @@ export function equipmentOptions(plant: Equipment[]): EquipmentOption[] {
     const current: Record<string, string> = {};
     for (const f of PROPOSAL_FIELDS) {
       const m = e.design[f.field];
-      if (m) current[f.key] = `${m.value} ${m.unit}`;
+      if (m) current[f.key] = `${m.value} ${m.unit === "degC" ? "°C" : m.unit}`;
     }
     const b = e.design[BLOCKABLE_FIELD.field] as unknown;
     if (typeof b === "boolean") current[BLOCKABLE_FIELD.key] = b ? "yes" : "no";
