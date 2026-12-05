@@ -39,9 +39,11 @@ Margin's setup runs once, right after the install, as the app:
    admin who installed the app. If another project already has that name it
    is called *Plant Changes (MOC)*. If Jira refuses the software template it
    uses the business task-tracking template instead.
-2. **Demo changes.** It creates six work items in that project, covering all
-   four outcomes (two BLOCK, one on C2 and one an overdue temporary change on
-   C4; two NEEDS_MOC; one PASS; one NEEDS_DATA), each
+2. **Demo changes.** It creates seven work items in that project, covering all
+   four outcomes (three BLOCK: one on C2, one an overdue temporary change on
+   C4, and *L-101: isolation valves added at both ends* on C6, the closed-in
+   water reaching 36.82 barg against the line's 10.00 barg; two NEEDS_MOC;
+   one PASS; one NEEDS_DATA), each
    with its proposed change in the `margin.change` property. Their keys are
    recorded on the project (property `margin.demo`).
 3. **Plant records.** Around the demo changes it creates three incident work
@@ -105,7 +107,7 @@ To try a check yourself, create a work item in the `MOC` project and use
 choose *L-101 · Cooling water supply to E-101*, set *Can be closed in at both
 ends while full of liquid* to *Yes*, and *Save and check*. C6 gives BLOCK:
 the closed-in water heated to its highest temperature would reach 36.82 barg,
-above the line's 10.00 barg design pressure. Editing one of the six demo items
+above the line's 10.00 barg design pressure. Editing one of the seven demo items
 instead replaces its demo change until setup runs again (an update you
 accept, see section 3) and puts it back.
 
@@ -122,7 +124,7 @@ Forge stops after 25 s, only puts a setup job on a Forge queue; a queue
 consumer with up to 300 s does the work, one job at a time, so a re-sent
 install event waits and then reuses what the first run made. **Give it a
 minute or two after the install, then refresh the `MOC` project**: the
-project, the six demo items, the incidents, the PLANT datasheets and the MOC
+project, the seven demo items, the incidents, the PLANT datasheets and the MOC
 workflow appear as setup reaches them. The log shows `setup: queued`, then
 `setup: consumer started` and `setup: finished in … s`. A step that fails is
 retried a minute later, up to three times. If the project still lacks the
@@ -197,7 +199,7 @@ The update that adds the equipment history (Teamwork Graph and Confluence
 permissions) is accepted the same way; a copy from source also needs
 `forge install --site <your-site>.atlassian.net --product confluence -e development`.
 
-Accepting the update runs setup again. It reuses the project and the six demo
+Accepting the update runs setup again. It reuses the project and the seven demo
 items, and puts their demo inputs back.
 
 ## 4. Let MCP clients use Margin (optional)
@@ -243,7 +245,7 @@ What goes and what stays:
   workflow (the transition into Done → *Rules*), and delete the project if
   you no longer want it.
 
-Reinstalling finds the same project, the same six demo items, the same
+Reinstalling finds the same project, the same seven demo items, the same
 workflow and scheme and the checks already on them: no second project, no
 duplicate items, no second workflow, no second check.
 

@@ -21,7 +21,7 @@ design limit is exceeded, showing the arithmetic.
 | `jira:globalPage` | `margin-explorer` | The plant explorer (Apps → Margin plant explorer): the newest 200 work items in `MOC` with equipment, change type, the verdict computed now, the approval state and the Jira status, filtered to open, refused or overdue temporary changes, under a count by status. Reads as the viewing user, records nothing. |
 | `scheduledTrigger` (daily) | `margin-c4-clock` | Runs C4 on the open temporary changes in `MOC` as the app and stores the overdue ones (and those with no end date) in the Jira app property `margin.clock`; the explorer and the panel show the flag. Not a verdict record, never an approval. |
 | `sql` | `margin-plant` | The Forge SQL equipment register (`equipment` table) used when `MARGIN_PLANT_SOURCE=sql`; each import is also copied to the Jira app property `margin.register.current` so the Confluence installation (MCP) checks against it. |
-| `trigger` (install, upgrade) + `consumer` | `margin-setup`, `margin-setup-consumer` | Puts one setup job on the `margin-setup` queue (the trigger has 25 s, too little for a fresh site); the consumer (300 s, one job at a time, a failed step retried a minute later) finds project `MOC` or creates it, seeds the six demo changes and the plant records around them (incidents, links, datasheet pages in Confluence), creates the Margin MOC workflow with both checks on it, and moves the project's change work type onto it when the project still has its template workflow (`backend/mocSetup.ts`). On any other workflow of the project it attaches the design-limit check to every transition into a Done status. |
+| `trigger` (install, upgrade) + `consumer` | `margin-setup`, `margin-setup-consumer` | Puts one setup job on the `margin-setup` queue (the trigger has 25 s, too little for a fresh site); the consumer (300 s, one job at a time, a failed step retried a minute later) finds project `MOC` or creates it, seeds the seven demo changes and the plant records around them (incidents, links, datasheet pages in Confluence), creates the Margin MOC workflow with both checks on it, and moves the project's change work type onto it when the project still has its template workflow (`backend/mocSetup.ts`). On any other workflow of the project it attaches the design-limit check to every transition into a Done status. |
 
 The panel also shows the equipment's history (incidents, other changes, the
 datasheet) read from the Teamwork Graph API as the viewing user. See
@@ -176,7 +176,7 @@ second app id with the same code: see [listing/README.md](listing/README.md).
 On install the app looks for a project with key `MOC` (set the
 `MARGIN_PROJECT_KEY` variable to use another). If there is none it creates a
 company-managed one named *Plant Changes*, led by the admin in the install or
-upgrade event. It then creates the six demo work items and attaches the
+upgrade event. It then creates the seven demo work items and attaches the
 validator to the workflow. Check `forge logs` for the `setup:` lines. For a
 site admin installing cold, see [INSTALL.md](INSTALL.md).
 
