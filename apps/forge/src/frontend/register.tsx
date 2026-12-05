@@ -92,9 +92,12 @@ function Register() {
   const [exported, setExported] = useState<string | undefined>();
   const [failure, setFailure] = useState<RegisterError[] | undefined>();
 
+  const [loadError, setLoadError] = useState<string | undefined>();
+
   const refresh = () => invoke("registerStatus").then((s) => setStatus(s as Status));
+  // A refused call (not a Jira administrator, or Jira could not say) must not leave the page spinning.
   useEffect(() => {
-    refresh();
+    refresh().catch((err: unknown) => setLoadError(err instanceof Error ? err.message : String(err)));
   }, []);
 
   // A call that fails (an error, or Forge's time limit on a large register) must
@@ -156,7 +159,15 @@ function Register() {
         tag, kind, name, field, value, unit, source, ref: one row per value. Whoever owns the plant's design data (usually process safety or document
         control) imports it here after each change to the register.
       </Text>
-      {status ? <StatusBox s={status} /> : <Spinner />}
+      {status ? (
+        <StatusBox s={status} />
+      ) : loadError ? (
+        <SectionMessage appearance="error" title="The register could not be shown">
+          <Text>{loadError}</Text>
+        </SectionMessage>
+      ) : (
+        <Spinner />
+      )}
       <TextArea name="csv" placeholder="tag,kind,name,field,value,unit,source,ref" value={csv} onChange={(e) => setCsv(e.target.value)} />
       <ButtonGroup>
         <LoadingButton appearance="primary" isLoading={busy === "check"} isDisabled={!csv.trim()} onClick={check}>
