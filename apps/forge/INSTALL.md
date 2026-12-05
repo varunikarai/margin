@@ -100,6 +100,15 @@ now that it is past that date C4 gives BLOCK, so *Approve* refuses it, and on
 an item already implemented *Close* refuses it until someone records a
 decision (MOC-17 on the demo site shows this).
 
+To try a check yourself, create a work item in the `MOC` project and use
+**Propose a change** in its Margin panel. For the trapped-liquid check (C6):
+choose *L-101 · Cooling water supply to E-101*, set *Can be closed in at both
+ends while full of liquid* to *Yes*, and *Save and check*. C6 gives BLOCK:
+the closed-in water heated to its highest temperature would reach 36.82 barg,
+above the line's 10.00 barg design pressure. Editing one of the six demo items
+instead replaces its demo change until setup runs again (an update you
+accept, see section 3) and puts it back.
+
 To put the MOC workflow on a project you shaped yourself: *Settings → Work
 items → Workflow schemes*, add **Margin MOC workflow** to the project's
 scheme for the work type you file changes as, and publish. Margin's checks
