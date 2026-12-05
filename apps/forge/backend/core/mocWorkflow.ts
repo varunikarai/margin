@@ -98,3 +98,67 @@ export const MOC_STATUSES: readonly MocStatus[] = [
     layout: { x: 440, y: 180 },
   },
 ];
+
+export interface MocTransition {
+  id: string;
+  name: string;
+  description: string;
+  type: "INITIAL" | "DIRECTED";
+  /** Status keys it starts from; empty for the initial transition. */
+  from: readonly string[];
+  to: string;
+  gate?: Gate;
+}
+
+export const MOC_TRANSITIONS: readonly MocTransition[] = [
+  { id: "1", name: "Create", description: "", type: "INITIAL", from: [], to: "draft" },
+  { id: "11", name: "Submit for technical review", description: "", type: "DIRECTED", from: ["draft"], to: "technical" },
+  { id: "21", name: "Send to hazard review", description: "", type: "DIRECTED", from: ["technical"], to: "hazard" },
+  {
+    id: "31",
+    name: "Approve",
+    description: "Margin checks the change against recorded design limits and refuses BLOCK and NEEDS_DATA.",
+    type: "DIRECTED",
+    from: ["hazard"],
+    to: "approved",
+    gate: "approval",
+  },
+  { id: "41", name: "Mark implemented", description: "Start the pre-start-up safety review.", type: "DIRECTED", from: ["approved"], to: "implemented" },
+  {
+    id: "51",
+    name: "Close",
+    description: "Margin refuses to close a temporary change past its approved end.",
+    type: "DIRECTED",
+    from: ["implemented"],
+    to: "closed",
+    gate: "close",
+  },
+  {
+    id: "61",
+    name: "Close: temporary change removed",
+    description: "Decision: the temporary change has been removed and the plant restored.",
+    type: "DIRECTED",
+    from: ["implemented"],
+    to: "closed",
+  },
+  {
+    id: "71",
+    name: "Extend: new review",
+    description: "Decision: keep the temporary change longer; it goes through review again with its new end date.",
+    type: "DIRECTED",
+    from: ["implemented"],
+    to: "technical",
+  },
+  { id: "81", name: "Return to draft", description: "Send the change back for more information.", type: "DIRECTED", from: ["technical", "hazard", "approved"], to: "draft" },
+  { id: "91", name: "Reject", description: "", type: "DIRECTED", from: ["technical", "hazard"], to: "rejected" },
+  { id: "101", name: "Reopen", description: "", type: "DIRECTED", from: ["rejected"], to: "draft" },
+];
+
+/** The forward path from Draft to Approved, by transition name (used by the development self-test). */
+export const APPROVAL_PATH: readonly string[] = ["Submit for technical review", "Send to hazard review", "Approve"];
+
+function statusByKey(key: string): MocStatus {
+  const s = MOC_STATUSES.find((x) => x.key === key);
+  if (!s) throw new Error(`no MOC status ${key}`);
+  return s;
+}
