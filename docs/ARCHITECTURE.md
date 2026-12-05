@@ -8,7 +8,7 @@ the verdict), so the validator, the panel, Rovo and MCP can never disagree.
 flowchart LR
   subgraph Jira
     WI[MOC work item<br/>property margin.change]
-    WV[Workflow validator<br/>transitions into Done]
+    WV[Workflow validators<br/>Approve, and Close for C4]
     PN[Issue panel and<br/>context panel]
     AP[Admin page<br/>equipment register]
   end
@@ -88,8 +88,13 @@ among the checks that apply (BLOCK, then NEEDS_DATA, NEEDS_MOC, PASS).
 ## Install and setup
 On install or upgrade, `setup.ts` finds or creates the MOC project, seeds six
 demo changes and the plant records around them (incident items, links, a
-datasheet page per equipment), and attaches the validator to every transition
-into a Done status in that project's workflows. With `MARGIN_PLANT_SOURCE=sql`
+datasheet page per equipment), creates the Margin MOC workflow (Draft →
+Technical review → Hazard review → Approved → Implemented (PSSR) → Closed,
+shape and gates in `core/mocWorkflow.ts`) with the design-limit check on
+*Approve* and the C4 close check on *Close*, and moves the project's change
+work type onto it while the project still has its template workflow. Any
+other workflow of the project gets the design-limit check on every transition
+into a Done status. With `MARGIN_PLANT_SOURCE=sql`
 it first seeds the SQL register from the demo plant. Every step logs and carries
 on; nothing is deleted, so a reinstall reuses what is there. See
 [apps/forge/INSTALL.md](../apps/forge/INSTALL.md).
