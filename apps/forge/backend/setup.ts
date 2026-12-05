@@ -7,8 +7,12 @@
  *    its proposed change in the `margin.change` property.
  * 1b. Seeds the plant records around them (backend/records.ts): incident
  *    work items, links, and a datasheet page per equipment in Confluence.
- * 2. Attaches the Margin validator to every transition into a DONE status in
- *    that project's workflows, through Jira's workflow API.
+ * 2. Finds or creates the Margin MOC workflow (backend/mocSetup.ts), attaches
+ *    Margin's validators: on that workflow, the design-limit check on Approve
+ *    and the temporary-change close check on Close; on the project's other
+ *    workflows, the design-limit check on every transition into a DONE status.
+ * 2b. Moves the change work type of the MOC project onto the MOC workflow, if
+ *    the project still has the template workflow it was created with.
  * With MARGIN_PLANT_SOURCE=sql, first creates and seeds the Forge SQL
  * equipment register (see plantSource.ts).
  * 3. In a development install with MARGIN_SELFTEST=on, tries the approval on
@@ -25,6 +29,7 @@ import { DEMO_CHANGES } from "./core/demo.ts";
 import { MOC_WORKFLOW_NAME, gateTransitions } from "./core/mocWorkflow.ts";
 import { type ForgeRule, type Placement, type StatusRead, type WfRead, findOurRule, withValidator, withValidators } from "./core/workflow.ts";
 import { JiraError, jiraJson, writeChangeProperty } from "./jira.ts";
+import { assignMocWorkflow, ensureMocWorkflow } from "./mocSetup.ts";
 import { plantSource, seedPlantIfEmpty } from "./plantSource.ts";
 import { seedRecords } from "./records.ts";
 
@@ -317,10 +322,29 @@ export async function run(event: unknown, context?: TriggerContext): Promise<voi
 
   if (Object.keys(keys).length > 0) await seedRecords(project, keys);
 
+  let mocWorkflow = false;
   try {
-    for (const line of await wireValidator(project)) console.log(`setup: ${line}`);
+    for (const line of await ensureMocWorkflow()) console.log(`setup: ${line}`);
+    mocWorkflow = true;
+  } catch (e) {
+    console.error(`setup: the MOC workflow could not be created: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  // Validators go on before the project moves to the MOC workflow, so its
+  // gates are in place the moment the first item lands on it.
+  try {
+    for (const line of await wireValidator(project, mocWorkflow ? [MOC_WORKFLOW_NAME] : [])) console.log(`setup: ${line}`);
   } catch (e) {
     console.error(`setup: wiring the validator failed: ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  // Only the demo project, seeded by Margin, is moved onto the MOC workflow.
+  if (mocWorkflow && Object.keys(keys).length > 0) {
+    try {
+      for (const line of await assignMocWorkflow(project, changeType(project).id)) console.log(`setup: ${line}`);
+    } catch (e) {
+      console.error(`setup: moving ${project.key} onto the MOC workflow failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 
   if (process.env["MARGIN_SELFTEST"] === "on") {
