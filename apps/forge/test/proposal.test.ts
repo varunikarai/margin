@@ -156,7 +156,7 @@ describe("line fields for C6 (trapped liquid)", () => {
     expect(opts.find((o) => o.tag === "L-101")!.current).toMatchObject({
       canBeBlockedIn: "no",
       blockedInPressureBarg: "3 barg",
-      maxTemperatureC: "30 degC",
+      maxTemperatureC: "30 °C",
     });
     expect(opts.find((o) => o.tag === "P-101")!.current["canBeBlockedIn"]).toBeUndefined();
     const kinds = Object.fromEntries(PROPOSAL_FIELDS.map((f) => [f.key, f.kinds as readonly string[]]));
