@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@forge/resolver", () => ({ default: class { define() {} getDefinitions() { return {}; } } }));
 vi.mock("../backend/jira.ts", () => ({ jiraJson: vi.fn(), readChangeProperty: vi.fn(), writeChangeProperty: vi.fn() }));
 vi.mock("../backend/store.ts", () => ({ listRecords: vi.fn(), saveRecord: vi.fn() }));
+vi.mock("../backend/clock.ts", () => ({ lastClockRun: vi.fn(async () => undefined) }));
 
 import { jiraJson, readChangeProperty, writeChangeProperty } from "../backend/jira.ts";
 import { listRecords, saveRecord } from "../backend/store.ts";
-import { MAX_ITEMS, getExplorer, mocProjectKey } from "../backend/explorer.ts";
+import { getExplorer } from "../backend/explorer.ts";
+import { MAX_ITEMS, mocProjectKey } from "../backend/project.ts";
 import { type ExplorerIssue, countRows, explorerRow, matches } from "../backend/core/explorer.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { approvalState, buildRecord, changeHash, hashOf, type VerdictRecord } from "../backend/core/history.ts";

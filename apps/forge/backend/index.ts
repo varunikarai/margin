@@ -6,3 +6,4 @@ export { handler as panelResolver, glance } from "./resolvers.ts";
 export { run as setup } from "./setup.ts";
 export { handler as registerResolver } from "./register.ts";
 export { handler as explorerResolver } from "./explorer.ts";
+export { run as c4Clock } from "./clock.ts";

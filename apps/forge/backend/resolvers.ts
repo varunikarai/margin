@@ -6,6 +6,9 @@
 
 import Resolver from "@forge/resolver";
 import { type Recorded, checkAndRecordRaw } from "./check.ts";
+import { lastClockRun } from "./clock.ts";
+import { overdueFlag } from "./core/clock.ts";
+import { clockLine } from "./core/explorer.ts";
 import { ChangeDataError, parseChange } from "./core/change.ts";
 import {
   type VerdictRecord,
@@ -126,8 +129,24 @@ export async function getPanel(key: string, context: unknown = {}) {
     equipment,
     proposal: raw === undefined ? null : proposalFromChange(raw),
     mocPackage: await packageRef(key),
+    clock: await clockFlag(key, assessment),
     ...(await view(key, raw, assessment, records, { historyError: h.historyError, recordError })),
   };
+}
+
+/**
+ * Whether the daily C4 clock's last run flagged this item overdue, and whether
+ * C4 computed now still says so (an end date extended since clears it at the
+ * next run). An unreadable clock only hides the flag.
+ */
+export async function clockFlag(key: string, now: Assessment | null) {
+  try {
+    const f = overdueFlag(await lastClockRun(), key);
+    return f ? { ...f, stillOverdue: clockLine(now)?.status === "BLOCK" } : null;
+  } catch (err) {
+    console.error(`panel ${key}: could not read the C4 clock: ${message(err)}`);
+    return null;
+  }
 }
 
 /** Where the item's MOC package was last written, if it was. A store outage only hides the link. */

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Jira and the history store are the only I/O. The store is an in-memory map here.
 vi.mock("@forge/resolver", () => ({ default: class { define() {} getDefinitions() { return {}; } } }));
 vi.mock("../backend/jira.ts", () => ({ readChangeProperty: vi.fn(), writeChangeProperty: vi.fn() }));
+vi.mock("../backend/clock.ts", () => ({ lastClockRun: vi.fn(async () => undefined) }));
 vi.mock("../backend/store.ts", () => ({
   saveRecord: vi.fn(),
   listRecords: vi.fn(),
