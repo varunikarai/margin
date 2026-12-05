@@ -1,9 +1,10 @@
 /**
  * Plant data for the checks.
  *
- * For now the app reads the demo plant bundled from `demo-plant/plant.json`.
- * The Forge SQL equipment register (seeded from the same file) replaces this
- * module's source later; callers only ever see `loadPlant()`.
+ * The demo plant bundled from `demo-plant/plant.json`. Checks never read it
+ * directly: every surface gets its plant from `getPlant()` in
+ * `backend/plantSource.ts`, which returns this file or, with
+ * MARGIN_PLANT_SOURCE=sql, the Forge SQL register (seeded from this file).
  */
 
 import type { Equipment } from "@margin/engine";

@@ -5,15 +5,15 @@
 
 import type { Equipment } from "@margin/engine";
 import { parseChange } from "./change.ts";
-import { loadPlant } from "./plant.ts";
 import { type Assessment, assess, inputProblem, isInputError } from "./verdict.ts";
 
 /**
  * Bad input becomes a NEEDS_DATA assessment; anything else (a bug) is rethrown.
- * `plant` and `now` default to today's plant data and clock; replay passes the
- * recorded ones.
+ * `plant` is required, so no caller can fall back to the bundled demo plant
+ * when the register is in use; `now` defaults to the clock. Replay passes the
+ * recorded plant and time.
  */
-export function checkRaw(id: string, raw: unknown, plant: Equipment[] = loadPlant(), now?: Date): Assessment {
+export function checkRaw(id: string, raw: unknown, plant: Equipment[], now?: Date): Assessment {
   const tag = typeof (raw as { assetTag?: unknown })?.assetTag === "string" ? (raw as { assetTag: string }).assetTag : "?";
   try {
     return assess(parseChange(id, raw), plant, now);

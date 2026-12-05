@@ -103,7 +103,8 @@ async function view(key: string, raw: unknown, assessment: Assessment | null, re
 
 /** Everything the panel needs in one call. */
 export async function getPanel(key: string, context: unknown = {}) {
-  const equipment = equipmentOptions(await getPlant());
+  const plant = await getPlant();
+  const equipment = equipmentOptions(plant);
   const raw = await readChangeProperty(key, "user");
   const h = await history(key);
   let records = h.records;
@@ -118,7 +119,7 @@ export async function getPanel(key: string, context: unknown = {}) {
       recordError = r.recordError;
       records = withNewest(records, r.recordError ? undefined : r.record);
     } else {
-      assessment = checkRaw(key, raw);
+      assessment = checkRaw(key, raw, plant);
     }
   }
   return {
@@ -148,7 +149,7 @@ export async function saveChange(key: string, proposal: ProposalInput, context: 
     if (err instanceof ChangeDataError) return { error: message(err) };
     throw err;
   }
-  const preview = checkRaw(key, raw);
+  const preview = checkRaw(key, raw, await getPlant());
   // An impossible value (e.g. an impeller larger than the casing) is refused, not stored.
   if (preview.checks.length === 1 && preview.checks[0]!.checkId === "INPUT") {
     return { error: preview.checks[0]!.arithmetic[0] ?? preview.headline };
@@ -192,9 +193,10 @@ export async function replayRecord(key: string, id: string) {
 export async function glanceStatus(key: string) {
   const raw = await readChangeProperty(key, "app");
   if (raw === undefined) return { label: "No change recorded", type: "default" as const };
-  const a = checkRaw(key, raw);
+  const plant = await getPlant();
+  const a = checkRaw(key, raw, plant);
   const records = await listRecords(key).catch(() => [] as VerdictRecord[]);
-  const state = approvalState(records, changeHash(raw), hashOf(await getPlant()));
+  const state = approvalState(records, changeHash(raw), hashOf(plant));
   if (state.approved && state.changeEdited) return { label: "Edited after approval", type: "removed" as const };
   const type = { PASS: "success", NEEDS_MOC: "inprogress", NEEDS_DATA: "moved", BLOCK: "removed" }[a.status] as
     | "success"
