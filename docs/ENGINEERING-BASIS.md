@@ -21,7 +21,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 <a id="c2"></a>
 ## C2: Pump shutoff pressure vs downstream design pressure
 
-**Version:** C2-1.0.0
+**Version:** C2-1.1.0
 
 ### Question
 After a change to a centrifugal pump (impeller, speed, suction conditions),
@@ -73,6 +73,19 @@ this estimate is flagged `estimate: true`, and the app asks for the vendor
 curve. Sensitivity for the reference case below: exponent 1.9 / 2.0 / 2.1
 gives 10.72 / 10.80 / 10.87 barg.
 
+**Cross-check of a vendor value (C2-1.1.0, 25% set by the C2 author, 2026-12-03).**
+A vendor H₀ is compared with the affinity estimate from the reference impeller
+on record. If they differ by more than 25% of the estimate, the vendor value is
+treated as unconfirmed: a dropped digit or the wrong curve can turn a BLOCK
+into a PASS (found by hand on the demo site: 8 m entered for a 245 mm impeller
+on P-101, where the estimate is 99.0 m, gave a firm PASS). The check then cannot
+pass; the arithmetic shows both heads and p_max from the vendor value, and a
+known limit it already exceeds still blocks. 25% is far wider than the
+estimate's own uncertainty above (exponent 1.9 to 2.1 moves H₀ by under 1% for
+240 → 260 mm), so a genuine curve is not flagged, and narrow enough to catch a
+slipped decimal. The cross-check is skipped only when a new speed has no
+reference speed to scale from.
+
 ### Verdict
 | Condition | Status |
 |---|---|
@@ -82,6 +95,7 @@ gives 10.72 / 10.80 / 10.87 barg.
 | missing design data | **NEEDS_DATA** (never a guess) |
 | a downstream item has no design pressure on record, or is not in the plant model, and no known limit is exceeded | **NEEDS_DATA**: the item is never skipped |
 | a new speed with no reference speed on record, and no vendor head for the new conditions | **NEEDS_DATA** |
+| a vendor H₀ differs from the affinity estimate by more than 25%, and no known limit is exceeded | **NEEDS_DATA**: confirm the vendor curve |
 | new impeller larger than the casing accepts, or non-physical input | rejected |
 | a value the change sets is not a finite number with a known unit of the right kind | rejected (never replaced by the old value) |
 | site estimate band not strictly between 0 and 1 | rejected |

@@ -279,3 +279,36 @@ describe("C2 verdict rules", () => {
     expect(v.computedAt).toBe("2026-12-01T00:00:00.000Z");
   });
 });
+
+describe("C2 vendor shutoff head cross-check", () => {
+  const vendor = (mm: number, h: number) => swap(mm, { shutoffHead: { value: h, unit: "m", source: "VENDOR" } });
+
+  it("a vendor head far below the affinity estimate cannot pass (8 m on a 245 mm impeller)", () => {
+    const r = C2.run(vendor(245, 8), plantWithLimit(10), cfg);
+    expect(r.status).toBe("NEEDS_DATA");
+    expect(r.arithmetic.join(" ")).toContain("differs by 92% > 25%");
+    expect(r.notes.join(" ")).toContain("Confirm the vendor curve value for 245 mm");
+    // p_max is still reported from the vendor value.
+    expect(r.outputs["shutoffDischargePressure"]!.value).toBeCloseTo(2.167080, 5);
+  });
+
+  it("a vendor head close to the estimate gives a firm verdict", () => {
+    const r = C2.run(vendor(245, 98), plantWithLimit(10), cfg);
+    expect(r.status).toBe("PASS");
+    expect(r.estimate).toBe(false);
+    expect(r.arithmetic.join(" ")).toContain("within 25% → consistent");
+  });
+
+  it("a vendor head far above the estimate that exceeds a limit still blocks", () => {
+    expect(C2.run(vendor(245, 200), plantWithLimit(10), cfg).status).toBe("BLOCK");
+  });
+
+  it("outside the tolerance it is never PASS; inside it, a wide margin passes", () => {
+    const hAff = (mm: number) => 95 * (mm / 240) ** 2;
+    const far = fc.oneof(fc.double({ min: 0.01, max: 0.74, noNaN: true }), fc.double({ min: 1.26, max: 5, noNaN: true }));
+    const near = fc.double({ min: 0.76, max: 1.24, noNaN: true });
+    const mm = fc.double({ min: 150, max: 270, noNaN: true });
+    fc.assert(fc.property(mm, far, (d, k) => C2.run(vendor(d, hAff(d) * k), plantWithLimit(1000), cfg).status !== "PASS"));
+    fc.assert(fc.property(mm, near, (d, k) => C2.run(vendor(d, hAff(d) * k), plantWithLimit(1000), cfg).status === "PASS"));
+  });
+});
