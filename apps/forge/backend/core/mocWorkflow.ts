@@ -22,6 +22,7 @@
  * setup.ts does the HTTP; this file only builds bodies and reads answers.
  */
 
+import type { Assessment } from "./verdict.ts";
 import type { StatusRead, WfRead } from "./workflow.ts";
 
 export const MOC_WORKFLOW_NAME = "Margin MOC workflow";
@@ -288,4 +289,39 @@ export function statusMappings(old: StatusRead[], moc: { id: string; name: strin
       if (!id) throw new Error(`MOC status "${name}" not found on the site`);
       return { oldStatusId: s.id as string, newStatusId: id };
     });
+}
+
+export interface CloseDecision {
+  allowed: boolean;
+  message?: string;
+}
+
+/**
+ * The close gate, read from the engine's assessment. Only C4 decides here:
+ * the design limits were checked on Approve. Fails closed: a change that
+ * cannot be read, or a temporary change with no end date, is refused too.
+ */
+export function closeGate(a: Assessment): CloseDecision {
+  const input = a.checks.find((c) => c.checkId === "INPUT");
+  if (input) {
+    return {
+      allowed: false,
+      message: `Margin: the change on ${a.changeId} cannot be read (${input.arithmetic[0] ?? a.headline}), so it cannot tell whether a temporary change is past its end. Fix the change in the Margin panel, or close with "Close: temporary change removed".`,
+    };
+  }
+  const c4 = a.checks.find((c) => c.checkId === "C4");
+  if (!c4 || c4.status === "PASS") return { allowed: true };
+  const why = c4.arithmetic.join(" ");
+  if (c4.status === "BLOCK") {
+    return {
+      allowed: false,
+      message:
+        `Margin: C4 BLOCK. ${why} A temporary change past its approved end cannot simply be closed. ` +
+        `Decide: "Close: temporary change removed" once it is out and the plant is restored, or "Extend: new review" to review it again with a new end date.`,
+    };
+  }
+  return {
+    allowed: false,
+    message: `Margin: C4 ${c4.status}. ${why} Record the approved end date in the Margin panel, or close with "Close: temporary change removed".`,
+  };
 }
