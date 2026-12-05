@@ -11,7 +11,7 @@ exchanger is rated 16 barg, goes through.
 > Built for Atlassian Codegeist 2026, Specialized Industries.
 > **Status: in development.** All six checks are in the engine, and everything
 > under "What works today" runs on the development Jira site (app version
-> 8.6.0, 2026-12-05).
+> 8.7.0, 2026-12-06).
 
 **Install it:** [apps/forge/INSTALL.md](apps/forge/INSTALL.md). It works on a
 site with no setup: the app creates its project, six demo changes and the
@@ -50,7 +50,7 @@ Screenshots from the development site, 2026-12-05.
   records a decision: removed, or extended through a new review.
 - **Panel:** the verdict on every MOC work item, a gauge for each limit with a one-line
   explanation of barg, pump shutoff pressure and design pressure, what to do next, a form to
-  propose a change, the verdict history, and "show the maths": for each check the arithmetic, the
+  propose a change (pump, setpoints, or a line that can now be closed in), the verdict history, and "show the maths": for each check the arithmetic, the
   formula and its version, every input with its unit, source and reference, the results and what
   the formula rests on, enough to redo it by hand. The panel, its collapsed glance, the plant
   explorer and the register page use the same four status lozenges (BLOCK, NEEDS_DATA, NEEDS_MOC,
@@ -77,7 +77,7 @@ Screenshots from the development site, 2026-12-05.
 - **Agents:** a Rovo skill and three MCP tools (`check_change`,
   `explain_verdict`, `draft_moc_package`) that pass on the engine's verdict
   unchanged.
-- **Tests:** 156 engine, 428 Forge app and 212 independent Python verifier
+- **Tests:** 156 engine, 435 Forge app and 212 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
