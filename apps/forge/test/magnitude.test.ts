@@ -1,0 +1,76 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { parseChange } from "../backend/core/change.ts";
+import { loadPlant } from "../backend/core/plant.ts";
+import { equipmentOptions } from "../backend/core/proposal.ts";
+import { assess } from "../backend/core/verdict.ts";
+import { magnitudeWarning } from "../src/frontend/magnitude.ts";
+
+const now = new Date("2026-12-04T00:00:00Z");
+const p101 = () => equipmentOptions(loadPlant()).find((e) => e.tag === "P-101")!;
+
+describe("why the form warns: a density typo turns the headline BLOCK into an allowed change", () => {
+  const run = (density: number) =>
+    assess(
+      parseChange("X", {
+        assetTag: "P-101",
+        type: "permanent",
+        oldSpec: { impellerDiameter: { value: 240, unit: "mm", source: "VENDOR" } },
+        newSpec: {
+          impellerDiameter: { value: 260, unit: "mm", source: "USER" },
+          densityMax: { value: density, unit: "kg/m3", source: "USER" },
+        },
+      }),
+      loadPlant(),
+      now,
+    );
+
+  it("850 kg/m3 (the record) blocks; 0.85 kg/m3 (a specific gravity typed) does not", () => {
+    expect(run(850).status).toBe("BLOCK");
+    const typo = run(0.85);
+    expect(typo.status).toBe("NEEDS_MOC");
+    const c2 = typo.limits.find((l) => l.checkId === "C2")!;
+    expect(c2.value).toBeCloseTo(1.5093, 3);
+    expect(c2.exceeded).toBe(false);
+  });
+});
+
+describe("magnitudeWarning", () => {
+  it("reads the design value the form already shows for P-101", () => {
+    expect(p101().current.densityMaxKgM3).toBe("850 kg/m3");
+    expect(p101().current.impellerDiameterMm).toBe("240 mm");
+  });
+
+  it("names a specific gravity typed into the kg/m3 field", () => {
+    const w = magnitudeWarning("densityMaxKgM3", "0.85", p101().current.densityMaxKgM3);
+    expect(w).toContain("Check the unit");
+    expect(w).toContain("about 850 kg/m3");
+  });
+
+  it("flags a value ten times or more off either way", () => {
+    expect(magnitudeWarning("impellerDiameterMm", "0.26", "240 mm")).toContain("a tenth or less of");
+    expect(magnitudeWarning("shutoffHeadM", "950", "95 m")).toContain("ten times or more above");
+    expect(magnitudeWarning("speedRpm", "29.5", "2950 rpm")).toContain("a tenth or less of");
+  });
+
+  it("stays quiet on plausible values, blanks, non-numbers and missing design values", () => {
+    expect(magnitudeWarning("densityMaxKgM3", "500", "850 kg/m3")).toBeNull();
+    expect(magnitudeWarning("impellerDiameterMm", "260", "240 mm")).toBeNull();
+    expect(magnitudeWarning("densityMaxKgM3", "", "850 kg/m3")).toBeNull();
+    expect(magnitudeWarning("densityMaxKgM3", "abc", "850 kg/m3")).toBeNull();
+    expect(magnitudeWarning("densityMaxKgM3", "0.85", undefined)).toBeNull();
+    expect(magnitudeWarning("densityMaxKgM3", "-1", "850 kg/m3")).toBeNull();
+  });
+
+  it("never compares offset scales (barg, °C), where a right value can sit near zero", () => {
+    expect(magnitudeWarning("suctionPressureMaxBarg", "0.1", "1.5 barg")).toBeNull();
+    expect(magnitudeWarning("maxTemperatureC", "2", "30 °C")).toBeNull();
+    expect(magnitudeWarning("designPressureBarg", "0.5", "10 barg")).toBeNull();
+  });
+
+  it("is shown beside each field in the panel form", () => {
+    const src = readFileSync(new URL("../src/frontend/margin.tsx", import.meta.url), "utf8");
+    expect(src).toContain('import { magnitudeWarning } from "./magnitude"');
+    expect(src).toContain("magnitudeWarning(f.key, p[f.key], eq?.current[f.key])");
+  });
+});

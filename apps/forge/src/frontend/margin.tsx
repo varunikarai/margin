@@ -14,6 +14,7 @@ import {
   DatePicker,
   EmptyState,
   Heading,
+  ErrorMessage,
   HelperMessage,
   Inline,
   Label,
@@ -34,6 +35,7 @@ import {
 } from "@forge/react";
 import { events, invoke } from "@forge/bridge";
 import { gauge } from "./gauge";
+import { magnitudeWarning } from "./magnitude";
 import { SOURCE_LOOK, approvalText, plainError, utc, type Source, type Status } from "./look";
 import { Failure, Loading, NumberHelp, StatusLozenge } from "./parts";
 
@@ -287,6 +289,10 @@ const ChangeForm = ({
             placeholder="unchanged"
           />
           {eq?.current[f.key] ? <HelperMessage>{`Design value now: ${eq.current[f.key]}`}</HelperMessage> : null}
+          {(() => {
+            const w = magnitudeWarning(f.key, p[f.key], eq?.current[f.key]);
+            return w ? <ErrorMessage>{w}</ErrorMessage> : null;
+          })()}
         </Box>
       ))}
       {eq?.kind === "line" ? (
