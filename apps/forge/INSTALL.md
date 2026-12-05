@@ -117,15 +117,19 @@ are already on it.
 Setup writes what it did to the app log (`forge logs` for a copy installed from
 source, lines starting `setup:`).
 
-Setup runs in a Forge lifecycle trigger, which stops after 25 s. On the
-development site it ran past that twice, on an upgrade and on a reinstall
-(2026-12-05); each time Forge delivered the same event again within a minute, and the second run
-reused what the first had made and finished. Forge's documentation does not
-promise that second delivery. If, a few minutes after the install, the `MOC`
-project lacks the six demo items or the Margin MOC workflow, `forge logs`
-shows where setup stopped (a `Function timed out` line after the last
-`setup:` line). Uninstall and install again: setup reuses the project and
-whatever demo items and records the first run made.
+Setup does not run inside the install itself. The lifecycle trigger, which
+Forge stops after 25 s, only puts a setup job on a Forge queue; a queue
+consumer with up to 300 s does the work, one job at a time, so a re-sent
+install event waits and then reuses what the first run made. **Give it a
+minute or two after the install, then refresh the `MOC` project**: the
+project, the six demo items, the incidents, the PLANT datasheets and the MOC
+workflow appear as setup reaches them. The log shows `setup: queued`, then
+`setup: consumer started` and `setup: finished in … s`. A step that fails is
+retried a minute later, up to three times. If the project still lacks the
+demo items or the Margin MOC workflow after that, `forge logs` shows which
+step failed (`setup: finished … failed: …` or `giving up`); uninstall and
+install again, and setup reuses the project and whatever demo items and
+records the earlier runs made.
 
 ### The plant explorer
 
