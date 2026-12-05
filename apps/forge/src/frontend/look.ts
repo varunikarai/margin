@@ -33,6 +33,22 @@ export const STATUS: Record<Status, StatusLook> = {
   PASS: { appearance: "success", isBold: false, label: "PASS", meaning: "within the limits checked" },
 };
 
+/** Where a "show the maths" input came from (the engine's DataSource). */
+export type Source = "VENDOR" | "DATASHEET" | "ESTIMATE" | "USER" | "CONSTANT";
+
+/**
+ * The source lozenge beside each input in "show the maths". Only a value a
+ * person typed says "entered"; a fixed value of the method (g) says
+ * "constant". An input with no source (C4's evaluation time) has no lozenge.
+ */
+export const SOURCE_LOOK: Record<Source, { appearance: "success" | "default" | "moved" | "new"; text: string }> = {
+  VENDOR: { appearance: "success", text: "vendor" },
+  DATASHEET: { appearance: "default", text: "datasheet" },
+  ESTIMATE: { appearance: "moved", text: "estimate" },
+  USER: { appearance: "new", text: "entered" },
+  CONSTANT: { appearance: "default", text: "constant" },
+};
+
 /** Whether approval goes ahead, in the words the glance and the explorer use. */
 export const approvalText = (allowed: boolean) => (allowed ? "may be approved" : "approval refused");
 

@@ -4,7 +4,7 @@ import { parseChange } from "../backend/core/change.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { loadPlant } from "../backend/core/plant.ts";
 import { assess } from "../backend/core/verdict.ts";
-import { STATUS, STATUS_ORDER, approvalText, helpFor, plainError, tally, utc } from "../src/frontend/look.ts";
+import { SOURCE_LOOK, STATUS, STATUS_ORDER, approvalText, helpFor, plainError, tally, utc } from "../src/frontend/look.ts";
 
 const now = new Date("2026-12-04T00:00:00Z");
 const limitsOf = (slot: string) =>
@@ -101,6 +101,16 @@ describe("failures said plainly", () => {
     const out = plainError("x".repeat(1000));
     expect(out.length).toBe(240);
     expect(out.endsWith("...")).toBe(true);
+  });
+});
+
+describe("source lozenges in show the maths", () => {
+  // Review finding F5: g = 9.81 showed the "entered" lozenge as if a person typed gravity.
+  it("labels a constant as a constant, never as entered", () => {
+    expect(SOURCE_LOOK.CONSTANT.text).toBe("constant");
+    expect(SOURCE_LOOK.CONSTANT.text).not.toBe(SOURCE_LOOK.USER.text);
+    expect(SOURCE_LOOK.CONSTANT.appearance).not.toBe(SOURCE_LOOK.USER.appearance);
+    expect(SOURCE_LOOK.USER.text).toBe("entered");
   });
 });
 
