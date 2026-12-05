@@ -76,7 +76,8 @@ Screenshots from the development site, 2026-12-05.
   empty sign-off table. Written again, it updates the same page.
 - **Agents:** a Rovo skill and three MCP tools (`check_change`,
   `explain_verdict`, `draft_moc_package`) that pass on the engine's verdict
-  unchanged.
+  unchanged. A Rovo Studio agent built from the skill:
+  [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
 - **Tests:** 156 engine, 435 Forge app and 212 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
