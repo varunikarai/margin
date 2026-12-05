@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { parseChange } from "../backend/core/change.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { loadPlant } from "../backend/core/plant.ts";
@@ -99,5 +100,29 @@ describe("failures said plainly", () => {
     const out = plainError("x".repeat(1000));
     expect(out.length).toBe(240);
     expect(out.endsWith("...")).toBe(true);
+  });
+});
+
+describe("every surface uses the shared language", () => {
+  const dir = new URL("../src/frontend/", import.meta.url);
+  const views = ["margin.tsx", "explorer.tsx", "register.tsx", "parts.tsx"];
+  const source = (f: string) => readFileSync(new URL(f, dir), "utf8");
+
+  it("no view keeps its own status colour map", () => {
+    for (const f of views) expect(source(f), f).not.toMatch(/NEEDS_DATA:\s*"moved"/);
+  });
+
+  it("no view shows a raw error: every caught error goes through plainError", () => {
+    for (const f of views) {
+      expect(source(f), f).not.toMatch(/String\((e|err)\)/);
+      expect(source(f), f).not.toMatch(/err(or)? instanceof Error \? err(or)?\.message/);
+    }
+  });
+
+  it("every view has a loading line and a failure box", () => {
+    for (const f of ["margin.tsx", "explorer.tsx", "register.tsx"]) {
+      expect(source(f), f).toMatch(/<Loading /);
+      expect(source(f), f).toMatch(/<Failure/);
+    }
   });
 });
