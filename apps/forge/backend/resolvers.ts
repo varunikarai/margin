@@ -208,6 +208,9 @@ export async function replayRecord(key: string, id: string) {
   return { id, at: rec.at, recorded: rec.status, ...replay(rec, snapshot, new Date(), await getPlant()) };
 }
 
+/** The glance when the check throws. The approve validator fails closed in the same case. */
+export const GLANCE_FAILED = "Check could not run · approval refused";
+
 /** Collapsed glance of the context panel: the verdict as a lozenge. Computes, never records. */
 export async function glanceStatus(key: string) {
   const raw = await readChangeProperty(key, "app");
@@ -299,6 +302,7 @@ export async function glance(payload: unknown) {
     return { status: { type: "lozenge", value: { label: s.label, type: s.type } } };
   } catch (err) {
     console.error(`glance ${key}: ${message(err)}`);
-    return { status: { type: "lozenge", value: { label: "Check could not run", type: "moved" } } };
+    // Neutral, so it never reads as a verdict colour; the words say what the gate does.
+    return { status: { type: "lozenge", value: { label: GLANCE_FAILED, type: "default" } } };
   }
 }

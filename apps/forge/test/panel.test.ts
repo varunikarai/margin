@@ -15,7 +15,7 @@ vi.mock("../backend/store.ts", () => ({
 import type { Equipment } from "@margin/engine";
 import { readChangeProperty, writeChangeProperty } from "../backend/jira.ts";
 import { getPackageRef, getPlantSnapshot, getRecord, listRecords, saveRecord } from "../backend/store.ts";
-import { getPanel, glanceStatus, recheck, replayRecord, saveChange } from "../backend/resolvers.ts";
+import { GLANCE_FAILED, getPanel, glance, glanceStatus, recheck, replayRecord, saveChange } from "../backend/resolvers.ts";
 import { run as validate } from "../backend/validator.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import type { VerdictRecord } from "../backend/core/history.ts";
@@ -177,5 +177,15 @@ describe("glance", () => {
     expect(await glanceStatus("MOC-14")).toEqual({ label: "NEEDS_MOC · may be approved", type: "inprogress" });
     property = undefined;
     expect(await glanceStatus("MOC-1")).toEqual({ label: "No change recorded", type: "default" });
+  });
+});
+
+describe("glance when the check cannot run", () => {
+  it("is a neutral lozenge that says approval is refused, matching the validator", async () => {
+    read.mockRejectedValue(new Error("could not read MOC-3 (HTTP 503)"));
+    const g = await glance({ extension: { issue: { key: "MOC-3" } } });
+    expect(g).toEqual({ status: { type: "lozenge", value: { label: GLANCE_FAILED, type: "default" } } });
+    const v = await validate({ issue: { key: "MOC-3" }, transition: { from: { id: "1" }, to: { id: "2" } } } as never);
+    expect(v.result).toBe(false);
   });
 });
