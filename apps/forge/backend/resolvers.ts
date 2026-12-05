@@ -21,7 +21,7 @@ import {
   replay,
   viewRecordId,
 } from "./core/history.ts";
-import { type ProposalInput, buildChange, equipmentOptions, proposalFromChange } from "./core/proposal.ts";
+import { type ProposalInput, buildChange, equipmentOptions, fieldsNotFor, proposalFromChange } from "./core/proposal.ts";
 import { checkRaw } from "./core/run.ts";
 import { type Assessment, nextStep } from "./core/verdict.ts";
 import { equipmentHistory } from "./graph.ts";
@@ -161,6 +161,12 @@ async function packageRef(key: string): Promise<PackageRef | null> {
 
 /** Validate a proposal, store it on the work item as the user, record and return the new verdict. */
 export async function saveChange(key: string, proposal: ProposalInput, context: unknown = {}) {
+  const plant = await getPlant();
+  const item = plant.find((e) => e.tag === (typeof proposal.assetTag === "string" ? proposal.assetTag.trim() : ""));
+  const wrong = item ? fieldsNotFor(proposal, item.kind) : [];
+  if (item && wrong.length > 0) {
+    return { error: `${wrong.join(", ")}: not a field of ${item.tag} (a ${item.kind}). Choose the equipment again and save.` };
+  }
   let raw: Record<string, unknown>;
   try {
     raw = buildChange(proposal);
@@ -169,7 +175,7 @@ export async function saveChange(key: string, proposal: ProposalInput, context: 
     if (err instanceof ChangeDataError) return { error: message(err) };
     throw err;
   }
-  const preview = checkRaw(key, raw, await getPlant());
+  const preview = checkRaw(key, raw, plant);
   // An impossible value (e.g. an impeller larger than the casing) is refused, not stored.
   if (preview.checks.length === 1 && preview.checks[0]!.checkId === "INPUT") {
     return { error: preview.checks[0]!.arithmetic[0] ?? preview.headline };

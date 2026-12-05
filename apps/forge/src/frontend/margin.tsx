@@ -195,6 +195,19 @@ const BLOCKABLE_OPTIONS = [
   { label: "No: it cannot be closed in", value: "no" },
 ];
 
+/**
+ * Switch the form to another item: keep what applies to every item (type, end
+ * date, description) and the fields this kind of equipment has; drop the rest,
+ * so a value typed for a pump is never saved on a line.
+ */
+const forEquipment = (prev: Proposal, tag: string | undefined, equipment: EquipmentOption[]): Proposal => {
+  const kind = equipment.find((e) => e.tag === tag)?.kind ?? "";
+  const next: Proposal = { ...prev, assetTag: tag };
+  for (const f of FIELDS) if (!f.kinds.includes(kind)) delete next[f.key];
+  if (kind !== "line") delete next["canBeBlockedIn"];
+  return next;
+};
+
 const ChangeForm = ({
   equipment,
   initial,
@@ -246,7 +259,7 @@ const ChangeForm = ({
           inputId="margin-asset"
           options={options}
           value={options.find((o) => o.value === p.assetTag) ?? null}
-          onChange={(o: { value: string } | null) => set("assetTag", o?.value)}
+          onChange={(o: { value: string } | null) => setP((prev) => forEquipment(prev, o?.value, equipment))}
           placeholder="Choose the equipment being changed"
         />
         {equipment.length > 0 ? <HelperMessage>{`${equipment.length} items in the equipment register`}</HelperMessage> : null}

@@ -57,6 +57,21 @@ export const PROPOSAL_FIELDS = [
 /** The one yes/no field (C6): whether a line section can now be closed in at both ends while liquid-full. */
 export const BLOCKABLE_FIELD = { key: "canBeBlockedIn", field: "canBeBlockedIn", label: "Can be closed in at both ends", kinds: LINE } as const;
 
+/**
+ * Fields given in a proposal that do not belong to this kind of equipment
+ * (an impeller on a line, a closed-in answer on a pump), by their form label.
+ * The form clears these when the equipment changes; anything still sent is
+ * refused rather than stored on the wrong item.
+ */
+export function fieldsNotFor(input: ProposalInput, kind: string): string[] {
+  const wrong: string[] = [];
+  for (const f of PROPOSAL_FIELDS) {
+    if (!blank(input[f.key]) && !(f.kinds as readonly string[]).includes(kind)) wrong.push(f.label);
+  }
+  if (!blank(input.canBeBlockedIn) && !(BLOCKABLE_FIELD.kinds as readonly string[]).includes(kind)) wrong.push(BLOCKABLE_FIELD.label);
+  return wrong;
+}
+
 /** "yes" / "no" / true / false → boolean; blank → undefined; anything else is refused, not guessed. */
 function yesNo(x: unknown): boolean | undefined {
   if (blank(x)) return undefined;
