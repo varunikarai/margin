@@ -15,6 +15,16 @@ vi.mock("@forge/kvs", () => ({
     },
   },
 }));
+// Jira app properties, shared by both installations (appStore.ts).
+const shared = new Map<string, unknown>();
+vi.mock("../backend/appStore.ts", () => ({
+  async getJson(k: string) {
+    return shared.has(k) ? JSON.parse(JSON.stringify(shared.get(k))) : undefined;
+  },
+  async putJson(k: string, v: unknown) {
+    shared.set(k, JSON.parse(JSON.stringify(v)));
+  },
+}));
 const executed: string[] = [];
 let failNext: string | undefined;
 
@@ -70,6 +80,7 @@ import { hashOf } from "../backend/core/history.ts";
 import { loadPlant } from "../backend/core/plant.ts";
 import { PlantDataError, fromRow, fromRows, toParams } from "../backend/core/plantRows.ts";
 import {
+  REGISTER_SNAPSHOT_KEY,
   REGISTER_STATE_KEY,
   RegisterUnavailableError,
   SEED_STALE_MS,
@@ -87,6 +98,7 @@ const rowsOf = (params: unknown[][]) =>
 beforeEach(() => {
   table.length = 0;
   store.clear();
+  shared.clear();
   executed.length = 0;
   failNext = undefined;
   _resetPlantSourceForTests();
@@ -254,5 +266,68 @@ describe("register import", () => {
     await expect(getPlant()).rejects.toThrow(/being replaced/);
     await replacePlant(edited(), "user-1");
     expect(await getPlant()).toEqual(edited());
+  });
+});
+
+describe("the register across installations (MCP runs in the Confluence one)", () => {
+  // KVS and SQL are per installation: switching `store` and `table` stands in
+  // for moving from the Jira installation to the Confluence one, while
+  // `shared` (Jira app properties) is the same for both.
+  const other = () => {
+    store.clear();
+    table.length = 0;
+    _resetPlantSourceForTests();
+  };
+  const lowered = () => {
+    const plant = structuredClone(loadPlant());
+    plant.find((e) => e.tag === "E-101")!.design["designPressure"]!.value = 9;
+    return plant;
+  };
+
+  it("before any import, both read the seeded bundled plant", async () => {
+    process.env["MARGIN_PLANT_SOURCE"] = "sql";
+    expect(await getPlant()).toEqual(loadPlant());
+    other();
+    expect(await getPlant()).toEqual(loadPlant());
+  });
+
+  it("an import in Jira is what the other installation checks against, not its own seed", async () => {
+    process.env["MARGIN_PLANT_SOURCE"] = "sql";
+    await seedPlantIfEmpty();
+    const next = lowered();
+    await replacePlant(next, "user-1", new Date("2026-12-05T10:00:00Z"));
+    expect(shared.get(REGISTER_SNAPSHOT_KEY)).toMatchObject({ status: "ready", hash: hashOf(next), count: next.length, by: "user-1" });
+    other();
+    await seedPlantIfEmpty(); // its own table holds the demo plant
+    const plant = await getPlant();
+    expect(plant).toEqual(next);
+    expect(plant.find((e) => e.tag === "E-101")!.design["designPressure"]!.value).toBe(9);
+  });
+
+  it("the other installation refuses while a Jira import is under way or was cut off", async () => {
+    process.env["MARGIN_PLANT_SOURCE"] = "sql";
+    await seedPlantIfEmpty();
+    failNext = "connection lost";
+    await expect(replacePlant(lowered(), "user-1")).rejects.toThrow("connection lost");
+    other();
+    await expect(getPlant()).rejects.toThrow(/being replaced/);
+  });
+
+  it("the other installation refuses a shared copy that does not match its hash", async () => {
+    process.env["MARGIN_PLANT_SOURCE"] = "sql";
+    await seedPlantIfEmpty();
+    await replacePlant(lowered(), "user-1");
+    const snap = shared.get(REGISTER_SNAPSHOT_KEY) as { items: { tag: string; design: Record<string, { value: number }> }[] };
+    snap.items.find((e) => e.tag === "E-101")!.design["designPressure"]!.value = 99;
+    other();
+    await expect(getPlant()).rejects.toThrow(RegisterUnavailableError);
+  });
+
+  it("the importing installation keeps its own guards, so an emptied table still refuses", async () => {
+    process.env["MARGIN_PLANT_SOURCE"] = "sql";
+    await seedPlantIfEmpty();
+    await replacePlant(lowered(), "user-1");
+    table.length = 0;
+    await expect(getPlant()).rejects.toThrow(/empty/);
   });
 });

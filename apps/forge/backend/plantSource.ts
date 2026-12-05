@@ -19,11 +19,19 @@
  * off part way leaves the marker, so checks refuse instead of reading the
  * rows written so far as the whole plant, and the seed starts again once the
  * marker is older than any Forge invocation can run.
+ *
+ * KVS and Forge SQL are separate for each installation, and MCP tool calls
+ * run in the Confluence installation, whose own table is only ever seeded
+ * from the bundled plant. So an import also writes the register to a Jira app
+ * property (appStore.ts), which both installations read. An installation
+ * that has not imported itself uses that shared copy once one exists, so an
+ * agent over MCP and the Jira gate check against the same register.
  */
 
 import { kvs } from "@forge/kvs";
 import { migrationRunner, sql } from "@forge/sql";
 import type { Equipment } from "@margin/engine";
+import { getJson, putJson } from "./appStore.ts";
 import { hashOf } from "./core/history.ts";
 import { loadPlant } from "./core/plant.ts";
 import { DELETE_ALL, INSERT_ITEM, PLANT_MIGRATIONS, type PlantRow, SELECT_PLANT, fromRows, toParams } from "./core/plantRows.ts";
@@ -40,6 +48,13 @@ export interface RegisterState {
 }
 
 export const REGISTER_STATE_KEY = "register:state";
+
+/** App property holding the register as last imported, readable by both installations. */
+export const REGISTER_SNAPSHOT_KEY = "margin.register.current";
+
+export type RegisterSnapshot =
+  | { status: "importing"; at: string; by?: string }
+  | { status: "ready"; hash: string; count: number; at: string; by?: string; items: Equipment[] };
 
 /** Longer than any Forge invocation runs: a seed marker this old was cut off, not still running. */
 export const SEED_STALE_MS = 15 * 60 * 1000;
@@ -130,6 +145,7 @@ export async function replacePlant(items: Equipment[], by: string | undefined, n
   await ensurePlantSchema();
   const at = now.toISOString();
   await kvs.set(REGISTER_STATE_KEY, { status: "importing", at, by, how: "import" } satisfies RegisterState);
+  await putJson(REGISTER_SNAPSHOT_KEY, { status: "importing", at, by } satisfies RegisterSnapshot);
   await sql.executeRaw(DELETE_ALL);
   for (const [i, e] of items.entries()) {
     await sql.prepare(INSERT_ITEM).bindParams(...toParams(e, i)).execute();
@@ -139,15 +155,39 @@ export async function replacePlant(items: Equipment[], by: string | undefined, n
   if (hashOf(written) !== hash) {
     throw new Error(`the register read back after the import does not match what was written (${written.length} of ${items.length} items); import again`);
   }
+  await putJson(REGISTER_SNAPSHOT_KEY, { status: "ready", hash, count: items.length, at, by, items } satisfies RegisterSnapshot);
   const state: RegisterState = { status: "ready", hash, count: items.length, at, by, how: "import" };
   await kvs.set(REGISTER_STATE_KEY, state);
   return state;
+}
+
+/**
+ * The imported register from the shared app property, or undefined when no
+ * import has written one yet. Refuses while an import is under way (or was
+ * cut off), and when the stored items no longer hash to the recorded value.
+ */
+async function sharedRegister(): Promise<Equipment[] | undefined> {
+  const snap = await getJson<RegisterSnapshot>(REGISTER_SNAPSHOT_KEY);
+  if (snap === undefined) return undefined;
+  if (snap.status === "importing") {
+    throw new RegisterUnavailableError(`the equipment register is being replaced (started ${snap.at}); checks refuse until it finishes`);
+  }
+  if (!Array.isArray(snap.items) || snap.items.length === 0 || hashOf(snap.items) !== snap.hash) {
+    throw new RegisterUnavailableError("the shared copy of the equipment register does not match its last import; import it again before checking");
+  }
+  return snap.items;
 }
 
 /** The plant every check runs against. */
 export async function getPlant(now = new Date()): Promise<Equipment[]> {
   if (plantSource() === "bundled") return loadPlant();
   await ensurePlantSchema();
+  // The installation that imported (Jira) reads its own guarded table. Any
+  // other (Confluence, where MCP runs) uses the shared copy of that import.
+  if ((await registerState())?.how !== "import") {
+    const shared = await sharedRegister();
+    if (shared) return shared;
+  }
   let rows = await readRows();
   if (seedNeeded(await registerState(), rows.length === 0, now) !== "no") {
     await seedPlantIfEmpty(now);
