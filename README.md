@@ -34,6 +34,10 @@ Privacy: [PRIVACY.md](PRIVACY.md). Help: [SUPPORT.md](SUPPORT.md).
   propose a change, the verdict history, and "show the maths": for each check the arithmetic, the
   formula and its version, every input with its unit, source and reference, the results and what
   the formula rests on, enough to redo it by hand.
+- **Plant explorer:** one Jira page (Apps → Margin plant explorer) lists every
+  work item in the MOC project with its equipment, change type, the verdict
+  computed now and whether its approval still holds, filtered to open, refused
+  or overdue temporary changes. It records nothing.
 - **Your own plant data:** a Jira admin page imports the equipment register as
   CSV (one row per value, checked line by line, all or nothing) into a Forge
   SQL register; the demo plant ships in the same format.
@@ -46,7 +50,7 @@ Privacy: [PRIVACY.md](PRIVACY.md). Help: [SUPPORT.md](SUPPORT.md).
 - **Agents:** a Rovo skill and three MCP tools (`check_change`,
   `explain_verdict`, `draft_moc_package`) that pass on the engine's verdict
   unchanged.
-- **Tests:** 156 engine, 379 Forge app and 212 independent Python verifier
+- **Tests:** 156 engine, 394 Forge app and 212 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash

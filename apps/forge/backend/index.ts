@@ -5,3 +5,4 @@ export { checkChange, draftMocPackage, explainVerdict } from "./action.ts";
 export { handler as panelResolver, glance } from "./resolvers.ts";
 export { run as setup } from "./setup.ts";
 export { handler as registerResolver } from "./register.ts";
+export { handler as explorerResolver } from "./explorer.ts";

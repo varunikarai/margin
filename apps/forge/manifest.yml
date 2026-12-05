@@ -44,6 +44,13 @@ modules:
       resolver:
         function: register-resolver-fn
       render: native
+  jira:globalPage:
+    - key: margin-explorer
+      title: Margin plant explorer
+      resource: explorer
+      resolver:
+        function: explorer-resolver-fn
+      render: native
   action:
     - key: check_change
       name: Check a plant change
@@ -167,6 +174,8 @@ modules:
       handler: index.glance
     - key: register-resolver-fn
       handler: index.registerResolver
+    - key: explorer-resolver-fn
+      handler: index.explorerResolver
 resources:
   - key: panel
     path: src/frontend/panel.tsx
@@ -174,6 +183,8 @@ resources:
     path: src/frontend/context.tsx
   - key: register
     path: src/frontend/register.tsx
+  - key: explorer
+    path: src/frontend/explorer.tsx
 permissions:
   scopes:
     - read:jira-work
