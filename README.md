@@ -51,8 +51,9 @@ Screenshots from the development site, 2026-12-05.
 - **Panel:** the verdict on every MOC work item, a gauge for each limit with a one-line
   explanation of barg, pump shutoff pressure and design pressure, what to do next, a form to
   propose a change, the verdict history, and "show the maths": for each check the arithmetic, the
-  formula and its version, every input with its unit, source and reference, the results and what
-  the formula rests on, enough to redo it by hand. The panel, its collapsed glance, the plant
+  formula and its version, every input the check read with its unit, source and reference (old
+  and new values, the expiry and evaluation time, the relief scenarios; g marked as a constant,
+  not as entered), the results and what the formula rests on, enough to redo it by hand. The panel, its collapsed glance, the plant
   explorer and the register page use the same four status lozenges (BLOCK, NEEDS_DATA, NEEDS_MOC,
   PASS), and each says what failed and what to do next, with a retry where one helps, instead of a blank view.
 - **Plant explorer:** one Jira page (Apps → Margin plant explorer) lists the
@@ -77,7 +78,7 @@ Screenshots from the development site, 2026-12-05.
 - **Agents:** a Rovo skill and three MCP tools (`check_change`,
   `explain_verdict`, `draft_moc_package`) that pass on the engine's verdict
   unchanged.
-- **Tests:** 156 engine, 428 Forge app and 212 independent Python verifier
+- **Tests:** 162 engine, 434 Forge app and 212 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
