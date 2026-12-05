@@ -145,6 +145,14 @@ export const C6: Check = {
     const kappa = compressibility(change, line, inputs);
     const design = get("designPressure", DIM.pressure);
 
+    // Physically impossible values are typos, never plant data; a temperature below
+    // absolute zero would turn a warming into a cooling and pass the line.
+    for (const [name, x] of [["blocked-in pressure", p0], ["design pressure", design]] as const) {
+      if (x && x.si < 0) throw new EngineInputError(`${tag}: ${name} is below absolute zero pressure`);
+    }
+    for (const [name, x] of [["blocked-in temperature", t0], ["maximum temperature", t1]] as const) {
+      if (x && x.si <= 0) throw new EngineInputError(`${tag}: ${name} is at or below absolute zero`);
+    }
     if (beta && beta.si <= 0) throw new EngineInputError(`${tag}: thermal expansion coefficient must be positive (C6 does not model water below 4 °C)`);
 
     if (coversThermal(line, plant)) {

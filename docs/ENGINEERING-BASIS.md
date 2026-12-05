@@ -96,7 +96,7 @@ reference speed to scale from.
 | a downstream item has no design pressure on record, or is not in the plant model, and no known limit is exceeded | **NEEDS_DATA**: the item is never skipped |
 | a new speed with no reference speed on record, and no vendor head for the new conditions | **NEEDS_DATA** |
 | a vendor H₀ differs from the affinity estimate by more than 25%, and no known limit is exceeded | **NEEDS_DATA**: confirm the vendor curve |
-| new impeller larger than the casing accepts, or non-physical input | rejected |
+| new impeller larger than the casing accepts, or non-physical input (a non-positive diameter, speed or density; a negative head; a maximum suction pressure below absolute zero, i.e. under −1.01325 barg) | rejected |
 | a value the change sets is not a finite number with a known unit of the right kind | rejected (never replaced by the old value) |
 | site estimate band not strictly between 0 and 1 | rejected |
 
@@ -580,7 +580,11 @@ thermal relief or a reason it cannot be closed in", not "the pipe will fail".
 | Otherwise | **PASS**, with the margin |
 
 Negative β (water between 0 and 4 °C) or non-positive κ are rejected as
-input: the formula above is not the right model there.
+input: the formula above is not the right model there. So are values no plant
+can have: a blocked-in or design pressure below absolute zero (under
+−1.01325 barg) and a temperature at or below absolute zero (−273.15 °C). A
+temperature typed below absolute zero would otherwise read as a cooling and
+pass the line.
 
 ### What C6 does not do
 It does not size a thermal relief valve, model the pipe's elasticity or the

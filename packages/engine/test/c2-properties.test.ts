@@ -312,3 +312,12 @@ describe("C2 vendor shutoff head cross-check", () => {
     fc.assert(fc.property(mm, near, (d, k) => C2.run(vendor(d, hAff(d) * k), plantWithLimit(1000), cfg).status === "PASS"));
   });
 });
+
+describe("C2 refuses a suction pressure below absolute zero", () => {
+  it("instead of letting it lower p_max into a pass", () => {
+    const vacuum = { suctionPressureMax: { value: -5, unit: "barg", source: "USER" } };
+    expect(() => C2.run(swap(260, vacuum), plantWithLimit(10), cfg)).toThrow(EngineInputError);
+    expect(() => C2.run(swap(260, { suctionPressureMax: { value: -100, unit: "kPag", source: "USER" } }), plantWithLimit(10), cfg)).not.toThrow();
+    expect(() => C2.run(swap(260, { suctionPressureMax: { value: -110, unit: "kPag", source: "USER" } }), plantWithLimit(10), cfg)).toThrow(/below absolute zero/);
+  });
+});

@@ -113,3 +113,18 @@ describe("C6 trapped-liquid thermal expansion, properties", () => {
     expect(C6.appliesTo({ ...touch({ maxTemperature: m(30, "degC") }), assetTag: "V-1" }, [{ tag: "V-1", kind: "vessel", design: {} }])).toBe(false);
   });
 });
+
+describe("C6 refuses values below absolute zero", () => {
+  const base = { p0: 3, t0: 25, t1: 30, beta: 3.03e-4, kappa: 4.48e-10, design: 10 };
+  it("a maximum temperature below absolute zero is an input error, not a cooling that passes", () => {
+    expect(() => C6.run(touch({ maxTemperature: m(-300, "degC") }), [line(base)], cfg)).toThrow(EngineInputError);
+    expect(() => C6.run(touch({ blockedInTemperature: m(-273.15, "degC") }), [line(base)], cfg)).toThrow(/absolute zero/);
+  });
+  it("a blocked-in or design pressure below absolute zero is an input error", () => {
+    expect(() => C6.run(touch({ blockedInPressure: m(-5, "barg") }), [line(base)], cfg)).toThrow(/blocked-in pressure is below absolute zero/);
+    expect(() => C6.run(touch({ designPressure: m(-2, "barg") }), [line(base)], cfg)).toThrow(/design pressure is below absolute zero/);
+  });
+  it("a vacuum above absolute zero is still a value it computes with", () => {
+    expect(C6.run(touch({ blockedInPressure: m(-0.5, "barg") }), [line(base)], cfg).status).toMatch(/BLOCK|PASS/);
+  });
+});
