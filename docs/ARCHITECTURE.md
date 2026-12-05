@@ -11,6 +11,7 @@ flowchart LR
     WV[Workflow validators<br/>Approve, and Close for C4]
     PN[Issue panel and<br/>context panel]
     AP[Admin page<br/>equipment register]
+    GP[Global page<br/>plant explorer]
   end
   subgraph Agents
     RV[Rovo skill + actions]
@@ -19,6 +20,7 @@ flowchart LR
   WI --> CK
   WV --> CK
   PN --> CK
+  GP --> CK
   RV --> CK
   MCP --> CK
   PS[(Plant data<br/>bundled demo plant, or<br/>Forge SQL register)] --> CK
@@ -77,7 +79,7 @@ among the checks that apply (BLOCK, then NEEDS_DATA, NEEDS_MOC, PASS).
 ## Where data lives
 | Data | Store | Written by |
 |---|---|---|
-| Proposed change | Issue property `margin.change` | panel form, Rovo / MCP `check_change` |
+| Proposed change | Issue property `margin.change` (the plant explorer reads it for every item, and writes nothing) | panel form, Rovo / MCP `check_change` |
 | Plant data (default) | `demo-plant/plant.json`, bundled into the app | `demo-plant/build_plant.py` |
 | Plant data (`MARGIN_PLANT_SOURCE=sql`) | Forge SQL table `equipment`, plus a register state in `@forge/kvs` (ready or importing, with the plant hash) | seeded at install; replaced from the admin page's CSV import |
 | Verdict history | Jira app properties: one per run, `margin.run.<key>.<time>.<id>`; each plant data set once under `margin.plant.<sha256>`. Older runs stay readable in the Custom Entity Store entity `verdict` | every engine run on a work item, from either installation (only the app can write it) |
@@ -105,6 +107,9 @@ on; nothing is deleted, so a reinstall reuses what is there. See
   transition with the verdict.
 - Teamwork Graph reads always run as the viewing user, so the history shows
   only what that person may see.
+- The plant explorer searches the MOC project and reads each change as the
+  viewing user, so it lists only items that person may browse. It computes
+  every verdict through `checkRaw` and records none.
 - The MOC package is written as the user, and as the app only when
   Confluence refuses the person (the page holds engine output only).
 - Only the admin page can call the register resolver, and Jira shows that
@@ -118,7 +123,7 @@ on; nothing is deleted, so a reinstall reuses what is there. See
 | `packages/engine` | Contracts, typed units, the six checks, `evaluate()` |
 | `apps/forge/backend/core` | Pure app logic: parsing, verdict wording, history and replay, maths, register CSV, MOC package, workflow wiring |
 | `apps/forge/backend` | Forge I/O: validator, resolvers, actions, setup, stores, Jira, Confluence and Teamwork Graph calls |
-| `apps/forge/src/frontend` | UI Kit: the panel, the context panel, the admin page |
+| `apps/forge/src/frontend` | UI Kit: the panel, the context panel, the admin page, the plant explorer |
 | `apps/forge/skills` | The Rovo skill (`SKILL.md`) |
 | `verification` | Independent Python verifiers and differential tests |
 | `test-vectors` | Shared vectors, one file per check |

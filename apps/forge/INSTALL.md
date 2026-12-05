@@ -102,6 +102,19 @@ are already on it.
 Setup writes what it did to the app log (`forge logs` for a copy installed from
 source, lines starting `setup:`).
 
+### The plant explorer
+
+**Apps** (top bar) → **Margin plant explorer** is one page listing every work
+item in the `MOC` project (or the project named in `MARGIN_PROJECT_KEY`): key
+and summary, equipment, change type with the end date of a temporary change,
+the verdict computed now, whether the approval on record still covers the
+change, and the Jira status. The filters show the open items, the ones Margin
+refuses approval now, and the open temporary changes past their end. Each key
+links to its work item. The page computes every verdict as it loads and
+records none. It reads as the person viewing it, so it lists only the items
+they can browse, and shows the newest 200. It needs no new permission, so the
+update that adds it is a minor version.
+
 ### If setup could not create the project
 
 It creates nothing and logs the reason when:
