@@ -30,14 +30,18 @@ Privacy: [PRIVACY.md](PRIVACY.md). Help: [SUPPORT.md](SUPPORT.md).
   NEEDS_DATA change and shows the arithmetic. It fails closed. On *Close*, a
   temporary change past its approved end (C4) is refused until someone
   records a decision: removed, or extended through a new review.
-- **Panel:** the verdict on every MOC work item, a gauge for each limit, what to do next, a form to
+- **Panel:** the verdict on every MOC work item, a gauge for each limit with a one-line
+  explanation of barg, pump shutoff pressure and design pressure, what to do next, a form to
   propose a change, the verdict history, and "show the maths": for each check the arithmetic, the
   formula and its version, every input with its unit, source and reference, the results and what
-  the formula rests on, enough to redo it by hand.
+  the formula rests on, enough to redo it by hand. The panel, its collapsed glance, the plant
+  explorer and the register page use the same four status lozenges (BLOCK, NEEDS_DATA, NEEDS_MOC,
+  PASS), and each says what failed and what to do next, with a retry where one helps, instead of a blank view.
 - **Plant explorer:** one Jira page (Apps → Margin plant explorer) lists every
   work item in the MOC project with its equipment, change type, the verdict
   computed now and whether its approval still holds, filtered to open, refused
-  or overdue temporary changes. It records nothing.
+  or overdue temporary changes, under a count of verdicts by status. It
+  records nothing.
 - **Daily C4 clock:** once a day Margin runs C4 on every open temporary change
   in the MOC project and flags the overdue ones; the plant explorer and the
   panel show the flag. It is never recorded as a verdict or an approval.
@@ -53,7 +57,7 @@ Privacy: [PRIVACY.md](PRIVACY.md). Help: [SUPPORT.md](SUPPORT.md).
 - **Agents:** a Rovo skill and three MCP tools (`check_change`,
   `explain_verdict`, `draft_moc_package`) that pass on the engine's verdict
   unchanged.
-- **Tests:** 156 engine, 410 Forge app and 212 independent Python verifier
+- **Tests:** 156 engine, 427 Forge app and 212 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash

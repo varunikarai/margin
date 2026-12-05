@@ -87,7 +87,9 @@ Margin's setup runs once, right after the install, as the app:
    are on the workflow but not on the board.
 
 Open any of the new work items: the **Margin** panel in the right-hand column
-shows the verdict, and under it the equipment history (it can take a minute
+shows the verdict (*What do these numbers mean?* under the gauge explains barg,
+pump shutoff pressure and design pressure in a line each), and under it the
+equipment history (it can take a minute
 after the install for the graph to have the new links). Move *P-101: replace
 impeller 240 mm → 260 mm* through Technical review and Hazard review, then
 *Approve*: Jira refuses it and shows the arithmetic. *P-102* with the same
@@ -108,7 +110,8 @@ source, lines starting `setup:`).
 item in the `MOC` project (or the project named in `MARGIN_PROJECT_KEY`): key
 and summary, equipment, change type with the end date of a temporary change,
 the verdict computed now, whether the approval on record still covers the
-change, and the Jira status. The filters show the open items, the ones Margin
+change, and the Jira status. Above the table, one lozenge per status counts
+the verdicts and says what each means. The filters show the open items, the ones Margin
 refuses approval now, and the open temporary changes past their end. Each key
 links to its work item. The page computes every verdict as it loads and
 records none. It reads as the person viewing it, so it lists only the items
@@ -267,7 +270,8 @@ import completes; if an import fails or times out, the page says so and shows
 the register as not finished. Whoever owns the plant's design data (usually process safety
 or document control) imports again after each change to the register; the page
 shows when it was last imported and by which account, and lists the last five
-imports. Every import that touches the register, including one that fails part
+imports under *Import history*, each with its outcome and how many tags it
+added, changed and removed. Every import that touches the register, including one that fails part
 way, is kept as a Jira app property that only the app can write
 (`margin.import.<time>.<id>`): the account, the time, the plant hash before and
 after, and which tags were added, changed or removed.
