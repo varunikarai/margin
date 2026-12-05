@@ -203,9 +203,11 @@ recorded verdicts keep the same plant hash. If that first fill is cut off part
 way, checks refuse rather than read the rows written so far, and the fill
 starts again by itself 15 minutes later. After that, the register is the
 source: an import changes the next verdict, and the panel flags approvals
-made against the old data. If the register cannot be read, the approval check
-refuses the transition rather than falling back to the bundled plant. Unset
-the variable to go back.
+made against the old data. The bundled plant is never written over an
+import: while an import is running, or after one that stopped part way,
+every check refuses until an import completes, however long that takes. If
+the register cannot be read, the approval check refuses the transition rather
+than falling back to the bundled plant. Unset the variable to go back.
 
 ### Import your own equipment register
 
