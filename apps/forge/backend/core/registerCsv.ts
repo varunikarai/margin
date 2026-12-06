@@ -207,6 +207,9 @@ export function readRegister(text: string): RegisterRead {
   }
 
   const byTag = new Map<string, Equipment & { line: number }>();
+  // Tags that differ only in letter case would import as two items, splitting
+  // one item's values and getting round the "given twice" check.
+  const byFolded = new Map<string, Equipment & { line: number }>();
   const seen = new Set<string>();
   const psvLine = new Map<string, number>();
   const downLine = new Map<string, number>();
@@ -222,9 +225,12 @@ export function readRegister(text: string): RegisterRead {
     if (!TAG.test(tag)) return fail(line, `tag "${tag}" is not a valid tag`);
     let item = byTag.get(tag);
     if (!item) {
+      const other = byFolded.get(tag.toUpperCase());
+      if (other) return fail(line, `tag "${tag}" differs from "${other.tag}" on line ${other.line} only in letter case; write one spelling`);
       if (!KINDS.has(kind)) return fail(line, `${tag}: kind "${kind}" must be one of ${[...KINDS].join(", ")}`);
       item = { tag, kind: kind as EquipmentKind, design: {}, line };
       byTag.set(tag, item);
+      byFolded.set(tag.toUpperCase(), item);
     } else if (kind && kind !== item.kind) {
       return fail(line, `${tag}: kind "${kind}" contradicts "${item.kind}" on line ${item.line}`);
     }
@@ -300,7 +306,8 @@ export function readRegister(text: string): RegisterRead {
       else if (psv.kind !== "psv") fail(psvLine.get(item.tag) ?? item.line, `${item.tag}: ${rb.psvTag} is a ${psv.kind}, not a relief valve`);
     }
     for (const t of item.downstream ?? []) {
-      if (!byTag.has(t)) fail(downLine.get(item.tag) ?? item.line, `${item.tag}: downstream ${t} is not in the register`);
+      if (t === item.tag) fail(downLine.get(item.tag) ?? item.line, `${item.tag}: lists itself as downstream`);
+      else if (!byTag.has(t)) fail(downLine.get(item.tag) ?? item.line, `${item.tag}: downstream ${t} is not in the register`);
     }
   }
   if (byTag.size === 0 && errors.length === 0) fail(2, "the register has no equipment");
