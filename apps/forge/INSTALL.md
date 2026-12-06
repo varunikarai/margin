@@ -353,7 +353,8 @@ field a check reads such as `alarmhigh`, a number with no source, a relief
 valve that is not in the register, a value given twice, two tags that
 differ only in letter case, a pump listed downstream of itself) or what the import
 would add, change and remove, with any value that would move ten times or
-more (a specific gravity entered as kg/m3, psi entered as barg) listed as a
+more (a specific gravity entered as kg/m3, psi entered as barg, MPa entered
+as barg on a suction or closed-in pressure) listed as a
 warning to check before importing. Every number needs a source (VENDOR, DATASHEET, ESTIMATE or USER): a
 blank one is refused rather than read as a firm datasheet value, because only
 ESTIMATE triggers C2's caution near a limit. **Import** is offered only
