@@ -12,7 +12,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | [C1 Replacement in kind](#c1) | written, engine done; verifier written, open G1 and G2 for the author ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.1.0), vectors c2-001..011; verifier done and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | written, engine done (C3-1.2.0), vectors c3-001..013; verifier written, open G1 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
-| [C4 Temporary-change clock](#c4) | written, engine done, vectors c4-001..006; verifier written and agrees ([verification](../verification/README.md)) | Aeshvarya | Varunika |
+| [C4 Temporary-change clock](#c4) | written, engine done, vectors c4-001..013; verifier written and agrees ([verification](../verification/README.md)); C4-1.2.0 time zone rules await Varunika's sign-off | Aeshvarya | Varunika |
 | [C5 Relief basis](#c5) | written, engine done except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..009; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.2.0), vectors c6-001..010; verifier written, open G1, G3, G4 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 
@@ -317,7 +317,9 @@ not applied: C3 uses the single-valve rule, set ≤ design.
 <a id="c4"></a>
 ## C4: Temporary-change clock
 
-**Version:** C4-1.0.0 (draft, awaiting verifier sign-off)
+**Version:** C4-1.2.0 (draft, awaiting verifier sign-off). C4-1.1.0 is the day-count
+change in its own pull request; 1.2.0 is the time zone change below, and
+either can merge first.
 
 ### Question
 Is a temporary change (a bypass, a temporary hose, a jumper on a trip) still
@@ -356,8 +358,42 @@ compares it with the evaluation time.
 | Otherwise | **PASS** |
 | `type` is `permanent` | check does not apply |
 
-Times are ISO 8601. An expiry given as a date only (`2026-12-10`) means the
-end of that day in the site's time zone (default UTC).
+Times are ISO 8601, extended format.
+
+### Time zones (C4-1.2.0, 2026-12-06)
+A date names no instant until it is placed in a time zone, and the server's
+own zone must never decide a verdict. Three rules, each failing closed:
+
+| Input | Read as |
+|---|---|
+| Evaluation time with an offset (`Z`, `+05:30`) | that instant |
+| Evaluation time with **no** offset (`2026-12-11T03:00`) | **NEEDS_DATA** from C4 called alone; `evaluate()` refuses it as input. It names no instant |
+| Expiry as a date only (`2026-12-10`) | the last millisecond of that day at the site's UTC offset |
+| Expiry time with no offset (`2026-12-10T10:00`) | that wall-clock time at the site's UTC offset |
+| Expiry with an offset | that instant; the site offset is not used |
+| No site offset set | the date-only and offset-less expiries above are read at **UTC+14:00**, the earliest a date ends anywhere |
+| A site offset C4 cannot read | **NEEDS_DATA** |
+
+The site's offset is `EngineConfig.siteUtcOffset`, written `±HH:MM` between
+`-12:00` and `+14:00` (India: `+05:30`). `-00:00` is refused: RFC 3339 uses it
+for "offset unknown". A site that changes its clocks for summer gives its
+summer offset, the larger one: in winter its days then end up to an hour
+early, never late. Zone names (`Asia/Kolkata`) are not accepted, so the
+engine and the verifier need no copy of the time zone database to agree.
+
+Why UTC+14:00 with no setting: the end of a day at UTC+14:00 comes before its
+end at any other offset, so a change can only block early, never pass late.
+The cost is real: a site at UTC ends a date-only expiry 14 hours early, and
+one at UTC-05:00 (New York) 19 hours early, until its offset is set.
+
+Two wrong PASSes this closes, both present in C4-1.0.0 and found in review:
+- **A clock with no offset.** JavaScript reads `2026-12-11T03:00` in the
+  server's time zone. On a server in India that is 21:30Z on Dec 10, so a
+  change approved until 2026-12-10 passed with "0 days left" at 03:00 on
+  Dec 11. The Forge app passes a `Date` and never hit this; a direct engine
+  caller could.
+- **A date-only end read in UTC whatever the site.** A change in India
+  "approved until 2026-12-10" passed until 05:29 IST on Dec 11.
 
 ### Contract: the evaluation time (agreed by both authors, 2026-12-01)
 The check itself does not read a clock.
@@ -376,7 +412,16 @@ through `evaluate()` C4 always has a time.
 | V-201 bypass, expiry 2026-12-10 | 2026-12-05 | PASS, note: 5 days left |
 | V-201 bypass, expiry 2026-12-31 | 2026-12-05 | PASS |
 | V-201 bypass, no expiry | any | NEEDS_DATA |
-| V-201 bypass, expiry exactly now | 2026-12-10T23:59:59.999 (site tz) | BLOCK |
+| V-201 bypass, expiry exactly now, site +00:00 | 2026-12-10T23:59:59.999Z | BLOCK |
+| V-201 bypass, expiry 2026-12-10, site +05:30 | 2026-12-10T18:30Z (00:00 IST, Dec 11) | BLOCK, 1 day overdue (c4-007) |
+| same | 2026-12-10T18:29:59.998Z | PASS, 0 days left (c4-008) |
+| V-201 bypass, expiry 2026-12-10, no site offset | 2026-12-10T23:00Z (04:30 IST, Dec 11) | BLOCK (c4-009; C4-1.0.0 said PASS) |
+| same | 2026-12-10T09:59:59.998Z | PASS, 0 days left (c4-010) |
+| V-201 bypass, expiry 2026-12-10, site -05:00 | 2026-12-11T04:59:59.998Z | PASS, 0 days left (c4-011) |
+| V-201 bypass, expiry 2026-12-10, site +05:30 | `2026-12-11T03:00` (no offset) | NEEDS_DATA (c4-012) |
+| V-201 bypass, site offset `Asia/Kolkata` | any | NEEDS_DATA (c4-013) |
+
+c4-001 to c4-006 were written for a site at UTC and set `siteUtcOffset: "+00:00"`.
 
 ### Sources
 Labels: **READ**, the primary text was read on the date given. **DOI**, the
@@ -396,7 +441,9 @@ outside source. OSHA 3918 pages are its printed page numbers.
 | Management of change practice, including temporary changes | CCPS (2008), *Guidelines for the Management of Change for Process Safety*, Wiley, doi:10.1002/9780470924969 | DOI |
 | Temporary changes appear among MOC causes in accident records: 15 of the 149 MOC cause attributions in 630 cases, 1990 to 2015 | Piong et al. (2017), *Chemical Engineering Transactions* 56, 1363 to 1368. Attributions, not incidents; the authors call it preliminary | READ 2026-12-03 |
 | Warning window of 7 days | none | Own choice (site-configurable later) |
-| A date-only `expiry` means 23:59:59.999 that day in the site's time zone, UTC by default | none | Own choice (agreed by both authors) |
+| A date-only `expiry` means 23:59:59.999 that day in the site's time zone | none | Own choice (agreed by both authors) |
+| The site's time zone is a UTC offset (`siteUtcOffset`); with none set, UTC+14:00; an evaluation time with no offset is NEEDS_DATA | none; UTC+14:00 is the largest offset in use (Line Islands, Kiribati, in the IANA time zone database as `Pacific/Kiritimati`) | Own choice (C4-1.2.0, awaiting Varunika's sign-off) |
+| `-00:00` means "offset unknown" | IETF RFC 3339 §4.3 | NOT READ (convention named only) |
 | Times are ISO 8601, extended format (the RFC 3339 profile); other date formats are rejected | ISO 8601; IETF RFC 3339 | NOT READ (format named only) |
 
 <a id="c5"></a>
