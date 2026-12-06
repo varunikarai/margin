@@ -5,6 +5,7 @@
  * each caller can fail closed in its own way.
  */
 
+import type { Equipment } from "@margin/engine";
 import { type Actor as Who, type Surface, type VerdictRecord, buildRecord } from "./core/history.ts";
 import { checkRaw } from "./core/run.ts";
 import type { Assessment } from "./core/verdict.ts";
@@ -30,9 +31,9 @@ export interface RunContext {
   transition?: { from?: string; to?: string };
 }
 
-/** Check raw change JSON for a work item and store the run in its history. */
-export async function checkAndRecordRaw(issueKey: string, raw: unknown, ctx: RunContext): Promise<Recorded> {
-  const plant = await getPlant();
+/** Check raw change JSON for a work item and store the run in its history. Pass `plant` when the caller already read it in this invocation. */
+export async function checkAndRecordRaw(issueKey: string, raw: unknown, ctx: RunContext, plant?: Equipment[]): Promise<Recorded> {
+  plant ??= await getPlant();
   const assessment = checkRaw(issueKey, raw, plant);
   const record = buildRecord({ id: ctx.id, issueKey, raw, plant, assessment, surface: ctx.surface, actor: ctx.who, transition: ctx.transition });
   try {
