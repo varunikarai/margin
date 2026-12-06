@@ -11,8 +11,9 @@ exchanger is rated 16 barg, goes through.
 > Built for Atlassian Codegeist 2026, Specialized Industries.
 > **Status: in development.** All six checks are in the engine, and everything
 > under "What works today" runs on the development Jira site (app version
-> 8.11.0, 2026-12-06), except the register page's unit and impossible-value
-> checks and the agent tool's unit check, which go out with the next deploy.
+> 8.11.0, 2026-12-06), except the register import's unit, impossible-value
+> and field-name checks and the agent tool's unit and field checks, which go
+> out with the next deploy.
 
 **Install it:** [apps/forge/INSTALL.md](apps/forge/INSTALL.md). It works on a
 site with no setup: the app creates its project, six demo changes and the
@@ -68,7 +69,8 @@ Screenshots from the development site, 2026-12-05.
 - **Your own plant data:** a Jira admin page imports the equipment register as
   CSV (one row per value, checked line by line, all or nothing; a value no
   field can take, such as a negative flow or a pressure below absolute zero,
-  is refused with its line) into a Forge SQL register; before import it lists any value that would move ten times or
+  or a misspelt field a check reads, such as `alarmhigh`, is refused with its
+  line) into a Forge SQL register; before import it lists any value that would move ten times or
   more (a specific gravity entered as kg/m3, psi as barg). The demo plant ships in the same format.
 - **Equipment history:** under the verdict, the panel shows the equipment's
   past incidents, other changes and its datasheet page, read from the
@@ -85,9 +87,10 @@ Screenshots from the development site, 2026-12-05.
 - **Agents:** a Rovo skill and three MCP tools (`check_change`,
   `explain_verdict`, `draft_moc_package`) that pass on the engine's verdict
   unchanged; `check_change` also lists any value ten times or more off the
-  record, as the form does beside the field. A Rovo Studio agent built from the skill:
+  record, as the form does beside the field, and refuses a value for a field
+  the equipment does not have, as the form's save does. A Rovo Studio agent built from the skill:
   [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 166 engine, 497 Forge app and 252 independent Python verifier
+- **Tests:** 166 engine, 505 Forge app and 252 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash

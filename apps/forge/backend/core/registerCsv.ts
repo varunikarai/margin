@@ -91,6 +91,31 @@ export interface RegisterRead {
   errors: RegisterError[];
 }
 
+/**
+ * A field kept as given is never read by a check, so a misspelt one is lost
+ * quietly: `alarmhigh` for `alarmHigh` leaves V-201 with no alarm on record,
+ * C3 takes it as absent, and an alarm above the trip passes. A name that
+ * differs from a field the checks read only in case, or by one letter, is
+ * refused as the field it was meant to be.
+ */
+function nearField(field: string): string | undefined {
+  const lower = field.toLowerCase();
+  for (const known of [...Object.keys(FIELD_KINDS), "downstream"]) {
+    if (known === field) return undefined;
+    if (known.toLowerCase() === lower || (known.length >= 5 && oneEditApart(known.toLowerCase(), lower))) return known;
+  }
+  return undefined;
+}
+
+/** True when a and b differ by exactly one inserted, deleted or replaced character. */
+function oneEditApart(a: string, b: string): boolean {
+  if (Math.abs(a.length - b.length) > 1 || a === b) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+
 function belowFloor(kind: Kind, x: units.Quantity): string | null {
   if (kind.floor === "pressure") return x.si < 0 ? "is below absolute zero pressure" : null;
   if (kind.floor === "temperature") return x.si <= 0 ? "is at or below absolute zero" : null;
@@ -212,6 +237,8 @@ export function readRegister(text: string): RegisterRead {
     }
     if (!FIELD.test(field)) return fail(line, `${tag}: field "${field}" is not a valid field name`);
     const want = Object.hasOwn(FIELD_KINDS, field) ? FIELD_KINDS[field] : undefined;
+    const meant = want === undefined ? nearField(field) : undefined;
+    if (meant) return fail(line, `${tag}: field "${field}" looks like "${meant}"; write it exactly, or the checks never read it`);
     const yesNo = value.toLowerCase();
     if (!unit && (yesNo === "true" || yesNo === "false")) {
       if (want && want !== "yes/no") return fail(line, `${tag}.${field}: must be a ${want.name} with a unit (such as ${want.example}), not ${value}`);

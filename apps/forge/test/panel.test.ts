@@ -62,7 +62,7 @@ describe("panel history", () => {
     const first = await getPanel("MOC-13", ctx);
     expect(first.history).toHaveLength(1);
     expect(first.history[0]).toMatchObject({ surface: "panel-view", status: "BLOCK", allowed: false, accountId: "acc-ravi" });
-    expect(first.history[0]!.change).toBe("P-101 permanent: impellerDiameter 260 mm");
+    expect(first.history[0]!.change).toBe("P-101 permanent: Impeller diameter 260 mm");
     // Each entry carries its own arithmetic, so an old verdict can be read after the change is edited.
     expect(first.history[0]!.checks.find((c) => c.checkId === "C2")!.arithmetic).toContain("p_max = 1.5000 barg + 9.2968 bar = 10.7968 barg");
     expect(first.history[0]!.formulas).toBe("C1-1.0.0, C2-1.1.1, C5-1.0.0");
