@@ -351,15 +351,15 @@ const limitText = (l: LimitLine) =>
   `${l.checkId}: ${l.value.toFixed(2)} ${l.unit} vs ${l.name} ${l.limit.toFixed(2)} ${l.unit}${l.exceeded ? " (exceeded)" : ""}`;
 
 /** One limit as a bar: how much of it the change uses, and by how much it is inside or over. */
-const LimitGauge = ({ l }: { l: LimitLine }) => {
-  const g = gauge(l);
+const LimitGauge = ({ l, check }: { l: LimitLine; check?: { status: Status; estimate: boolean } }) => {
+  const g = gauge(l, check);
   return (
     <Stack space="space.050">
       <Inline space="space.100" alignBlock="center" spread="space-between">
         <Text>
           <Strong>{g.title}</Strong>
         </Text>
-        <Lozenge appearance={g.state.appearance} isBold={g.state.appearance === "removed"}>
+        <Lozenge appearance={g.state.appearance} isBold={g.state.appearance !== "success"}>
           {g.state.text}
         </Lozenge>
       </Inline>
@@ -592,7 +592,7 @@ const Verdict = ({
       {a.limits.length > 0 ? (
         <Stack space="space.150">
           {a.limits.map((l) => (
-            <LimitGauge key={`${l.checkId}-${l.name}`} l={l} />
+            <LimitGauge key={`${l.checkId}-${l.name}`} l={l} check={a.checks.find((c) => c.checkId === l.checkId)} />
           ))}
           <NumberHelp limits={a.limits} initiallyOpen={mode === "panel"} />
         </Stack>

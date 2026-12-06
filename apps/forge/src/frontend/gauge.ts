@@ -3,9 +3,21 @@
  * imports, so it is unit tested and the panel only lays it out.
  *
  * It shows what the engine decided and nothing more: `exceeded` comes from the
- * engine's own comparison, never from rounding the numbers shown here. There is
- * no "close to the limit" band, because the basis does not define one.
+ * engine's own comparison, never from rounding the numbers shown here, and
+ * "not confirmed" comes from the deciding check's own status. The gauge never
+ * applies a band of its own.
  */
+
+/** Plain names for the checks, the same as backend/core/explain.ts (a test keeps them equal). */
+export const CHECK_NAMES: Record<string, string> = {
+  C1: "Replacement in kind",
+  C2: "Pump shutoff pressure",
+  C3: "Setpoint ordering",
+  C4: "Temporary-change clock",
+  C5: "Relief basis",
+  C6: "Trapped-liquid thermal expansion",
+  INPUT: "Input",
+};
 
 export interface GaugeLimit {
   checkId: string;
@@ -16,18 +28,24 @@ export interface GaugeLimit {
   exceeded: boolean;
 }
 
+/** What the check that drew this line said: its status and whether it rests on an estimate. */
+export interface GaugeCheck {
+  status: "PASS" | "BLOCK" | "NEEDS_MOC" | "NEEDS_DATA";
+  estimate: boolean;
+}
+
 export interface Gauge {
-  /** e.g. "C2 · E-101 design pressure" */
+  /** e.g. "Pump shutoff pressure vs E-101 design pressure (C2)" */
   title: string;
   /** Bar fill, 0 to 1: the share of the limit used, full when exceeded. */
   fill: number;
   /** UI Kit ProgressBar appearance. It has no red, so an exceeded limit also carries the lozenge. */
   appearance: "success" | "default";
   /** Lozenge text and appearance. */
-  state: { text: string; appearance: "success" | "removed" };
+  state: { text: string; appearance: "success" | "removed" | "moved" };
   /** e.g. "10.80 barg of 10.00 barg (108.0% of limit)" */
   reading: string;
-  /** e.g. "over by 0.80 barg", "at the limit" or "6.40 barg headroom" */
+  /** e.g. "over by 0.80 barg", "at the limit", "6.40 barg headroom" or "0.24 barg headroom on an estimate" */
   margin: string;
   /** Screen-reader label for the bar. */
   ariaLabel: string;
@@ -35,25 +53,39 @@ export interface Gauge {
 
 const f2 = (x: number) => x.toFixed(2);
 
-export function gauge(l: GaugeLimit): Gauge {
+/**
+ * The gauge for one limit line. With the deciding check's status and estimate
+ * flag (the panel passes them), an estimate the engine could not confirm
+ * (NEEDS_DATA) is never drawn as a green "within": it reads NOT CONFIRMED.
+ */
+export function gauge(l: GaugeLimit, check?: GaugeCheck): Gauge {
   const ratio = l.limit > 0 ? l.value / l.limit : l.value > 0 ? Infinity : 0;
   const pct = Number.isFinite(ratio) ? `${(ratio * 100).toFixed(1)}% of limit` : "limit is zero";
   const fill = l.exceeded ? 1 : Math.min(Math.max(Number.isFinite(ratio) ? ratio : 1, 0), 1);
   const reading = `${f2(l.value)} ${l.unit} of ${f2(l.limit)} ${l.unit} (${pct})`;
+  const estimate = check?.estimate === true;
+  const unconfirmed = !l.exceeded && estimate && check?.status === "NEEDS_DATA";
   // The engine counts a value within one part in 10^9 of the limit as at it.
   const over = l.value - l.limit;
-  const margin = l.exceeded
-    ? f2(Math.max(over, 0)) === "0.00"
-      ? "at the limit"
-      : `over by ${f2(over)} ${l.unit}`
-    : `${f2(Math.max(l.limit - l.value, 0))} ${l.unit} headroom`;
+  const margin =
+    (l.exceeded
+      ? f2(Math.max(over, 0)) === "0.00"
+        ? "at the limit"
+        : `over by ${f2(over)} ${l.unit}`
+      : `${f2(Math.max(l.limit - l.value, 0))} ${l.unit} headroom`) + (estimate ? " on an estimate" : "");
+  const state: Gauge["state"] = l.exceeded
+    ? { text: "EXCEEDED", appearance: "removed" }
+    : unconfirmed
+      ? { text: "NOT CONFIRMED", appearance: "moved" }
+      : { text: estimate ? "WITHIN · ESTIMATE" : "WITHIN", appearance: "success" };
+  const name = CHECK_NAMES[l.checkId];
   return {
-    title: `${l.checkId} · ${l.name}`,
+    title: name ? `${name} vs ${l.name} (${l.checkId})` : `${l.checkId} · ${l.name}`,
     fill,
-    appearance: l.exceeded ? "default" : "success",
-    state: l.exceeded ? { text: "EXCEEDED", appearance: "removed" } : { text: "WITHIN", appearance: "success" },
+    appearance: l.exceeded || unconfirmed ? "default" : "success",
+    state,
     reading,
     margin,
-    ariaLabel: `${l.name}: ${reading}, ${margin}`,
+    ariaLabel: `${l.name}: ${reading}, ${margin}${unconfirmed ? ", not confirmed" : ""}`,
   };
 }
