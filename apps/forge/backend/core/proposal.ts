@@ -7,8 +7,9 @@
  * is refused with a message instead of being guessed at.
  */
 
-import type { Equipment } from "@margin/engine";
+import type { Equipment, Measured } from "@margin/engine";
 import { ChangeDataError } from "./change.ts";
+import { unitSuspects } from "./registerCsv.ts";
 
 export interface ProposalInput {
   assetTag?: string;
@@ -121,6 +122,25 @@ export interface EquipmentOption {
 }
 
 /** The equipment a change can be raised against, with current values to show beside each field. */
+/**
+ * Values a change sets that are ten times or more away from the record, the
+ * same comparison the register import shows before import (absolute SI, so
+ * gauge and °C offsets stay quiet). The panel form says "check the unit"
+ * beside the field; an agent calling `check_change` gets these lines instead.
+ * Shown, never enforced: the verdict is the engine's, unchanged.
+ */
+export function unitSuspectsForChange(change: Record<string, unknown>, plant: Equipment[]): string[] {
+  const item = plant.find((e) => e.tag === change["assetTag"]);
+  const newSpec = change["newSpec"];
+  if (!item || typeof newSpec !== "object" || newSpec === null) return [];
+  const next: Equipment = { ...item, design: { ...item.design } };
+  for (const [k, v] of Object.entries(newSpec)) {
+    const m = v as Measured;
+    if (typeof m === "object" && m !== null && typeof m.value === "number" && typeof m.unit === "string") next.design[k] = m;
+  }
+  return unitSuspects([item], [next]);
+}
+
 export function equipmentOptions(plant: Equipment[]): EquipmentOption[] {
   return plant.map((e) => {
     const current: Record<string, string> = {};
