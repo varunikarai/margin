@@ -1,10 +1,10 @@
 {
  "check": "C4",
- "formulaVersion": "C4-1.0.0",
+ "formulaVersion": "C4-1.2.0",
  "tolerance": {
   "relative": 1e-09
  },
- "notes": "Expected statuses follow docs/ENGINEERING-BASIS.md#c4. A date-only expiry means the end of that day, UTC. Each vector sets config.now.",
+ "notes": "Expected statuses follow docs/ENGINEERING-BASIS.md#c4. A date-only expiry means the end of that day at the site's UTC offset (config.siteUtcOffset); with none set, the earliest moment that date ends anywhere (UTC+14:00). c4-001..006 were written for a site at UTC and set +00:00. Each vector sets config.now, with an offset.",
  "vectors": [
   {
    "id": "c4-001",
@@ -41,7 +41,8 @@
      "source": "USER"
     },
     "estimateBand": 0.1,
-    "now": "2026-12-05T00:00:00.000Z"
+    "now": "2026-12-05T00:00:00.000Z",
+    "siteUtcOffset": "+00:00"
    },
    "expected": {
     "status": "BLOCK",
@@ -83,7 +84,8 @@
      "source": "USER"
     },
     "estimateBand": 0.1,
-    "now": "2026-12-05T00:00:00.000Z"
+    "now": "2026-12-05T00:00:00.000Z",
+    "siteUtcOffset": "+00:00"
    },
    "expected": {
     "status": "PASS",
@@ -126,7 +128,8 @@
      "source": "USER"
     },
     "estimateBand": 0.1,
-    "now": "2026-12-05T00:00:00.000Z"
+    "now": "2026-12-05T00:00:00.000Z",
+    "siteUtcOffset": "+00:00"
    },
    "expected": {
     "status": "PASS",
@@ -168,7 +171,8 @@
      "source": "USER"
     },
     "estimateBand": 0.1,
-    "now": "2026-12-05T00:00:00.000Z"
+    "now": "2026-12-05T00:00:00.000Z",
+    "siteUtcOffset": "+00:00"
    },
    "expected": {
     "status": "NEEDS_DATA"
@@ -209,7 +213,8 @@
      "source": "USER"
     },
     "estimateBand": 0.1,
-    "now": "2026-12-10T23:59:59.999Z"
+    "now": "2026-12-10T23:59:59.999Z",
+    "siteUtcOffset": "+00:00"
    },
    "expected": {
     "status": "BLOCK",
@@ -251,11 +256,312 @@
      "source": "USER"
     },
     "estimateBand": 0.1,
-    "now": "2026-12-10T23:59:59.998Z"
+    "now": "2026-12-10T23:59:59.998Z",
+    "siteUtcOffset": "+00:00"
    },
    "expected": {
     "status": "PASS",
     "arithmeticContains": "0 days left"
+   }
+  },
+  {
+   "id": "c4-007",
+   "description": "Site at +05:30, expiry 2026-12-10, evaluated 00:00 IST on Dec 11: the day has ended there",
+   "plant": [
+    {
+     "tag": "V-201",
+     "kind": "vessel",
+     "name": "Separator V-201",
+     "design": {
+      "designPressure": {
+       "value": 12.0,
+       "unit": "barg",
+       "source": "DATASHEET"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-c4-007",
+    "assetTag": "V-201",
+    "type": "temporary",
+    "summary": "temporary bypass on V-201",
+    "oldSpec": {},
+    "newSpec": {
+     "bypass": "installed"
+    },
+    "expiry": "2026-12-10"
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1,
+    "now": "2026-12-10T18:30:00.000Z",
+    "siteUtcOffset": "+05:30"
+   },
+   "expected": {
+    "status": "BLOCK",
+    "arithmeticContains": "1 day overdue"
+   }
+  },
+  {
+   "id": "c4-008",
+   "description": "Site at +05:30, expiry 2026-12-10, evaluated 23:59:59.998 IST on Dec 10, one millisecond before the end",
+   "plant": [
+    {
+     "tag": "V-201",
+     "kind": "vessel",
+     "name": "Separator V-201",
+     "design": {
+      "designPressure": {
+       "value": 12.0,
+       "unit": "barg",
+       "source": "DATASHEET"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-c4-008",
+    "assetTag": "V-201",
+    "type": "temporary",
+    "summary": "temporary bypass on V-201",
+    "oldSpec": {},
+    "newSpec": {
+     "bypass": "installed"
+    },
+    "expiry": "2026-12-10"
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1,
+    "now": "2026-12-10T18:29:59.998Z",
+    "siteUtcOffset": "+05:30"
+   },
+   "expected": {
+    "status": "PASS",
+    "arithmeticContains": "0 days left",
+    "notes": 1
+   }
+  },
+  {
+   "id": "c4-009",
+   "description": "No site offset, expiry 2026-12-10, evaluated 04:30 IST on Dec 11: the UTC reading (C4-1.0.0) passed this",
+   "plant": [
+    {
+     "tag": "V-201",
+     "kind": "vessel",
+     "name": "Separator V-201",
+     "design": {
+      "designPressure": {
+       "value": 12.0,
+       "unit": "barg",
+       "source": "DATASHEET"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-c4-009",
+    "assetTag": "V-201",
+    "type": "temporary",
+    "summary": "temporary bypass on V-201",
+    "oldSpec": {},
+    "newSpec": {
+     "bypass": "installed"
+    },
+    "expiry": "2026-12-10"
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1,
+    "now": "2026-12-10T23:00:00.000Z"
+   },
+   "expected": {
+    "status": "BLOCK",
+    "arithmeticContains": "1 day overdue"
+   }
+  },
+  {
+   "id": "c4-010",
+   "description": "No site offset, expiry 2026-12-10, one millisecond before it ends at UTC+14:00",
+   "plant": [
+    {
+     "tag": "V-201",
+     "kind": "vessel",
+     "name": "Separator V-201",
+     "design": {
+      "designPressure": {
+       "value": 12.0,
+       "unit": "barg",
+       "source": "DATASHEET"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-c4-010",
+    "assetTag": "V-201",
+    "type": "temporary",
+    "summary": "temporary bypass on V-201",
+    "oldSpec": {},
+    "newSpec": {
+     "bypass": "installed"
+    },
+    "expiry": "2026-12-10"
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1,
+    "now": "2026-12-10T09:59:59.998Z"
+   },
+   "expected": {
+    "status": "PASS",
+    "arithmeticContains": "0 days left",
+    "notes": 1
+   }
+  },
+  {
+   "id": "c4-011",
+   "description": "Site at -05:00, expiry 2026-12-10, one millisecond before local midnight",
+   "plant": [
+    {
+     "tag": "V-201",
+     "kind": "vessel",
+     "name": "Separator V-201",
+     "design": {
+      "designPressure": {
+       "value": 12.0,
+       "unit": "barg",
+       "source": "DATASHEET"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-c4-011",
+    "assetTag": "V-201",
+    "type": "temporary",
+    "summary": "temporary bypass on V-201",
+    "oldSpec": {},
+    "newSpec": {
+     "bypass": "installed"
+    },
+    "expiry": "2026-12-10"
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1,
+    "now": "2026-12-11T04:59:59.998Z",
+    "siteUtcOffset": "-05:00"
+   },
+   "expected": {
+    "status": "PASS",
+    "arithmeticContains": "0 days left",
+    "notes": 1
+   }
+  },
+  {
+   "id": "c4-012",
+   "description": "Evaluation time with no offset names no instant: NEEDS_DATA, not the server's time zone",
+   "plant": [
+    {
+     "tag": "V-201",
+     "kind": "vessel",
+     "name": "Separator V-201",
+     "design": {
+      "designPressure": {
+       "value": 12.0,
+       "unit": "barg",
+       "source": "DATASHEET"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-c4-012",
+    "assetTag": "V-201",
+    "type": "temporary",
+    "summary": "temporary bypass on V-201",
+    "oldSpec": {},
+    "newSpec": {
+     "bypass": "installed"
+    },
+    "expiry": "2026-12-10"
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1,
+    "now": "2026-12-11T03:00",
+    "siteUtcOffset": "+05:30"
+   },
+   "expected": {
+    "status": "NEEDS_DATA"
+   }
+  },
+  {
+   "id": "c4-013",
+   "description": "Site time zone given as a zone name, not a UTC offset: NEEDS_DATA",
+   "plant": [
+    {
+     "tag": "V-201",
+     "kind": "vessel",
+     "name": "Separator V-201",
+     "design": {
+      "designPressure": {
+       "value": 12.0,
+       "unit": "barg",
+       "source": "DATASHEET"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-c4-013",
+    "assetTag": "V-201",
+    "type": "temporary",
+    "summary": "temporary bypass on V-201",
+    "oldSpec": {},
+    "newSpec": {
+     "bypass": "installed"
+    },
+    "expiry": "2026-12-10"
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1,
+    "now": "2026-12-05T00:00:00.000Z",
+    "siteUtcOffset": "Asia/Kolkata"
+   },
+   "expected": {
+    "status": "NEEDS_DATA"
    }
   }
  ]

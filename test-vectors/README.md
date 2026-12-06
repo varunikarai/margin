@@ -12,5 +12,5 @@ its verifier before it is merged.
 |---|---|---|
 | `c1-rik.json` | C1 replacement in kind | 7 |
 | `c2-shutoff.json` | C2 pump shutoff pressure | 11 |
-| `c4-clock.json` | C4 temporary-change clock | 6 |
+| `c4-clock.json` | C4 temporary-change clock | 13 |
 | `c5-relief.json` | C5 relief basis | 9 |
