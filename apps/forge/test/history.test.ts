@@ -253,9 +253,15 @@ describe("approvalNotice", () => {
 });
 
 describe("describeChange", () => {
-  it("lists the new values in plain units", () => {
-    expect(describeChange(demo("change-4"))).toBe("P-101 permanent: impellerDiameter 260 mm, shutoffHead 100 m (VENDOR)");
-    expect(describeChange({ ...demo("change-5") })).toBe("E-101 temporary until 2026-12-01: notes \"temporary hose bypass around E-101\"");
+  it("lists the new values under the form's labels, in plain units", () => {
+    expect(describeChange(demo("change-4"))).toBe("P-101 permanent: Impeller diameter 260 mm, Vendor shutoff head 100 m (vendor)");
+    expect(describeChange({ ...demo("change-5") })).toBe("E-101 temporary until 2026-12-01: Description \"temporary hose bypass around E-101\"");
     expect(describeChange(null)).toBe("no change recorded");
+  });
+
+  it("names the closed-in answer and falls back to the key for a field it does not know", () => {
+    expect(describeChange({ assetTag: "L-101", newSpec: { canBeBlockedIn: true, oddField: { value: 1, unit: "m" } } })).toBe(
+      "L-101 permanent: Can be closed in at both ends yes, oddField 1 m",
+    );
   });
 });
