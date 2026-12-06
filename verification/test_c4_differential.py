@@ -122,7 +122,8 @@ def compare(cases: list[dict]) -> list:
         end_ref = (read.get("expiry") or {}).get("ref", "")
         got_end = end_of_expiry_ms(end_ref.removeprefix("read as ")) if end_ref.startswith("read as ") else None
         got_now = now_ms(read["now"]["value"]) if "now" in read else None
-        want_end, want_now = end_of_expiry_ms(c["change"]["expiry"]), now_ms(c["config"]["now"])
+        want_end = end_of_expiry_ms(c["change"]["expiry"], c["config"].get("siteUtcOffset"))
+        want_now = now_ms(c["config"]["now"])
         outputs = {k: v["value"] for k, v in (ts.get("outputs") or {}).items()}
         if (got_end, got_now) != (want_end, want_now):
             bad.append((c["id"], "inputs read", (want_end, want_now), read))
