@@ -81,7 +81,10 @@ function StatusBox({ s }: { s: Status }) {
   if (s.source === "bundled") {
     return (
       <SectionMessage appearance="information" title={`Demo plant in use (${s.count ?? 0} items)`}>
-        <Text>The checks read the plant bundled with the app. To keep your own register, set MARGIN_PLANT_SOURCE=sql and redeploy (see INSTALL.md); you can check a CSV here either way.</Text>
+        <Stack space="space.050">
+          <Text>This install reads the bundled demo plant, so Import is off; Check shows what an import would change.</Text>
+          <Text>Whoever deploys the app can switch it to a register of your own (INSTALL.md, "Import your own equipment register").</Text>
+        </Stack>
       </SectionMessage>
     );
   }
@@ -111,7 +114,7 @@ const Note = ({ text }: { text: string }) => (
 
 function History({ s, onRetry }: { s: Status; onRetry: () => void }) {
   if (s.source !== "sql") {
-    return <Note text="The bundled demo plant is fixed, so it has no imports. Once the checks read your own register (MARGIN_PLANT_SOURCE=sql), every import is recorded here." />;
+    return <Note text="No imports: this install reads the bundled demo plant, which never changes. On an install that keeps its own register, every import is listed here." />;
   }
   if (s.importsError) {
     return (
@@ -230,7 +233,7 @@ function Register() {
 
   return (
     <Stack space="space.200">
-      <Heading size="large">Margin equipment register</Heading>
+      {/* No page heading: Jira already prints the page title ("Margin equipment register") above the app. */}
       <Text>
         The design data every check runs against. Keep it current by exporting your equipment register (or editing the one below) as CSV with the columns
         tag, kind, name, field, value, unit, source, ref: one row per value. Whoever owns the plant's design data (usually process safety or document
@@ -327,7 +330,7 @@ function Register() {
             {result.currentError && <Text>{`The register in use could not be read (${result.currentError}), so every item counts as added.`}</Text>}
             {!result.canImport && (
               <Text>
-                <Strong>Import is off:</Strong> the checks read the bundled demo plant. Set MARGIN_PLANT_SOURCE=sql to import.
+                <Strong>Import is off:</Strong> this install reads the bundled demo plant. The counts above are what an import would change.
               </Text>
             )}
             {result.canImport && <Text>Items approved before an import show "plant changed since approval" in their panel.</Text>}
