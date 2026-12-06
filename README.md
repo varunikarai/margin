@@ -90,7 +90,7 @@ Screenshots from the development site, 2026-12-05.
   record, as the form does beside the field, and refuses a value for a field
   the equipment does not have, as the form's save does. A Rovo Studio agent built from the skill:
   [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 160 engine, 504 Forge app and 252 independent Python verifier
+- **Tests:** 160 engine, 506 Forge app and 252 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash

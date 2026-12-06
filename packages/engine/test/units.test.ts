@@ -36,6 +36,11 @@ describe("units", () => {
 
   it("rejects unknown units and non-finite values", () => {
     expect(() => q(1, "furlong")).toThrow(UnitError);
+    // Names on Object.prototype are not units (they once read as a unit with no dimension).
+    for (const u of ["toString", "constructor", "__proto__", "hasOwnProperty", "valueOf"]) {
+      expect(() => q(1, u)).toThrow(UnitError);
+      expect(() => to(q(1, "bar"), u)).toThrow(UnitError);
+    }
     expect(() => q(Number.NaN, "bar")).toThrow(UnitError);
   });
 
