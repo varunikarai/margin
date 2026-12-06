@@ -92,7 +92,8 @@ export function knownUnits(): string[] {
 }
 
 function def(unit: string): UnitDef {
-  const d = UNITS[unit];
+  // Own keys only: "toString" or "constructor" must not find Object.prototype and read as a unit.
+  const d = Object.hasOwn(UNITS, unit) ? UNITS[unit] : undefined;
   if (!d) throw new UnitError(`Unknown unit "${unit}"`);
   return d;
 }
