@@ -36,8 +36,21 @@ describe("explain", () => {
   });
 
   it("lists what to add for NEEDS_DATA", () => {
-    const lines = explain(inputProblem("MOC-9", "?", new Error("MOC-9 has no proposed change recorded")));
+    const lines = explain(assess(parseChange("MOC-9", { assetTag: "E-101", type: "permanent", newSpec: { alarmHigh: { value: 9.5, unit: "barg", source: "USER" } } }), loadPlant()));
+    expect(lines).toContain("  Record the old value (datasheet or previous spec) so the change can be compared with the design.");
     expect(lines.at(-1)).toMatch(/^Add the data/);
+  });
+
+  it("says why a change could not be read, instead of pointing at a list that is not there", () => {
+    const lines = explain(inputProblem("MOC-9", "?", new Error("MOC-9 has no proposed change recorded")));
+    expect(lines).toEqual([
+      "Verdict for MOC-9 (?): NEEDS_DATA. The change as recorded could not be read, so no check ran. An unreadable change is never treated as a pass.",
+      "Input (INPUT) returned NEEDS_DATA.",
+      "  MOC-9 has no proposed change recorded",
+      "Correct or complete the change as stated above, then run the check again.",
+    ]);
+    const bad = explain(inputProblem("MOC-9", "E-101", new Error('type must be "permanent" or "temporary"')));
+    expect(bad).toContain('  type must be "permanent" or "temporary"');
   });
 
   it("never uses the forbidden failure words", () => {

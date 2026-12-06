@@ -263,6 +263,17 @@ and show the arithmetic.* Margin returns BLOCK: 10.80 barg at shutoff against
 E-101's 10.00 barg. If a tool call is refused as "not allowed to expose its
 tools", the switch above is off on one of the installations.
 
+`check_change` with an equipment tag answers ERROR, never a verdict, when a
+value would otherwise go unchecked: a field the equipment does not have (a set
+pressure on a pump), an input whose name is a near miss of a field
+(`densityKgM3` for `densityMaxKgM3`), or a permanent change given only as a
+description. It still gives the verdict when a value is ten times or more off
+the record, and adds `unitCheck` listing those values, so the client can ask
+whether the unit is right. Its declared inputs are the pump fields; for an
+alarm, trip, operating limit, design or set pressure, or a line's closed-in
+values, enter the change in the Margin panel on a work item and check it by its
+key.
+
 A copy deployed from source uses its own app id. A copy running in a Forge
 development environment shows each tool with `_development` added to its
 name. To have an agent use the tools the way Margin's Rovo skill does, give it
