@@ -74,6 +74,12 @@ describe("readRegister", () => {
     ["a relief valve that is not a relief valve", csv("E-1,exchanger,,reliefBasis.psvTag,P-1,,,", "P-1,pump,,,,,,"), /not a relief valve/],
     ["scenarios with no relief valve", csv("E-1,exchanger,,reliefBasis.scenarios,fire,,,"), /no reliefBasis.psvTag/],
     ["a downstream item that is not in the register", csv("P-1,pump,,downstream,E-9,,,"), /downstream E-9/],
+    ["a pump that lists itself downstream", csv("P-1,pump,,downstream,P-1,,,"), /P-1: lists itself as downstream/],
+    [
+      "two tags that differ only in letter case (one item's values split, and \"given twice\" never fires)",
+      csv("e-1,vessel,,designPressure,5,barg,DATASHEET,", "E-1,vessel,,designPressure,50,barg,DATASHEET,"),
+      /tag "E-1" differs from "e-1" on line 2 only in letter case/,
+    ],
     ["a short row", csv("P-1,pump,,speed"), /expected 8 columns/],
     ["no equipment", csv(""), /no equipment/],
     ["a design pressure in a length unit", csv("E-1,exchanger,,designPressure,10,m,,"), /E-1\.designPressure: "m" is not a pressure unit/],
