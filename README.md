@@ -12,7 +12,8 @@ exchanger is rated 16 barg, goes through.
 > **Status: in development.** All six checks are in the engine, and everything
 > under "What works today" runs on the development Jira site (app version
 > 8.11.0, 2026-12-06), except the register page's unit and impossible-value
-> checks and the agent tool's unit check, which go out with the next deploy.
+> checks and the agent tool's unit and field checks, which go out with the
+> next deploy.
 
 **Install it:** [apps/forge/INSTALL.md](apps/forge/INSTALL.md). It works on a
 site with no setup: the app creates its project, six demo changes and the
@@ -84,9 +85,10 @@ Screenshots from the development site, 2026-12-05.
 - **Agents:** a Rovo skill and three MCP tools (`check_change`,
   `explain_verdict`, `draft_moc_package`) that pass on the engine's verdict
   unchanged; `check_change` also lists any value ten times or more off the
-  record, as the form does beside the field. A Rovo Studio agent built from the skill:
+  record, as the form does beside the field, and refuses a value for a field
+  the equipment does not have, as the form's save does. A Rovo Studio agent built from the skill:
   [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 160 engine, 489 Forge app and 252 independent Python verifier
+- **Tests:** 160 engine, 495 Forge app and 252 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
