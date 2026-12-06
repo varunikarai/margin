@@ -9,20 +9,38 @@
  * It is shown, never enforced: the engine and the gate decide, and a real
  * change of service can move a value this far.
  *
- * Only fields measured from zero are compared. Gauge pressures (barg) and
- * °C have an offset, so a correct value near zero would look "ten times
- * smaller" than the design value.
+ * Fields measured from zero are compared both ways. Gauge pressures (barg)
+ * are compared upward only, against a design value of at least 1 barg: a
+ * correct gauge value can sit near zero, but one ten times above the record
+ * is most likely psi (E-101's design pressure typed as 145 passes C3 and
+ * leaves the change allowed). °C is not compared: an offset scale both ways.
  */
 
 const RATIO_FIELDS = new Set(["densityMaxKgM3", "impellerDiameterMm", "speedRpm", "shutoffHeadM"]);
+const GAUGE_FIELDS = new Set([
+  "suctionPressureMaxBarg",
+  "operatingPressureMaxBarg",
+  "alarmHighBarg",
+  "tripHighHighBarg",
+  "designPressureBarg",
+  "setPressureBarg",
+  "blockedInPressureBarg",
+]);
+const PSI_PER_BAR = 14.5038;
+
+function gaugeWarning(text: string, t: number, c: number, current: string): string | null {
+  if (c < 1 || t / c < 10) return null;
+  return `Check the unit: ${text} barg is ten times or more above the design value (${current}). If it is in psi, ${text} psig is about ${(t / PSI_PER_BAR).toFixed(1)} barg.`;
+}
 
 export function magnitudeWarning(key: string, typed: string | undefined, current: string | undefined): string | null {
-  if (!RATIO_FIELDS.has(key)) return null;
+  if (!RATIO_FIELDS.has(key) && !GAUGE_FIELDS.has(key)) return null;
   const text = (typed ?? "").trim();
   if (text === "") return null;
   const t = Number(text);
   const c = Number.parseFloat(current ?? "");
   if (!Number.isFinite(t) || !Number.isFinite(c) || t <= 0 || c <= 0) return null;
+  if (GAUGE_FIELDS.has(key)) return gaugeWarning(text, t, c, current ?? "");
   const ratio = t / c;
   if (ratio > 0.1 && ratio < 10) return null;
   if (key === "densityMaxKgM3" && t < 10) {
