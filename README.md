@@ -52,7 +52,7 @@ Screenshots from the development site, 2026-12-05.
   records a decision: removed, or extended through a new review.
 - **Panel:** the verdict on every MOC work item, a gauge for each limit with a one-line
   explanation of barg, pump shutoff pressure and design pressure, what to do next, a form to
-  propose a change (pump, setpoints, or a line that can now be closed in; a value ten times off its design value gets "Check the unit" under it), the verdict history, and "show the maths": for each check the arithmetic, the
+  propose a change (pump, setpoints, or a line that can now be closed in; a value ten times off its design value gets "Check the unit" under it, and so does a suction or closed-in pressure a tenth of it), the verdict history, and "show the maths": for each check the arithmetic, the
   formula and its version, every input the check read with its unit, source and reference (old
   and new values, the expiry and evaluation time, the relief scenarios; g marked as a constant,
   not as entered), the results and what the formula rests on, enough to redo it by hand. The panel, its collapsed glance, the plant
@@ -70,9 +70,10 @@ Screenshots from the development site, 2026-12-05.
   CSV (one row per value, checked line by line, all or nothing; a value no
   field can take, such as a negative flow or a pressure below absolute zero,
   a misspelt field a check reads, such as `alarmhigh`, or a pressure in bare
-  bar or psi, which does not say gauge or absolute, is refused with its line)
+  bar or psi, which does not say gauge or absolute, or two tags that differ
+  only in letter case, is refused with its line)
   into a Forge SQL register; before import it lists any value that would move ten times or
-  more (a specific gravity entered as kg/m3, psi as barg), and any alarm, trip, relief
+  more (a specific gravity entered as kg/m3, psi as barg, MPa as barg on a suction), and any alarm, trip, relief
   valve or other value a check reads that the import would leave out. The demo plant ships in the same format.
 - **Equipment history:** under the verdict, the panel shows the equipment's
   past incidents, other changes and its datasheet page, read from the

@@ -1,8 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../backend/jira.ts", () => ({ readChangeProperty: vi.fn(), writeChangeProperty: vi.fn() }));
+const h = vi.hoisted(() => ({
+  JiraError: class JiraError extends Error {
+    constructor(
+      message: string,
+      readonly status: number,
+    ) {
+      super(message);
+    }
+  },
+}));
+
+// The panel also reads the package link and the C4 clock (app properties) and stores a
+// verdict record. Without these, each test passed through the "could not store / could
+// not read" paths and printed `No "JiraError" export is defined on the mock`.
+vi.mock("../backend/jira.ts", () => ({
+  JiraError: h.JiraError,
+  readChangeProperty: vi.fn(),
+  writeChangeProperty: vi.fn(),
+  jiraJson: vi.fn(async () => {
+    throw new h.JiraError("not found", 404);
+  }),
+}));
+vi.mock("../backend/store.ts", () => ({ listRecords: vi.fn(async () => []), saveRecord: vi.fn(), getPackageRef: vi.fn(async () => undefined) }));
 
 import { readChangeProperty, writeChangeProperty } from "../backend/jira.ts";
+import { saveRecord } from "../backend/store.ts";
 import { PROPOSAL_FIELDS, buildChange, equipmentOptions, fieldsNotFor, proposalFromChange } from "../backend/core/proposal.ts";
 import { ChangeDataError, parseChange } from "../backend/core/change.ts";
 import { checkRaw } from "../backend/core/run.ts";
@@ -16,6 +39,7 @@ const write = vi.mocked(writeChangeProperty);
 beforeEach(() => {
   read.mockReset();
   write.mockReset();
+  vi.mocked(saveRecord).mockReset();
 });
 
 describe("buildChange", () => {
@@ -81,6 +105,9 @@ describe("panel resolvers", () => {
   it("saves a valid change as the user and returns its verdict", async () => {
     const r = await saveChange("MOC-20", { assetTag: "P-101", impellerDiameterMm: "250" });
     expect("assessment" in r && r.assessment?.status).toBe("BLOCK");
+    // The verdict record is stored, not skipped on an error.
+    expect(saveRecord).toHaveBeenCalledTimes(1);
+    expect(r).not.toHaveProperty("recordError");
     expect(write).toHaveBeenCalledWith(
       "MOC-20",
       { assetTag: "P-101", type: "permanent", newSpec: { impellerDiameter: { value: 250, unit: "mm", source: "USER" } } },
