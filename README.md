@@ -82,7 +82,7 @@ Screenshots from the development site, 2026-12-05.
   `explain_verdict`, `draft_moc_package`) that pass on the engine's verdict
   unchanged. A Rovo Studio agent built from the skill:
   [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 160 engine, 450 Forge app and 212 independent Python verifier
+- **Tests:** 160 engine, 470 Forge app and 212 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
