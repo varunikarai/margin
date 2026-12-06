@@ -87,7 +87,7 @@ Screenshots from the development site, 2026-12-05.
   unchanged; `check_change` also lists any value ten times or more off the
   record, as the form does beside the field. A Rovo Studio agent built from the skill:
   [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 166 engine, 495 Forge app and 252 independent Python verifier
+- **Tests:** 166 engine, 497 Forge app and 252 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
