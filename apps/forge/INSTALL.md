@@ -131,6 +131,12 @@ step failed (`setup: finished … failed: …` or `giving up`); uninstall and
 install again, and setup reuses the project and whatever demo items and
 records the earlier runs made.
 
+How long it takes, measured: on the development site, an uninstall and
+install (Jira and Confluence) with app 8.9.0 on 2026-12-06 queued the job in
+0.6 s and finished setup in 20.6 s, reusing the project, demo items, records
+and workflow already there. A first install on a site with none of them
+creates everything and has not been timed yet.
+
 ### The plant explorer
 
 **Apps** (top bar) → **Margin plant explorer** is one page listing every work
@@ -216,9 +222,33 @@ own Tools switch**: Connected apps lists Margin as a group with two rows. Turn
 the tools on in both. With only the Jira one on, an MCP client still gets
 "not allowed to expose its tools over the external MCP endpoint on this site".
 
-Check both again after accepting an update that adds permissions: on the dev
-site, the update that added the equipment history left both switches off
-(found 2026-12-04; tools worked again once both were turned back on).
+Check both again after accepting an update that adds permissions, and after
+an uninstall and install: on the dev site, the update that added the equipment
+history left both switches off (found 2026-12-04; tools worked again once both
+were turned back on), and so did the reinstall of 2026-12-06.
+
+### Connect an MCP client
+
+The address is `https://mcp.atlassian.com/forge/<app id>`, where the app id is
+the uuid in `manifest.yml` (`app.id`). For the app behind the installation
+link that is:
+
+```
+https://mcp.atlassian.com/forge/36fdee43-6895-4bb2-a518-7bd076fcc4b7
+```
+
+The client signs in with OAuth in the browser, as you, and you pick the site.
+In Claude Code,
+for example:
+
+```bash
+claude mcp add --transport http margin https://mcp.atlassian.com/forge/36fdee43-6895-4bb2-a518-7bd076fcc4b7
+```
+
+A copy deployed from source uses its own app id. A copy running in a Forge
+development environment shows each tool with `_development` added to its
+name. To have an agent use the tools the way Margin's Rovo skill does, give it
+[`skills/review-plant-change/SKILL.md`](skills/review-plant-change/SKILL.md).
 
 ## 5. Uninstall
 
