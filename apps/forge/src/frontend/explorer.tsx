@@ -23,7 +23,7 @@ import { approvalText, plainError, tally, utc, type Status } from "./look";
 import { Failure, Loading, StatusKey, StatusLozenge } from "./parts";
 
 type Filter = "all" | "open" | "refused" | "overdue";
-type Approval = "approved" | "edited" | "not-approved" | "unknown";
+type Approval = "approved" | "edited" | "plant-changed" | "not-approved" | "unknown";
 
 interface Row {
   key: string;
@@ -62,6 +62,7 @@ const FILTER_LABEL: Record<Filter, string> = {
 const APPROVAL: Record<Approval, { text: string; appearance: "success" | "removed" | "default" | "moved" }> = {
   approved: { text: "Approved", appearance: "success" },
   edited: { text: "Edited after approval", appearance: "removed" },
+  "plant-changed": { text: "Approved on older plant data", appearance: "moved" },
   "not-approved": { text: "Not approved", appearance: "default" },
   unknown: { text: "History unreadable", appearance: "moved" },
 };
