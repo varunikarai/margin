@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { hashOf } from "../backend/core/history.ts";
 import { loadPlant } from "../backend/core/plant.ts";
 import { units } from "@margin/engine";
-import { FIELD_KINDS, REGISTER_COLUMNS, diffRegister, parseCsv, readRegister, writeRegister } from "../backend/core/registerCsv.ts";
+import { FIELD_KINDS, MAX_SUSPECTS, REGISTER_COLUMNS, diffRegister, parseCsv, readRegister, unitSuspects, writeRegister } from "../backend/core/registerCsv.ts";
 
 const HEADER = REGISTER_COLUMNS.join(",");
 const csv = (...rows: string[]) => [HEADER, ...rows].join("\n");
@@ -136,5 +136,60 @@ describe("diffRegister", () => {
     expect(d.removed).toEqual(["P-102"]);
     expect(d.changed).toEqual(["E-101"]);
     expect(d.unchanged).toBe(plant.length - 2);
+  });
+});
+
+describe("unitSuspects: values an import would move ten times or more", () => {
+  const plant = () => loadPlant();
+  const edit = (tag: string, field: string, value: number, unit: string) =>
+    plant().map((e) => (e.tag === tag ? { ...e, design: { ...e.design, [field]: { ...e.design[field]!, value, unit } } } : e));
+
+  it("names a specific gravity entered as kg/m3 and a design pressure entered in psi", () => {
+    expect(unitSuspects(plant(), edit("P-101", "densityMax", 0.85, "kg/m3"))).toEqual([
+      "P-101.densityMax: 850 kg/m3 → 0.85 kg/m3, about 1000 times smaller",
+    ]);
+    expect(unitSuspects(plant(), edit("E-101", "designPressure", 145, "barg"))[0]).toMatch(
+      /^E-101\.designPressure: 10 barg → 145 barg, about 13 times larger$/,
+    );
+  });
+
+  it("stays quiet on real changes, restated units and offset scales", () => {
+    expect(unitSuspects(plant(), plant())).toEqual([]);
+    expect(unitSuspects(plant(), edit("E-101", "designPressure", 16, "barg"))).toEqual([]);
+    // 10 barg restated in psig is the same pressure.
+    expect(unitSuspects(plant(), edit("E-101", "designPressure", 145.04, "psig"))).toEqual([]);
+    // A gauge value near zero is not ten times off in absolute terms.
+    expect(unitSuspects(plant(), edit("P-101", "suctionPressureMax", 0.1, "barg"))).toEqual([]);
+    // °C compared in kelvin: 30 → 300 °C is under two times.
+    expect(unitSuspects(plant(), edit("L-101", "maxTemperature", 300, "degC"))).toEqual([]);
+  });
+
+  it("ignores added items, yes/no fields and values it cannot convert", () => {
+    const next = [...plant(), { tag: "NEW-1", kind: "vessel" as const, design: {} }];
+    expect(unitSuspects(plant(), next)).toEqual([]);
+    const flipped = plant().map((e) => (e.tag === "L-101" ? { ...e, design: { ...e.design, canBeBlockedIn: true } } : e));
+    expect(unitSuspects(plant(), flipped as never)).toEqual([]);
+    expect(unitSuspects(plant(), edit("P-101", "densityMax", 0.85, "not-a-unit"))).toEqual([]);
+  });
+
+  it("stops at MAX_SUSPECTS lines", () => {
+    const tenfold = plant().map((e) => ({
+      ...e,
+      design: Object.fromEntries(
+        Object.entries(e.design).map(([k, m]) =>
+          m && typeof m === "object" && typeof (m as { value: unknown }).value === "number"
+            ? [k, { ...(m as object), value: (m as { value: number }).value * 1000 }]
+            : [k, m],
+        ),
+      ),
+    }));
+    expect(unitSuspects(plant(), tenfold as never).length).toBeLessThanOrEqual(MAX_SUSPECTS);
+  });
+
+  it("is shown in the admin page's check result before import", () => {
+    const back = readFileSync(new URL("../backend/register.ts", import.meta.url), "utf8");
+    expect(back).toContain("suspect: now.error ? [] : unitSuspects(now.items, r.items)");
+    const front = readFileSync(new URL("../src/frontend/register.tsx", import.meta.url), "utf8");
+    expect(front).toContain("check the unit before importing");
   });
 });
