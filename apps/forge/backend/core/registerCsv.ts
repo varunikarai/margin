@@ -101,6 +101,15 @@ export interface RegisterRead {
 const AMBIGUOUS_PRESSURE: Readonly<Record<string, string>> = { bar: "barg or bara", psi: "psig or psia" };
 
 /**
+ * The units a field accepts, for the message when a row's unit is unknown:
+ * a plant export writes "°C", "bar(g)" or "BARG", and the refusal should say
+ * what to write instead.
+ */
+function unitsFor(kind: Kind): string[] {
+  return units.knownUnits().filter((u) => units.sameDim(units.q(1, u).dim, kind.dim) && !(kind.floor === "pressure" && u in AMBIGUOUS_PRESSURE));
+}
+
+/**
  * A field kept as given is never read by a check, so a misspelt one is lost
  * quietly: `alarmhigh` for `alarmHigh` leaves V-201 with no alarm on record,
  * C3 takes it as absent, and an alarm above the trip passes. A name that
@@ -264,7 +273,8 @@ export function readRegister(text: string): RegisterRead {
     try {
       quantity = units.q(Number(value), unit);
     } catch (err) {
-      return fail(line, `${tag}.${field}: ${(err as Error).message}`);
+      const hint = want ? ` (use ${unitsFor(want).join(", ")})` : "";
+      return fail(line, `${tag}.${field}: ${(err as Error).message}${hint}`);
     }
     if (want && !units.sameDim(quantity.dim, want.dim)) {
       return fail(line, `${tag}.${field}: "${unit}" is not a ${want.name} unit (use one such as ${want.example})`);
