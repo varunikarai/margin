@@ -347,7 +347,7 @@ function Register() {
                 <Strong>Import is off:</Strong> this install reads the bundled demo plant. The counts above are what an import would change.
               </Text>
             )}
-            {result.canImport && <Text>Items approved before an import show "plant changed since approval" in their panel.</Text>}
+            {result.canImport && <Text>Items approved before an import show "Plant data changed since approval" in their panel, and "Approved on older plant data" in the plant explorer.</Text>}
           </Stack>
         </SectionMessage>
       )}
