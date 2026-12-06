@@ -52,7 +52,7 @@ Screenshots from the development site, 2026-12-05.
   records a decision: removed, or extended through a new review.
 - **Panel:** the verdict on every MOC work item, a gauge for each limit with a one-line
   explanation of barg, pump shutoff pressure and design pressure, what to do next, a form to
-  propose a change (pump, setpoints, or a line that can now be closed in; a value ten times off its design value gets "Check the unit" under it, and so does a suction or closed-in pressure a tenth of it), the verdict history, and "show the maths": for each check the arithmetic, the
+  propose a change (pump, setpoints, or a line that can now be closed in; a value ten times off its design value gets "Check the unit" under it, and so does a suction or closed-in pressure a tenth of it; a value it cannot read as a number, such as `9,5` or `260 mm`, is named before it is saved), the verdict history, and "show the maths": for each check the arithmetic, the
   formula and its version, every input with its unit, source and reference, the results and what
   the formula rests on, enough to redo it by hand. The panel, its collapsed glance, the plant
   explorer and the register page use the same four status lozenges (BLOCK, NEEDS_DATA, NEEDS_MOC,
@@ -95,7 +95,7 @@ Screenshots from the development site, 2026-12-05.
   is a near miss of a field (`densityKgM3`) rather than checking without it, or a
   permanent change given only as a description. A Rovo Studio agent built from the skill:
   [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 160 engine, 529 Forge app and 252 independent Python verifier
+- **Tests:** 160 engine, 530 Forge app and 252 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
