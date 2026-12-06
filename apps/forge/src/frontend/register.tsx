@@ -249,7 +249,8 @@ function Register() {
         <Loading text="Reading the register in use..." />
       )}
       <Heading size="small">Check and import a register</Heading>
-      <TextArea name="csv" placeholder="tag,kind,name,field,value,unit,source,ref" value={csv} onChange={(e) => setCsv(e.target.value)} />
+      {/* Uncontrolled (defaultValue): a controlled UI Kit field round-trips every keystroke through the bridge and drops characters when typing fast. */}
+      <TextArea name="csv" placeholder="tag,kind,name,field,value,unit,source,ref" defaultValue="" onChange={(e) => setCsv(e.target.value)} />
       <ButtonGroup>
         <LoadingButton appearance="primary" isLoading={busy === "check"} isDisabled={!csv.trim()} onClick={check}>
           Check
