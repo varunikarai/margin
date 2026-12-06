@@ -95,6 +95,23 @@ describe("explorer rows", () => {
     expect(r.approval).toBe("edited");
   });
 
+  it("says an approval was made on older plant data when the register changed under it", () => {
+    const raw = change("change-2");
+    const rec = approvedRecord("MOC-2", raw);
+    // A register import lowers E-102 from 16 to 10 barg: P-102 at 260 mm (10.80 barg) now checks BLOCK.
+    const imported = plant.map((e) =>
+      e.tag === "E-102" ? { ...e, design: { ...e.design, designPressure: { value: 10, unit: "barg", source: "DATASHEET" as const } } } : e,
+    );
+    const now = checkRaw("MOC-2", raw, imported, NOW);
+    expect(now.status).toBe("BLOCK");
+    const r = explorerRow(issue("MOC-2"), raw, now, approvalState([rec], changeHash(raw), hashOf(imported)));
+    expect(r).toMatchObject({ approval: "plant-changed", approvedAt: rec.at, refused: true });
+    // An edit after approval still reads as edited, as on the panel.
+    const edited = { ...raw, newSpec: { impellerDiameter: { value: 262, unit: "mm" } } };
+    const e = explorerRow(issue("MOC-2"), edited, checkRaw("MOC-2", edited, imported, NOW), approvalState([rec], changeHash(edited), hashOf(imported)));
+    expect(e.approval).toBe("edited");
+  });
+
   it("filters and counts", () => {
     const rows = [
       explorerRow(issue("MOC-1"), change("change-1"), checkRaw("MOC-1", change("change-1"), plant, NOW), none),
