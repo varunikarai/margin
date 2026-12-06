@@ -61,6 +61,7 @@ interface Check {
   errors: RegisterError[];
   count?: number;
   diff?: Diff;
+  suspect?: string[];
   currentError?: string;
   canImport: boolean;
 }
@@ -296,6 +297,19 @@ function Register() {
               <ListItem key={i}>{`Line ${e.line}: ${e.message}`}</ListItem>
             ))}
           </List>
+        </SectionMessage>
+      )}
+      {ready && result.suspect && result.suspect.length > 0 && (
+        <SectionMessage
+          appearance="warning"
+          title={`${result.suspect.length} value${result.suspect.length === 1 ? "" : "s"} moved ten times or more: check the unit before importing`}
+        >
+          <List type="unordered">
+            {result.suspect.map((line, i) => (
+              <ListItem key={i}>{line}</ListItem>
+            ))}
+          </List>
+          <Text>A specific gravity entered as kg/m3, or psi entered as barg, would let a change through that should be refused.</Text>
         </SectionMessage>
       )}
       {ready && result.diff && (

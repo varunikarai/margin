@@ -291,3 +291,42 @@ export function diffRegister(current: Equipment[], next: Equipment[]): RegisterD
   const changed = next.filter((e) => now.has(e.tag) && now.get(e.tag) !== after.get(e.tag)).map((e) => e.tag);
   return { added, removed, changed, unchanged: next.length - added.length - changed.length };
 }
+
+/**
+ * Values an import would move ten times or more, compared in absolute SI
+ * (Pa absolute, K), so gauge and °C offsets cannot raise a false alarm and a
+ * value restated in another unit (10 barg as 145.0 psig) is not flagged. The
+ * register is the design basis every check reads: a density of 0.85 kg/m3
+ * for 850, or a design pressure of 145 barg for 10, would quietly turn a
+ * BLOCK into an allowed change. Shown before import, never enforced.
+ */
+export const MAX_SUSPECTS = 20;
+
+export function unitSuspects(current: Equipment[], next: Equipment[]): string[] {
+  const out: string[] = [];
+  const now = new Map(current.map((e) => [e.tag, e]));
+  for (const e of next) {
+    const before = now.get(e.tag);
+    if (!before) continue;
+    for (const [field, raw] of Object.entries(e.design)) {
+      const a = before.design[field];
+      const b = raw as Measured | undefined;
+      if (!a || !b || typeof a !== "object" || typeof b !== "object") continue;
+      let qa: units.Quantity;
+      let qb: units.Quantity;
+      try {
+        qa = units.q(a.value, a.unit);
+        qb = units.q(b.value, b.unit);
+      } catch {
+        continue;
+      }
+      if (!units.sameDim(qa.dim, qb.dim) || qa.si <= 0 || qb.si <= 0) continue;
+      const ratio = qb.si / qa.si;
+      if (ratio > 0.1 && ratio < 10) continue;
+      const how = ratio >= 10 ? `about ${Math.round(ratio)} times larger` : `about ${Math.round(1 / ratio)} times smaller`;
+      out.push(`${e.tag}.${field}: ${a.value} ${a.unit} → ${b.value} ${b.unit}, ${how}`);
+      if (out.length >= MAX_SUSPECTS) return out;
+    }
+  }
+  return out;
+}
