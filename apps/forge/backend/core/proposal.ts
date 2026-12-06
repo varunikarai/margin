@@ -182,12 +182,31 @@ export function unitSuspectsForChange(change: Record<string, unknown>, plant: Eq
   return unitSuspects([item], [next]);
 }
 
+const shownUnit = (u: string) => (u === "degC" ? "°C" : u);
+
+/**
+ * A recorded value as the form's helper shows it, in the form's unit first:
+ * "10 barg", or "9.9974 barg (145 psig on record)" for a register kept in
+ * psig. The ten-times unit warning reads the leading number, so it compares
+ * like with like; shown in the recorded unit, a correct 1.5 barg against a
+ * suction recorded as 21.8 psig read as "a tenth of the design value".
+ */
+function currentText(m: Measured, formUnit: string): string {
+  if (m.unit === formUnit) return `${m.value} ${shownUnit(m.unit)}`;
+  try {
+    const v = Number(units.to(units.q(m.value, m.unit), formUnit).toPrecision(6));
+    return `${v} ${shownUnit(formUnit)} (${m.value} ${shownUnit(m.unit)} on record)`;
+  } catch {
+    return `${m.value} ${shownUnit(m.unit)}`;
+  }
+}
+
 export function equipmentOptions(plant: Equipment[]): EquipmentOption[] {
   return plant.map((e) => {
     const current: Record<string, string> = {};
     for (const f of PROPOSAL_FIELDS) {
       const m = e.design[f.field];
-      if (m) current[f.key] = `${m.value} ${m.unit === "degC" ? "°C" : m.unit}`;
+      if (m) current[f.key] = currentText(m, f.unit);
     }
     const b = e.design[BLOCKABLE_FIELD.field] as unknown;
     if (typeof b === "boolean") current[BLOCKABLE_FIELD.key] = b ? "yes" : "no";
