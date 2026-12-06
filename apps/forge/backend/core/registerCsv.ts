@@ -397,3 +397,31 @@ export function unitSuspects(current: Equipment[], next: Equipment[]): string[] 
   }
   return out;
 }
+
+/**
+ * Values on record that an import would drop from an item it keeps: a field a
+ * check reads, the relief valve named in the relief basis, or a downstream
+ * item. A check takes a missing alarm, trip or operating limit as absent (C3)
+ * and compares no relief valve the record does not name (C3, C5), so a row
+ * left out of an export quietly weakens the checks; the diff alone says only
+ * "Changed: V-201". Shown before import, never enforced: removing a layer can
+ * be a real change.
+ */
+export function droppedValues(current: Equipment[], next: Equipment[]): string[] {
+  const out: string[] = [];
+  const after = new Map(next.map((e) => [e.tag, e]));
+  const shown = (v: unknown) => (typeof v === "object" && v !== null && "value" in v ? `${(v as Measured).value} ${(v as Measured).unit}` : String(v));
+  for (const e of current) {
+    const n = after.get(e.tag);
+    if (!n) continue;
+    for (const [field, v] of Object.entries(e.design)) {
+      if (Object.hasOwn(FIELD_KINDS, field) && !Object.hasOwn(n.design, field)) out.push(`${e.tag}.${field}: ${shown(v)} on record, not in the import`);
+    }
+    if (e.reliefBasis?.psvTag && !n.reliefBasis?.psvTag) out.push(`${e.tag}.reliefBasis.psvTag: ${e.reliefBasis.psvTag} on record, not in the import`);
+    for (const t of e.downstream ?? []) {
+      if (!(n.downstream ?? []).includes(t)) out.push(`${e.tag}.downstream: ${t} on record, not in the import`);
+    }
+    if (out.length >= MAX_SUSPECTS) return out.slice(0, MAX_SUSPECTS);
+  }
+  return out;
+}

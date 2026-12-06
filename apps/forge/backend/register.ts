@@ -13,7 +13,7 @@
 import { route } from "@forge/api";
 import Resolver from "@forge/resolver";
 import type { Equipment } from "@margin/engine";
-import { type RegisterDiff, type RegisterError, diffRegister, readRegister, unitSuspects, writeRegister } from "./core/registerCsv.ts";
+import { type RegisterDiff, type RegisterError, diffRegister, droppedValues, readRegister, unitSuspects, writeRegister } from "./core/registerCsv.ts";
 import { hashOf } from "./core/history.ts";
 import { jiraJson } from "./jira.ts";
 import { RegisterUnavailableError, type RegisterState, getPlant, plantSource, registerState, replacePlant } from "./plantSource.ts";
@@ -39,6 +39,8 @@ export interface RegisterCheck {
   diff?: RegisterDiff;
   /** Values moved ten times or more against the register in use: likely the wrong unit. */
   suspect?: string[];
+  /** Values on record that the import would drop from an item it keeps (a limit, the relief valve, a downstream item). */
+  dropped?: string[];
   currentError?: string;
   canImport: boolean;
 }
@@ -90,6 +92,7 @@ export async function checkRegister(csv: unknown): Promise<RegisterCheck & { ite
     count: r.items.length,
     diff: diffRegister(now.items, r.items),
     suspect: now.error ? [] : unitSuspects(now.items, r.items),
+    dropped: now.error ? [] : droppedValues(now.items, r.items),
     currentError: now.error,
     canImport,
     items: r.items,
