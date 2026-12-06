@@ -21,6 +21,7 @@ import { kvs, Sort } from "@forge/kvs";
 import type { Equipment } from "@margin/engine";
 import { getJson, hasKey, listKeys, putJson } from "./appStore.ts";
 import type { VerdictRecord } from "./core/history.ts";
+import type { Stopwatch } from "./timing.ts";
 
 const RUN = "margin.run.";
 const PLANT = "margin.plant.";
@@ -46,11 +47,12 @@ export async function saveRecord(rec: VerdictRecord, plant: Equipment[]): Promis
 }
 
 /** The newest records for a work item, newest first. */
-export async function listRecords(issueKey: string, limit = 50): Promise<VerdictRecord[]> {
-  const keys = (await listKeys(runPrefix(issueKey))).sort().reverse().slice(0, limit);
+export async function listRecords(issueKey: string, limit = 50, sw?: Stopwatch): Promise<VerdictRecord[]> {
+  const time = <T>(label: string, p: Promise<T>) => (sw ? sw.time(label, p) : p);
+  const keys = (await time("keys", listKeys(runPrefix(issueKey)))).sort().reverse().slice(0, limit);
   const [shared, legacy] = await Promise.all([
-    Promise.all(keys.map((k) => getJson<VerdictRecord>(k))),
-    legacyRecords(issueKey, limit),
+    time("records", Promise.all(keys.map((k) => getJson<VerdictRecord>(k)))),
+    time("legacy", legacyRecords(issueKey, limit)),
   ]);
   const byId = new Map<string, VerdictRecord>();
   for (const r of [...shared, ...legacy]) if (r && !byId.has(r.id)) byId.set(r.id, r);

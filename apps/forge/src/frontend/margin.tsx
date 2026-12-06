@@ -326,16 +326,18 @@ const ChangeForm = ({
       {error ? (
         <Failure appearance="warning" title="Not saved" reason={error} next="Your entries are still here: correct them and save again." />
       ) : null}
-      <ButtonGroup>
-        <LoadingButton appearance="primary" isLoading={saving} isDisabled={equipment.length === 0} onClick={save}>
-          Save and check
-        </LoadingButton>
-        {onCancel ? (
-          <Button appearance="subtle" onClick={onCancel}>
-            Cancel
-          </Button>
-        ) : null}
-      </ButtonGroup>
+      <Inline>
+        <ButtonGroup>
+          <LoadingButton appearance="primary" isLoading={saving} isDisabled={equipment.length === 0} onClick={save}>
+            Save and check
+          </LoadingButton>
+          {onCancel ? (
+            <Button appearance="subtle" onClick={onCancel}>
+              Cancel
+            </Button>
+          ) : null}
+        </ButtonGroup>
+      </Inline>
       <Text>Leave a field blank to keep its design value. The check runs the moment you save.</Text>
     </Stack>
   );
@@ -606,19 +608,23 @@ const Verdict = ({
           <NumberHelp limits={a.limits} initiallyOpen={mode === "panel"} />
         </Stack>
       ) : null}
-      <ButtonGroup>
-        <Button appearance={edit.primary ? "primary" : "default"} onClick={onEdit}>
-          {edit.label}
-        </Button>
-        <LoadingButton appearance="subtle" isLoading={rechecking} onClick={onRecheck}>
-          Re-check
-        </LoadingButton>
-        {mode === "context" ? (
-          <Button appearance="subtle" onClick={() => setShowMaths(!showMaths)}>
-            {showMaths ? "Hide the maths" : "Show the maths"}
+      {/* In an Inline so each button keeps its own width (inside the Stack a ButtonGroup stretched "Edit change" across half the
+          wide panel); Re-check and Show the maths are default buttons, as subtle ones read as plain text. */}
+      <Inline>
+        <ButtonGroup>
+          <Button appearance={edit.primary ? "primary" : "default"} onClick={onEdit}>
+            {edit.label}
           </Button>
-        ) : null}
-      </ButtonGroup>
+          <LoadingButton appearance="default" isLoading={rechecking} onClick={onRecheck}>
+            Re-check
+          </LoadingButton>
+          {mode === "context" ? (
+            <Button appearance="default" onClick={() => setShowMaths(!showMaths)}>
+              {showMaths ? "Hide the maths" : "Show the maths"}
+            </Button>
+          ) : null}
+        </ButtonGroup>
+      </Inline>
       <MocPackage known={data.mocPackage} onWritten={onPackage} />
       {showMaths ? <Arithmetic a={a} /> : null}
     </Stack>

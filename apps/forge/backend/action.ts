@@ -13,7 +13,7 @@ import { checkIssueAndRecord, checkRaw } from "./check.ts";
 import { getPlant } from "./plantSource.ts";
 import type { Actor as Who } from "./core/history.ts";
 import { explain } from "./core/explain.ts";
-import { type ProposalInput, buildChange } from "./core/proposal.ts";
+import { type ProposalInput, buildChange, unitSuspectsForChange } from "./core/proposal.ts";
 import type { Assessment } from "./core/verdict.ts";
 import { writePackage } from "./package.ts";
 
@@ -71,11 +71,25 @@ export async function checkChange(payload: CheckChangeInput & { context?: unknow
   const issueKey = typeof payload.issueKey === "string" ? payload.issueKey.trim() : "";
   try {
     // By key, the run is about a work item, so it goes into that item's history.
-    const a = issueKey
-      ? (await checkIssueAndRecord(issueKey, "user", { surface: "check_change", who: caller(payload, context) })).assessment
-      : checkRaw("proposed change", changeFromInputs(payload), await getPlant());
-    console.log(`check_change ${issueKey || payload.assetTag}: ${a.status}`);
-    return toolOutput(a);
+    if (issueKey) {
+      const a = (await checkIssueAndRecord(issueKey, "user", { surface: "check_change", who: caller(payload, context) })).assessment;
+      console.log(`check_change ${issueKey}: ${a.status}`);
+      return toolOutput(a);
+    }
+    const proposed = changeFromInputs(payload);
+    const plant = await getPlant();
+    const a = checkRaw("proposed change", proposed, plant);
+    console.log(`check_change ${payload.assetTag}: ${a.status}`);
+    const suspects = unitSuspectsForChange(proposed, plant);
+    if (!suspects.length) return toolOutput(a);
+    // The panel form shows the same warning beside the field; an agent has no form.
+    return {
+      ...toolOutput(a),
+      unitCheck: {
+        values: suspects,
+        instructions: "Before the verdict, tell the user each of these values is ten times or more away from the design record and may be in the wrong unit (for example a specific gravity typed as kg/m3, or psi as barg). The verdict was computed with the values as given.",
+      },
+    };
   } catch (err) {
     console.error(`check_change failed: ${err instanceof Error ? err.stack : String(err)}`);
     return { verdict: "ERROR", error: err instanceof Error ? err.message : String(err), allowedOnApproval: false };

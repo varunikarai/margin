@@ -9,17 +9,24 @@ Forge and stores nothing outside Atlassian.
 ## 1. Install
 
 **From the installation link** (the link given with the Codegeist submission):
-open it signed in as a site admin, pick your site, review the permissions and
-choose **Get it now**.
+open it signed in as a site admin, pick your site and Jira, review the
+permissions and choose **Get it now**. If the installation page also offers
+**Confluence**, install it there on the same site as well (open the link again
+and pick Confluence): setup writes the equipment datasheets to Confluence, and
+the MOC package is a Confluence page. Then give setup a minute or two (see
+section 2) and, for the MCP tools, turn them on (section 4).
 
-**From source**, if you have the Forge CLI (Node 22.23.4+ or 24.22.1+) and want
-to run your own copy:
+**From source**, to run your own copy. You need Node 22.23.4+ or 24.22.1+, the
+Forge CLI and a Forge login (an Atlassian API token from
+id.atlassian.com/manage-profile/security/api-tokens):
 
 ```bash
+npm install -g @forge/cli
+forge login               # email and API token
 git clone https://github.com/varunikarai/margin.git && cd margin
 npm ci
 cd apps/forge
-forge register            # gives your copy its own app id in manifest.yml
+forge register            # asks for a name, a Developer Space and the terms; writes your own app id into manifest.yml
 npm run deploy            # build, then forge deploy to development
 forge install --site <your-site>.atlassian.net --product jira -e development
 forge install --site <your-site>.atlassian.net --product confluence -e development
@@ -238,12 +245,23 @@ https://mcp.atlassian.com/forge/36fdee43-6895-4bb2-a518-7bd076fcc4b7
 ```
 
 The client signs in with OAuth in the browser, as you, and you pick the site.
-In Claude Code,
-for example:
+In Claude Code, add it from the folder you will run Claude Code in, such as
+your clone of this repository, then start Claude Code there:
 
 ```bash
+cd margin
 claude mcp add --transport http margin https://mcp.atlassian.com/forge/36fdee43-6895-4bb2-a518-7bd076fcc4b7
+claude
 ```
+
+`claude mcp add` saves the server for the folder it runs in (its default
+`local` scope): Claude Code started from another folder does not see it. Add
+`--scope user` to have it in every folder. In Claude Code, `/mcp` lists
+*margin*; choose it and **Authenticate** to sign in and pick your site. Then
+ask, for example: *Use Margin's check_change on P-101 with a 260 mm impeller
+and show the arithmetic.* Margin returns BLOCK: 10.80 barg at shutoff against
+E-101's 10.00 barg. If a tool call is refused as "not allowed to expose its
+tools", the switch above is off on one of the installations.
 
 A copy deployed from source uses its own app id. A copy running in a Forge
 development environment shows each tool with `_development` added to its

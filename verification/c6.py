@@ -1,6 +1,6 @@
 """Independent verifier for check C6: trapped-liquid thermal expansion.
 
-Written from docs/ENGINEERING-BASIS.md (C6-1.1.0) and the shared vectors only,
+Written from docs/ENGINEERING-BASIS.md (C6-1.2.1) and the shared vectors only,
 without reading the TypeScript check.
 
 A liquid-full section closed in at both ends that then warms cannot grow, so
@@ -24,7 +24,11 @@ basis's order:
     p_final at or above design (1 part in 1e9)   -> BLOCK
     otherwise                                    -> PASS
 
-A negative beta or a kappa (or bulk modulus) <= 0 is rejected as input.
+A negative beta or a kappa (or bulk modulus) <= 0 is rejected as input. So is a
+value no plant can have (C6-1.2.1): a blocked-in or design pressure below
+absolute zero (under -1.01325 barg), or a blocked-in or maximum temperature at
+or below 0 K. A temperature typed below absolute zero would read as a cooling
+and pass.
 
 Water data, checked independently against IAPWS-95 (the iapws package, at
 1 atm) on 2026-12-05: at 30 C beta = 3.034e-4 1/K and kappa = 4.477e-10 1/Pa,
@@ -42,7 +46,8 @@ test reports any disagreement:
   "spacing ignored"), as a whole scenario, not as part of a longer one.
 - "PSV on record" means the relief basis names a tag that is in the plant.
 - Invalid beta or kappa is rejected once the section can be closed in,
-  before the relief row: the first two rows decide without the numbers.
+  before the relief row: the first two rows decide without the numbers. A
+  pressure or temperature below absolute zero is rejected at the same point.
 - The result is never an estimate (the basis does not mark one).
 """
 
@@ -54,7 +59,7 @@ from typing import Any
 
 from quantities import P_ATM, si
 
-FORMULA_VERSION = "C6-1.2.0"
+FORMULA_VERSION = "C6-1.2.1"
 AT_LIMIT_REL = 1e-9
 
 INPUTS = (
@@ -131,6 +136,15 @@ def verify(vector: dict[str, Any]) -> C6Result | None:
     t_b = si(field("blockedInTemperature"))
     t_max = si(field("maxTemperature"))
     design_p = si(field("designPressure"))
+
+    # Typos, never plant data: refused once the section can be closed in, before
+    # the relief row and before any missing-data row, as the engine does (PR 77).
+    for name, x in (("blocked-in pressure", p_b), ("design pressure", design_p)):
+        if x is not None and x < 0:
+            raise Rejected(f"{name} is below absolute zero pressure")
+    for name, x in (("blocked-in temperature", t_b), ("maximum temperature", t_max)):
+        if x is not None and x <= 0:
+            raise Rejected(f"{name} is at or below absolute zero")
 
     dp = None if None in (beta, kappa, t_b, t_max) else pressure_rise(beta, kappa, t_max - t_b)
     rise = None if dp is None else dp / 1e5

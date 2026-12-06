@@ -33,3 +33,19 @@ describe("the gauge lozenge is never squeezed", () => {
     expect(row.indexOf("<Lozenge")).toBeLessThan(row.indexOf("{g.title}"));
   });
 });
+
+describe("the panel buttons keep their size", () => {
+  // Found by hand on MOC-13 in the wide panel: "Edit change" stretched to half the width,
+  // and the subtle Re-check and Show the maths read as plain text.
+  it("puts the verdict buttons in an Inline, with no subtle Re-check or Show the maths", () => {
+    const row = verdict.slice(verdict.indexOf("<Inline>\n        <ButtonGroup>"), verdict.indexOf("</ButtonGroup>"));
+    expect(row).toMatch(/Re-check/);
+    expect(row).toMatch(/Show the maths/);
+    expect(row).not.toMatch(/appearance="subtle"/);
+  });
+
+  it("puts the form's Save and check in an Inline", () => {
+    const form = src.slice(src.indexOf("const ChangeForm"), src.indexOf("const SURFACES"));
+    expect(form).toMatch(/<Inline>\s*<ButtonGroup>\s*<LoadingButton appearance="primary"/);
+  });
+});

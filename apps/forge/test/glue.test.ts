@@ -155,6 +155,24 @@ describe("check_change action / MCP tool", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it("tells an agent when a value is ten times or more off the record (the form shows this beside the field)", async () => {
+    const out = (await checkChange({ assetTag: "P-101", impellerDiameterMm: 260, densityMaxKgM3: 0.85 })) as Record<string, unknown>;
+    // The verdict is the engine's, computed with the value as given: 0.85 kg/m3 lets the headline change through.
+    expect(out).toMatchObject({ verdict: "NEEDS_MOC", allowedOnApproval: true });
+    expect(out["unitCheck"]).toEqual({
+      values: ["P-101.densityMax: 850 kg/m3 → 0.85 kg/m3, about 1000 times smaller"],
+      instructions: expect.stringContaining("may be in the wrong unit"),
+    });
+    // The declared tool inputs are the pump fields; the same lines cover any field the payload carries.
+    const psi = (await checkChange({ assetTag: "E-101", designPressureBarg: 145 })) as { unitCheck?: { values: string[] } };
+    expect(psi.unitCheck?.values[0]).toMatch(/^E-101\.designPressure: 10 barg → 145 barg, about 13 times larger$/);
+  });
+
+  it("adds no unitCheck to a plausible change", async () => {
+    expect(await checkChange({ assetTag: "P-101", impellerDiameterMm: 260 })).not.toHaveProperty("unitCheck");
+    expect(await checkChange({ assetTag: "E-101", designPressureBarg: 16 })).not.toHaveProperty("unitCheck");
+  });
+
   it("answers NEEDS_DATA when no values are given", async () => {
     expect(await checkChange({ assetTag: "P-101" })).toMatchObject({ verdict: "NEEDS_DATA", allowedOnApproval: false });
   });

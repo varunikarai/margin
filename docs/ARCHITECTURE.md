@@ -75,8 +75,10 @@ among the checks that apply (BLOCK, then NEEDS_DATA, NEEDS_MOC, PASS).
 
 ## One check, end to end
 1. The change lives on the work item as JSON in the issue property
-   `margin.change` (written by the panel form, the Rovo action or the MCP
-   tool, always through `parseChange`).
+   `margin.change`, written by the panel form as the person saving it (and
+   by setup, as the app, for the demo changes), always through
+   `parseChange`. The Rovo action and the MCP tool read it by work item key,
+   or check values given to them directly without writing anything.
 2. `check.ts` reads it, loads the plant through `getPlant()` and calls
    `checkRaw`, which returns an `Assessment`: status, whether approval may
    proceed, a headline, the limits for the gauges, and one line per check.
@@ -89,7 +91,7 @@ among the checks that apply (BLOCK, then NEEDS_DATA, NEEDS_MOC, PASS).
 ## Where data lives
 | Data | Store | Written by |
 |---|---|---|
-| Proposed change | Issue property `margin.change` (the plant explorer reads it for every item, and writes nothing) | panel form, Rovo / MCP `check_change` |
+| Proposed change | Issue property `margin.change` (the plant explorer reads it for every item, and writes nothing) | panel form (as the person saving); setup (as the app) for the demo changes. `check_change` only reads it |
 | Plant data (default) | `demo-plant/plant.json`, bundled into the app | `demo-plant/build_plant.py` |
 | Plant data (`MARGIN_PLANT_SOURCE=sql`) | Forge SQL table `equipment`, plus a register state in `@forge/kvs` (ready or importing, with the plant hash). Both are per installation, so each import is also written to the Jira app property `margin.register.current`, and the Confluence installation (where MCP tools run) checks against that copy | seeded at install; replaced from the admin page's CSV import |
 | Verdict history | Jira app properties: one per run, `margin.run.<key>.<time>.<id>`; each plant data set once under `margin.plant.<sha256>`. Older runs stay readable in the Custom Entity Store entity `verdict` | every engine run on a work item, from either installation (only the app can write it) |
