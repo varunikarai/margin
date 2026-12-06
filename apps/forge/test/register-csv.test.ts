@@ -85,6 +85,14 @@ describe("readRegister", () => {
     ["a yes/no with a unit", csv("L-1,line,,canBeBlockedIn,true,m,,"), /a yes\/no takes no unit/],
     ["a number with no source (it would read as a firm datasheet value)", csv("E-1,exchanger,,designPressure,10,barg,,"), /E-1\.designPressure: a number needs a source/],
     ["a name longer than the register keeps", csv(`E-1,exchanger,${"x".repeat(256)},designPressure,10,barg,DATASHEET,`), /name is longer than 255 characters/],
+    ["a negative pump flow (C5 would read it as within any relief valve)", csv("P-1,pump,,flowAtRelievingPressure,-250,m3/h,VENDOR,"), /P-1\.flowAtRelievingPressure: -250 m3\/h cannot be negative/],
+    ["a negative relief capacity", csv("PSV-1,psv,,ratedCapacity,-40,m3/h,DATASHEET,"), /cannot be negative/],
+    ["a negative density", csv("P-1,pump,,densityMax,-850,kg/m3,DATASHEET,"), /cannot be negative/],
+    ["a negative impeller diameter", csv("P-1,pump,,impellerDiameter,-240,mm,VENDOR,"), /cannot be negative/],
+    ["a negative bulk modulus", csv("L-1,line,,bulkModulus,-1100,MPa,DATASHEET,"), /cannot be negative/],
+    ["a pressure below absolute zero", csv("P-1,pump,,suctionPressureMax,-1.5,barg,DATASHEET,"), /-1\.5 barg is below absolute zero pressure/],
+    ["a temperature at absolute zero", csv("L-1,line,,maxTemperature,-273.15,degC,USER,"), /is at or below absolute zero/],
+    ["a temperature below absolute zero", csv("L-1,line,,maxTemperature,-300,degC,USER,"), /is at or below absolute zero/],
   ];
   for (const [what, text, msg] of bad) {
     it(`refuses ${what}, imports nothing, and says which line`, () => {
@@ -104,6 +112,18 @@ describe("readRegister", () => {
 
   it("accepts any unit of the right kind for a field a check reads", () => {
     const r = readRegister(csv("E-1,exchanger,,designPressure,150,psig,DATASHEET,", "P-1,pump,,shutoffHead,310,ft,VENDOR,"));
+    expect(r.errors).toEqual([]);
+  });
+
+  it("still accepts values a field can really take: vacuum, below 0 °C, no flow, water below 4 °C", () => {
+    const r = readRegister(
+      csv(
+        "P-1,pump,,suctionPressureMax,-0.9,barg,DATASHEET,",
+        "P-1,pump,,flowAtRelievingPressure,0,m3/h,VENDOR,shutoff below relieving pressure",
+        "L-1,line,,maxTemperature,-40,degC,USER,",
+        "L-1,line,,thermalExpansionCoeff,-6.8e-5,1/K,ESTIMATE,water at 1 °C (C6 explains it does not model this)",
+      ),
+    );
     expect(r.errors).toEqual([]);
   });
 
