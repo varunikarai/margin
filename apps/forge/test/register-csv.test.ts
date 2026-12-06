@@ -96,6 +96,10 @@ describe("readRegister", () => {
     ["a check's field in the wrong case (C3 would take the alarm as absent)", csv("V-1,vessel,,alarmhigh,12.5,barg,DATASHEET,"), /V-1: field "alarmhigh" looks like "alarmHigh"; write it exactly/],
     ["a check's field one letter off", csv("V-1,vessel,,tripHighHig,12,barg,DATASHEET,"), /looks like "tripHighHigh"/],
     ["a check's field with a letter swapped", csv("P-1,pump,,densityMux,850,kg/m3,DATASHEET,"), /looks like "densityMax"/],
+    ["a suction pressure in bar, gauge or absolute unsaid (read as absolute, 1.01 bar low if meant gauge)", csv("P-1,pump,,suctionPressureMax,1.5,bar,DATASHEET,"), /P-1\.suctionPressureMax: "bar" does not say gauge or absolute; write barg or bara/],
+    ["a design pressure in psi, gauge or absolute unsaid", csv("E-1,exchanger,,designPressure,145,psi,DATASHEET,"), /write psig or psia/],
+    ["a temperature in °C as a plant export writes it (names the units to use)", csv("L-1,line,,maxTemperature,30,°C,USER,"), /L-1\.maxTemperature: Unknown unit "°C" \(use K, degC\)/],
+    ["a gauge pressure written bar(g)", csv("P-1,pump,,suctionPressureMax,1.5,bar(g),DATASHEET,"), /Unknown unit "bar\(g\)" \(use Pa, kPa, MPa, bara, psia, barg, kPag, psig\)/],
   ];
   for (const [what, text, msg] of bad) {
     it(`refuses ${what}, imports nothing, and says which line`, () => {
@@ -115,6 +119,13 @@ describe("readRegister", () => {
 
   it("accepts any unit of the right kind for a field a check reads", () => {
     const r = readRegister(csv("E-1,exchanger,,designPressure,150,psig,DATASHEET,", "P-1,pump,,shutoffHead,310,ft,VENDOR,"));
+    expect(r.errors).toEqual([]);
+  });
+
+  it("accepts a pressure that says absolute, and bar for a property that is not a pressure level", () => {
+    const r = readRegister(
+      csv("P-1,pump,,suctionPressureMax,2.5,bara,DATASHEET,", "E-1,exchanger,,designPressure,1.1,MPa,DATASHEET,", "L-1,line,,bulkModulus,11000,bar,DATASHEET,"),
+    );
     expect(r.errors).toEqual([]);
   });
 
