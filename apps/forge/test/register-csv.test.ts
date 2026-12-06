@@ -93,6 +93,9 @@ describe("readRegister", () => {
     ["a pressure below absolute zero", csv("P-1,pump,,suctionPressureMax,-1.5,barg,DATASHEET,"), /-1\.5 barg is below absolute zero pressure/],
     ["a temperature at absolute zero", csv("L-1,line,,maxTemperature,-273.15,degC,USER,"), /is at or below absolute zero/],
     ["a temperature below absolute zero", csv("L-1,line,,maxTemperature,-300,degC,USER,"), /is at or below absolute zero/],
+    ["a check's field in the wrong case (C3 would take the alarm as absent)", csv("V-1,vessel,,alarmhigh,12.5,barg,DATASHEET,"), /V-1: field "alarmhigh" looks like "alarmHigh"; write it exactly/],
+    ["a check's field one letter off", csv("V-1,vessel,,tripHighHig,12,barg,DATASHEET,"), /looks like "tripHighHigh"/],
+    ["a check's field with a letter swapped", csv("P-1,pump,,densityMux,850,kg/m3,DATASHEET,"), /looks like "densityMax"/],
   ];
   for (const [what, text, msg] of bad) {
     it(`refuses ${what}, imports nothing, and says which line`, () => {
@@ -113,6 +116,12 @@ describe("readRegister", () => {
   it("accepts any unit of the right kind for a field a check reads", () => {
     const r = readRegister(csv("E-1,exchanger,,designPressure,150,psig,DATASHEET,", "P-1,pump,,shutoffHead,310,ft,VENDOR,"));
     expect(r.errors).toEqual([]);
+  });
+
+  it("keeps a field no check reads, when it is not a near miss of one that a check does", () => {
+    const r = readRegister(csv("PT-1,transmitter,,rangeMax,16,barg,DATASHEET,", "PT-1,transmitter,,rangeMin,0,barg,DATASHEET,", "P-1,pump,,sealPlan,53,1,USER,"));
+    expect(r.errors).toEqual([]);
+    expect(Object.keys(r.items.find((e) => e.tag === "PT-1")!.design)).toEqual(["rangeMax", "rangeMin"]);
   });
 
   it("still accepts values a field can really take: vacuum, below 0 °C, no flow, water below 4 °C", () => {
