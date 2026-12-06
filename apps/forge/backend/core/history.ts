@@ -314,12 +314,16 @@ function value(v: unknown): string {
  * ("Impeller diameter (mm)" → "Impeller diameter", the unit follows the value),
  * then the MOC package's plain name, then the key itself.
  */
-const SPEC_LABELS: Record<string, string> = {
-  ...FIELD_LABELS,
-  ...Object.fromEntries(PROPOSAL_FIELDS.map((f) => [f.field, f.label.replace(/\s*\([^)]*\)$/, "")])),
-  [BLOCKABLE_FIELD.field]: BLOCKABLE_FIELD.label,
-  notes: "Description",
-};
+let specLabels: Record<string, string> | undefined;
+// Built on first use: proposal.ts imports registerCsv.ts, which imports this file, so the
+// fields are not there yet while this module loads.
+const SPEC_LABELS = (): Record<string, string> =>
+  (specLabels ??= {
+    ...FIELD_LABELS,
+    ...Object.fromEntries(PROPOSAL_FIELDS.map((f) => [f.field, f.label.replace(/\s*\([^)]*\)$/, "")])),
+    [BLOCKABLE_FIELD.field]: BLOCKABLE_FIELD.label,
+    notes: "Description",
+  });
 
 /** The change in one line, in the form's words: "P-101 permanent: Impeller diameter 260 mm". */
 export function describeChange(raw: unknown): string {
@@ -327,5 +331,5 @@ export function describeChange(raw: unknown): string {
   const c = raw as { assetTag?: unknown; type?: unknown; expiry?: unknown; newSpec?: unknown };
   const head = `${String(c.assetTag ?? "?")} ${String(c.type ?? "permanent")}${typeof c.expiry === "string" ? ` until ${c.expiry}` : ""}`;
   const spec = c.newSpec && typeof c.newSpec === "object" ? Object.entries(c.newSpec as Record<string, unknown>) : [];
-  return spec.length ? `${head}: ${spec.map(([k, v]) => `${SPEC_LABELS[k] ?? k} ${value(v)}`).join(", ")}` : head;
+  return spec.length ? `${head}: ${spec.map(([k, v]) => `${SPEC_LABELS()[k] ?? k} ${value(v)}`).join(", ")}` : head;
 }
