@@ -362,13 +362,14 @@ const LimitGauge = ({ l, check }: { l: LimitLine; check?: { status: Status; esti
   const g = gauge(l, check);
   return (
     <Stack space="space.050">
-      <Inline space="space.100" alignBlock="center" spread="space-between">
-        <Text>
-          <Strong>{g.title}</Strong>
-        </Text>
+      {/* Lozenge first, in a row that wraps: in the narrow context panel a long title moves to the next line instead of squeezing the lozenge to "WITHIN · ESTIM...". */}
+      <Inline space="space.100" alignBlock="center" shouldWrap>
         <Lozenge appearance={g.state.appearance} isBold={g.state.appearance !== "success"}>
           {g.state.text}
         </Lozenge>
+        <Text>
+          <Strong>{g.title}</Strong>
+        </Text>
       </Inline>
       <ProgressBar value={g.fill} appearance={g.appearance} ariaLabel={g.ariaLabel} />
       <Text>{`${g.reading} · ${g.margin}`}</Text>
