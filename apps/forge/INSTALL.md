@@ -269,10 +269,11 @@ pressure on a pump), an input whose name is a near miss of a field
 (`densityKgM3` for `densityMaxKgM3`), or a permanent change given only as a
 description. It still gives the verdict when a value is ten times or more off
 the record, and adds `unitCheck` listing those values, so the client can ask
-whether the unit is right. Its declared inputs are the pump fields; for an
-alarm, trip, operating limit, design or set pressure, or a line's closed-in
-values, enter the change in the Margin panel on a work item and check it by its
-key.
+whether the unit is right. Its declared inputs are four pump fields (impeller
+diameter, speed, vendor shutoff head, worst-case suction); a client that sends
+other field names, such as `densityMaxKgM3`, is still read. For an alarm, trip,
+operating limit, design or set pressure, or a line's closed-in values, enter
+the change in the Margin panel on a work item and check it by its key.
 
 A copy deployed from source uses its own app id. A copy running in a Forge
 development environment shows each tool with `_development` added to its
