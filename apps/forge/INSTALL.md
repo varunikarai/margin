@@ -238,12 +238,23 @@ https://mcp.atlassian.com/forge/36fdee43-6895-4bb2-a518-7bd076fcc4b7
 ```
 
 The client signs in with OAuth in the browser, as you, and you pick the site.
-In Claude Code,
-for example:
+In Claude Code, add it from the folder you will run Claude Code in, such as
+your clone of this repository, then start Claude Code there:
 
 ```bash
+cd margin
 claude mcp add --transport http margin https://mcp.atlassian.com/forge/36fdee43-6895-4bb2-a518-7bd076fcc4b7
+claude
 ```
+
+`claude mcp add` saves the server for the folder it runs in (its default
+`local` scope): Claude Code started from another folder does not see it. Add
+`--scope user` to have it in every folder. In Claude Code, `/mcp` lists
+*margin*; choose it and **Authenticate** to sign in and pick your site. Then
+ask, for example: *Use Margin's check_change on P-101 with a 260 mm impeller
+and show the arithmetic.* Margin returns BLOCK: 10.80 barg at shutoff against
+E-101's 10.00 barg. If a tool call is refused as "not allowed to expose its
+tools", the switch above is off on one of the installations.
 
 A copy deployed from source uses its own app id. A copy running in a Forge
 development environment shows each tool with `_development` added to its
