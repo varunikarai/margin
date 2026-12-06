@@ -30,6 +30,7 @@ import { PROPOSAL_FIELDS, buildChange, equipmentOptions, fieldsNotFor, overStore
 import { ChangeDataError, parseChange } from "../backend/core/change.ts";
 import { checkRaw } from "../backend/core/run.ts";
 import { readFileSync } from "node:fs";
+import { magnitudeWarning } from "../src/frontend/magnitude.ts";
 import { loadPlant } from "../backend/core/plant.ts";
 import { getPanel, saveChange } from "../backend/resolvers.ts";
 
@@ -130,6 +131,18 @@ describe("equipmentOptions", () => {
     expect(p101.label).toBe("P-101 · Feed pump P-101");
     expect(p101.current).toMatchObject({ impellerDiameterMm: "240 mm", speedRpm: "2950 rpm", shutoffHeadM: "95 m" });
     expect(opts.map((o) => o.tag)).toEqual(loadPlant().map((e) => e.tag));
+  });
+
+  it("shows a value recorded in another unit in the form's unit first, so the unit warning compares like with like", () => {
+    const plant = loadPlant().map((e) =>
+      e.tag === "P-101" ? { ...e, design: { ...e.design, suctionPressureMax: { value: 21.8, unit: "psig", source: "DATASHEET" as const }, impellerDiameter: { value: 9.449, unit: "in", source: "DATASHEET" as const } } } : e,
+    );
+    const p101 = equipmentOptions(plant).find((o) => o.tag === "P-101")!;
+    expect(p101.current["suctionPressureMaxBarg"]).toBe("1.50306 barg (21.8 psig on record)");
+    expect(p101.current["impellerDiameterMm"]).toBe("240.005 mm (9.449 in on record)");
+    // A correct 1.5 barg is not "a tenth of the design value"; 0.15 still is.
+    expect(magnitudeWarning("suctionPressureMaxBarg", "1.5", p101.current["suctionPressureMaxBarg"])).toBeNull();
+    expect(magnitudeWarning("suctionPressureMaxBarg", "0.15", p101.current["suctionPressureMaxBarg"])).toContain("MPa");
   });
 });
 
