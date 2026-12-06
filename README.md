@@ -91,9 +91,15 @@ Screenshots from the development site, 2026-12-05.
 npm ci
 npm test                       # engine + Forge app
 npm run typecheck
+python3 -m venv .venv && . .venv/bin/activate
 pip install -r verification/requirements.txt
 pytest -q verification         # independent Python verifiers
 ```
+
+Node 22 or newer (`.nvmrc`) and Python 3.12 or newer. The virtual environment
+keeps the verifiers' packages out of the system Python, which on macOS and
+recent Linux refuses a plain `pip install`. Run `npm ci` before `pytest`: the
+differential tests call the engine through Node and are skipped without it.
 
 ## The checks
 | | Check | Question it answers |
