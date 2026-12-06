@@ -12,5 +12,18 @@ its verifier before it is merged.
 |---|---|---|
 | `c1-rik.json` | C1 replacement in kind | 7 |
 | `c2-shutoff.json` | C2 pump shutoff pressure | 11 |
+| `c3-setpoints.json` | C3 setpoint ordering | 13 |
 | `c4-clock.json` | C4 temporary-change clock | 6 |
 | `c5-relief.json` | C5 relief basis | 9 |
+| `c6-thermal.json` | C6 trapped-liquid thermal expansion | 10 |
+
+Count them again (the table is updated by hand when a vector is added):
+
+```bash
+for f in test-vectors/*.json; do node -e "console.log('$f', require('./$f').vectors.length)"; done
+```
+
+Both sides run every file: `npx vitest run` in `packages/engine` (the
+`*-vectors.test.ts` files) and `pytest -q verification` (the
+`test_c*_vectors.py` files, after `test_vector_files.py` checks the shape of
+every file).
