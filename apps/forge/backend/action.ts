@@ -13,7 +13,7 @@ import { checkIssueAndRecord, checkRaw } from "./check.ts";
 import { getPlant } from "./plantSource.ts";
 import type { Actor as Who } from "./core/history.ts";
 import { explain } from "./core/explain.ts";
-import { type ProposalInput, buildChange, unitSuspectsForChange } from "./core/proposal.ts";
+import { type ProposalInput, buildChange, fieldsNotFor, unitSuspectsForChange } from "./core/proposal.ts";
 import type { Assessment } from "./core/verdict.ts";
 import { writePackage } from "./package.ts";
 
@@ -76,8 +76,16 @@ export async function checkChange(payload: CheckChangeInput & { context?: unknow
       console.log(`check_change ${issueKey}: ${a.status}`);
       return toolOutput(a);
     }
-    const proposed = changeFromInputs(payload);
     const plant = await getPlant();
+    // The panel save refuses a field the equipment does not have; so does the tool, rather
+    // than checking the rest and leaving the caller to think that value was checked too.
+    const tag = typeof payload.assetTag === "string" ? payload.assetTag.trim() : "";
+    const item = plant.find((e) => e.tag === tag);
+    const wrong = item ? fieldsNotFor(payload, item.kind) : [];
+    if (item && wrong.length > 0) {
+      return { verdict: "ERROR", error: `${wrong.join(", ")}: not a field of ${item.tag} (a ${item.kind}). Check again without it, or name the equipment it belongs to.`, allowedOnApproval: false };
+    }
+    const proposed = changeFromInputs(payload);
     const a = checkRaw("proposed change", proposed, plant);
     console.log(`check_change ${payload.assetTag}: ${a.status}`);
     const suspects = unitSuspectsForChange(proposed, plant);

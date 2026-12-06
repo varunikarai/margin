@@ -173,6 +173,16 @@ describe("check_change action / MCP tool", () => {
     expect(await checkChange({ assetTag: "E-101", designPressureBarg: 16 })).not.toHaveProperty("unitCheck");
   });
 
+  it("refuses a field the equipment does not have, as the panel save does, instead of checking only the rest", async () => {
+    expect(await checkChange({ assetTag: "P-101", impellerDiameterMm: 260, setPressureBarg: 50 })).toEqual({
+      verdict: "ERROR",
+      error: "Relief valve set pressure (barg): not a field of P-101 (a pump). Check again without it, or name the equipment it belongs to.",
+      allowedOnApproval: false,
+    });
+    expect(await checkChange({ assetTag: "E-101", densityMaxKgM3: 850 })).toMatchObject({ verdict: "ERROR", allowedOnApproval: false });
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("answers NEEDS_DATA when no values are given", async () => {
     expect(await checkChange({ assetTag: "P-101" })).toMatchObject({ verdict: "NEEDS_DATA", allowedOnApproval: false });
   });
