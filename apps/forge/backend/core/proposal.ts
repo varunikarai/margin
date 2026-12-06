@@ -134,11 +134,20 @@ export function buildChange(input: ProposalInput): Record<string, unknown> {
   }
   const blockable = yesNo(input.canBeBlockedIn);
   if (blockable !== undefined) newSpec[BLOCKABLE_FIELD.field] = blockable;
+  const type = blank(input.changeType) ? "permanent" : input.changeType;
+  // A permanent change with only a description would be checked against nothing and
+  // come back PASS ("within the limits checked"), whatever the description says. A
+  // temporary one still has its end date checked (C4), so it may carry text alone.
+  if (type === "permanent" && Object.keys(newSpec).length === 0 && !blank(input.description)) {
+    throw new ChangeDataError(
+      "the change sets no design value; a description is recorded, never checked. Enter the new value in its field",
+    );
+  }
   // A description is administrative: recorded with the change, never a design value.
   if (!blank(input.description)) newSpec["notes"] = String(input.description).trim();
   const change: Record<string, unknown> = {
     assetTag: typeof input.assetTag === "string" ? input.assetTag.trim() : input.assetTag,
-    type: blank(input.changeType) ? "permanent" : input.changeType,
+    type,
     newSpec,
   };
   if (!blank(input.expiry)) change["expiry"] = String(input.expiry).trim();

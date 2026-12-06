@@ -90,9 +90,10 @@ Screenshots from the development site, 2026-12-05.
   unchanged; `check_change` also lists any value ten times or more off the
   record, as the form does beside the field, and refuses a value for a field
   the equipment does not have, as the form's save does, or an input whose name
-  is a near miss of a field (`densityKgM3`) rather than checking without it. A Rovo Studio agent built from the skill:
+  is a near miss of a field (`densityKgM3`) rather than checking without it, or a
+  permanent change given only as a description. A Rovo Studio agent built from the skill:
   [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 160 engine, 512 Forge app and 252 independent Python verifier
+- **Tests:** 160 engine, 514 Forge app and 252 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
