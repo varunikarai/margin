@@ -26,7 +26,7 @@ vi.mock("../backend/store.ts", () => ({ listRecords: vi.fn(async () => []), save
 
 import { readChangeProperty, writeChangeProperty } from "../backend/jira.ts";
 import { saveRecord } from "../backend/store.ts";
-import { PROPOSAL_FIELDS, buildChange, equipmentOptions, fieldsNotFor, proposalFromChange } from "../backend/core/proposal.ts";
+import { PROPOSAL_FIELDS, buildChange, equipmentOptions, fieldsNotFor, overStored, proposalFromChange } from "../backend/core/proposal.ts";
 import { ChangeDataError, parseChange } from "../backend/core/change.ts";
 import { checkRaw } from "../backend/core/run.ts";
 import { readFileSync } from "node:fs";
@@ -83,6 +83,46 @@ describe("buildChange", () => {
   });
 });
 
+describe("a re-save from the form keeps what the person did not touch", () => {
+  // Each of these was refused as stored and came back allowed after a re-save that only fixed the description.
+  const cases: [string, Record<string, unknown>, string][] = [
+    ["a design pressure stored in psig", { assetTag: "E-101", type: "permanent", newSpec: { designPressure: { value: 145, unit: "psig", source: "DATASHEET", ref: "U-1A" } } }, "BLOCK"],
+    ["a shutoff head marked ESTIMATE", { assetTag: "P-101", type: "permanent", newSpec: { impellerDiameter: { value: 245, unit: "mm", source: "USER" }, shutoffHead: { value: 100, unit: "m", source: "ESTIMATE" } } }, "NEEDS_DATA"],
+    ["an impeller stored in inches", { assetTag: "P-101", type: "permanent", newSpec: { impellerDiameter: { value: 10.2, unit: "in", source: "USER" } } }, "BLOCK"],
+    ["a flow at relieving pressure the form has no field for", { assetTag: "P-201A", type: "permanent", newSpec: { impellerDiameter: { value: 330, unit: "mm", source: "USER" }, shutoffHead: { value: 230, unit: "m", source: "VENDOR" }, flowAtRelievingPressure: { value: 250, unit: "m3/h", source: "VENDOR" } } }, "BLOCK"],
+  ];
+
+  for (const [what, stored, status] of cases) {
+    it(`keeps ${what}`, () => {
+      const form = { ...proposalFromChange(stored), description: "typo fixed" };
+      const saved = overStored(buildChange(form), stored);
+      const spec = saved["newSpec"] as Record<string, unknown>;
+      for (const [k, v] of Object.entries(stored["newSpec"] as Record<string, unknown>)) expect(spec[k]).toEqual(v);
+      expect(spec["notes"]).toBe("typo fixed");
+      expect(checkRaw("MOC-30", saved, loadPlant()).status).toBe(status);
+    });
+  }
+
+  it("shows a stored value in the form's unit", () => {
+    expect(proposalFromChange(cases[0]![1]).designPressureBarg).toBe("9.997398075");
+    expect(proposalFromChange(cases[2]![1]).impellerDiameterMm).toBe("259.08");
+  });
+
+  it("follows the form for a value the person changed or cleared, and never carries oldSpec", () => {
+    const stored = { ...cases[1]![1], oldSpec: { shutoffHead: { value: 100, unit: "m" } } };
+    const changed = overStored(buildChange({ assetTag: "P-101", impellerDiameterMm: "245", shutoffHeadM: "104" }), stored);
+    expect((changed["newSpec"] as Record<string, unknown>)["shutoffHead"]).toEqual({ value: 104, unit: "m", source: "VENDOR" });
+    expect(changed).not.toHaveProperty("oldSpec");
+    const cleared = overStored(buildChange({ assetTag: "P-101", impellerDiameterMm: "245" }), stored);
+    expect(cleared["newSpec"]).not.toHaveProperty("shutoffHead");
+  });
+
+  it("carries nothing over to other equipment", () => {
+    const moved = overStored(buildChange({ assetTag: "P-102", impellerDiameterMm: "250" }), cases[3]![1]);
+    expect(moved["newSpec"]).toEqual({ impellerDiameter: { value: 250, unit: "mm", source: "USER" } });
+  });
+});
+
 describe("equipmentOptions", () => {
   it("lists every item with its current design values", () => {
     const opts = equipmentOptions(loadPlant());
@@ -113,6 +153,15 @@ describe("panel resolvers", () => {
       { assetTag: "P-101", type: "permanent", newSpec: { impellerDiameter: { value: 250, unit: "mm", source: "USER" } } },
       "user",
     );
+  });
+
+  it("re-saves over the stored change as the user, keeping a value the form did not touch", async () => {
+    const stored = { assetTag: "E-101", type: "permanent", newSpec: { designPressure: { value: 145, unit: "psig", source: "DATASHEET" } } };
+    read.mockResolvedValue(stored);
+    const r = await saveChange("MOC-22", { ...proposalFromChange(stored), description: "typo fixed" });
+    expect(read).toHaveBeenCalledWith("MOC-22", "user");
+    expect(write).toHaveBeenCalledWith("MOC-22", { ...stored, newSpec: { ...stored.newSpec, notes: "typo fixed" } }, "user");
+    expect("assessment" in r && r.assessment?.status).toBe("BLOCK");
   });
 
   it("refuses and does not store an empty or malformed change", async () => {

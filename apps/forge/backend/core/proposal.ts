@@ -7,7 +7,7 @@
  * is refused with a message instead of being guessed at.
  */
 
-import type { Equipment, Measured } from "@margin/engine";
+import { type Equipment, type Measured, units } from "@margin/engine";
 import { ChangeDataError } from "./change.ts";
 import { unitSuspects } from "./registerCsv.ts";
 
@@ -195,6 +195,23 @@ export function equipmentOptions(plant: Equipment[]): EquipmentOption[] {
   });
 }
 
+/**
+ * A stored value as the form shows it: in the form's unit (145 psig shows as
+ * 9.997 in the barg field), or undefined when it cannot be shown there (an
+ * unknown unit, a unit of another kind, not a number).
+ */
+function inFormUnit(m: unknown, unit: string): string | undefined {
+  if (typeof m !== "object" || m === null) return undefined;
+  const { value, unit: from } = m as { value?: unknown; unit?: unknown };
+  if (typeof value !== "number" || !Number.isFinite(value) || typeof from !== "string") return undefined;
+  if (from === unit) return String(value);
+  try {
+    return String(Number(units.to(units.q(value, from), unit).toPrecision(10)));
+  } catch {
+    return undefined;
+  }
+}
+
 /** The inverse of buildChange, to prefill the form from a stored change. */
 export function proposalFromChange(raw: unknown): ProposalInput {
   if (typeof raw !== "object" || raw === null) return {};
@@ -206,10 +223,49 @@ export function proposalFromChange(raw: unknown): ProposalInput {
   if (typeof r["expiry"] === "string") out.expiry = r["expiry"];
   if (typeof spec["notes"] === "string") out.description = spec["notes"];
   for (const f of PROPOSAL_FIELDS) {
-    const m = spec[f.field] as { value?: unknown } | undefined;
-    if (m && typeof m.value === "number") (out as Record<string, unknown>)[f.key] = String(m.value);
+    const shown = inFormUnit(spec[f.field], f.unit);
+    if (shown !== undefined) (out as Record<string, unknown>)[f.key] = shown;
   }
   const b = spec[BLOCKABLE_FIELD.field];
   if (typeof b === "boolean") out.canBeBlockedIn = b ? "yes" : "no";
   return out;
+}
+
+/**
+ * A change saved from the form, laid over the change already stored on the
+ * work item. The form shows each value in its own unit and gives every typed
+ * value its own source, and it has no field for some values a change can hold
+ * (a flow at relieving pressure, a rated capacity, a supplier). Rebuilt from
+ * the form alone, a re-save would turn 145 psig into 145 barg, an ESTIMATE
+ * head into a VENDOR one, or drop the flow, and a refused change could come
+ * back allowed. So, for the same equipment:
+ * - a field the person left as shown keeps the stored value (unit, source, reference);
+ * - a value the form cannot show is kept as stored;
+ * - a field the person changed or cleared follows the form.
+ * The stored `oldSpec` is never carried: C1 reads the plant record instead.
+ */
+export function overStored(built: Record<string, unknown>, stored: unknown): Record<string, unknown> {
+  if (typeof stored !== "object" || stored === null) return built;
+  const s = stored as Record<string, unknown>;
+  const storedTag = typeof s["assetTag"] === "string" ? s["assetTag"].trim() : undefined;
+  const storedSpec = s["newSpec"];
+  if (storedTag !== built["assetTag"] || typeof storedSpec !== "object" || storedSpec === null) return built;
+  const old = storedSpec as Record<string, unknown>;
+  const shown = proposalFromChange(stored) as Record<string, unknown>;
+  const newSpec = { ...(built["newSpec"] as Record<string, unknown>) };
+  const formFields = new Set<string>([...PROPOSAL_FIELDS.map((f) => f.field), BLOCKABLE_FIELD.field, "notes"]);
+  for (const f of PROPOSAL_FIELDS) {
+    if (!(f.field in old)) continue;
+    const typed = newSpec[f.field] as { value?: unknown } | undefined;
+    if (shown[f.key] === undefined) {
+      // Stored in a form the field cannot show: keep it unless something was typed over it.
+      if (typed === undefined) newSpec[f.field] = old[f.field];
+    } else if (typed !== undefined && typed.value === Number(shown[f.key])) {
+      newSpec[f.field] = old[f.field];
+    }
+  }
+  for (const [k, v] of Object.entries(old)) {
+    if (!formFields.has(k) && !(k in newSpec)) newSpec[k] = v;
+  }
+  return { ...built, newSpec };
 }

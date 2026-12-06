@@ -21,7 +21,7 @@ import {
   replay,
   viewRecordId,
 } from "./core/history.ts";
-import { type ProposalInput, buildChange, equipmentOptions, fieldsNotFor, proposalFromChange } from "./core/proposal.ts";
+import { type ProposalInput, buildChange, equipmentOptions, fieldsNotFor, overStored, proposalFromChange } from "./core/proposal.ts";
 import { checkRaw } from "./core/run.ts";
 import { type Assessment, nextStep } from "./core/verdict.ts";
 import { equipmentHistory } from "./graph.ts";
@@ -172,8 +172,10 @@ export async function saveChange(key: string, proposal: ProposalInput, context: 
     return { error: `${wrong.join(", ")}: not a field of ${item.tag} (a ${item.kind}). Choose the equipment again and save.` };
   }
   let raw: Record<string, unknown>;
+  // Read first, so values the person did not touch keep their stored unit and source.
+  const stored = await readChangeProperty(key, "user");
   try {
-    raw = buildChange(proposal);
+    raw = overStored(buildChange(proposal), stored);
     parseChange(key, raw);
   } catch (err) {
     if (err instanceof ChangeDataError) return { error: message(err) };
