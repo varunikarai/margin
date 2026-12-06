@@ -50,7 +50,7 @@ Screenshots from the development site, 2026-12-05.
   records a decision: removed, or extended through a new review.
 - **Panel:** the verdict on every MOC work item, a gauge for each limit with a one-line
   explanation of barg, pump shutoff pressure and design pressure, what to do next, a form to
-  propose a change (pump, setpoints, or a line that can now be closed in), the verdict history, and "show the maths": for each check the arithmetic, the
+  propose a change (pump, setpoints, or a line that can now be closed in; a value ten times off its design value gets "Check the unit" under it), the verdict history, and "show the maths": for each check the arithmetic, the
   formula and its version, every input with its unit, source and reference, the results and what
   the formula rests on, enough to redo it by hand. The panel, its collapsed glance, the plant
   explorer and the register page use the same four status lozenges (BLOCK, NEEDS_DATA, NEEDS_MOC,
@@ -65,7 +65,8 @@ Screenshots from the development site, 2026-12-05.
   panel show the flag. It is never recorded as a verdict or an approval.
 - **Your own plant data:** a Jira admin page imports the equipment register as
   CSV (one row per value, checked line by line, all or nothing) into a Forge
-  SQL register; the demo plant ships in the same format.
+  SQL register; before import it lists any value that would move ten times or
+  more (a specific gravity entered as kg/m3, psi as barg). The demo plant ships in the same format.
 - **Equipment history:** under the verdict, the panel shows the equipment's
   past incidents, other changes and its datasheet page, read from the
   Teamwork Graph as the person viewing the item; the MOC package carries the
@@ -82,7 +83,7 @@ Screenshots from the development site, 2026-12-05.
   `explain_verdict`, `draft_moc_package`) that pass on the engine's verdict
   unchanged. A Rovo Studio agent built from the skill:
   [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 160 engine, 470 Forge app and 212 independent Python verifier
+- **Tests:** 160 engine, 476 Forge app and 212 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
