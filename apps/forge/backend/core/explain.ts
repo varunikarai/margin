@@ -34,8 +34,13 @@ const NEXT: Record<Status, string> = {
   BLOCK: "The approval is refused. Change the proposal, or resolve the limit (for example a relief review) and run the check again.",
 };
 
+/** Said instead when the change itself could not be read, so no check ran. */
+const UNREADABLE = "The change as recorded could not be read, so no check ran. An unreadable change is never treated as a pass.";
+const UNREADABLE_NEXT = "Correct or complete the change as stated above, then run the check again.";
+
 export function explain(a: Assessment): string[] {
-  const lines = [`Verdict for ${a.changeId} (${a.assetTag}): ${a.status}. ${MEANING[a.status]}`];
+  const unreadable = a.checks.length > 0 && a.checks.every((c) => c.checkId === "INPUT");
+  const lines = [`Verdict for ${a.changeId} (${a.assetTag}): ${a.status}. ${unreadable ? UNREADABLE : MEANING[a.status]}`];
   for (const l of a.limits) {
     const verb = l.exceeded ? "reaches or exceeds" : "stays below";
     lines.push(`${l.checkId}: ${l.value.toFixed(2)} ${l.unit} ${verb} the ${l.name} of ${l.limit.toFixed(2)} ${l.unit}.`);
@@ -44,8 +49,10 @@ export function explain(a: Assessment): string[] {
     if (c.status === "PASS") continue;
     const name = CHECK_NAMES[c.checkId] ?? c.checkId;
     lines.push(`${name} (${c.checkId}) returned ${c.status}${c.estimate ? ", based on an estimate" : ""}.`);
+    // An input problem has no notes: its reason is its one arithmetic line.
+    if (c.checkId === "INPUT") for (const r of c.arithmetic) lines.push(`  ${r}`);
     for (const n of c.notes) lines.push(`  ${n}`);
   }
-  lines.push(NEXT[a.status]);
+  lines.push(unreadable ? UNREADABLE_NEXT : NEXT[a.status]);
   return lines;
 }
