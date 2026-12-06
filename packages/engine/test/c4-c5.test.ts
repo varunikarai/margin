@@ -32,15 +32,26 @@ const temp = (expiry?: string): Change => ({
 });
 
 describe("parseExpiry", () => {
-  it("reads a date as the end of that day, UTC", () => {
-    expect(parseExpiry("2026-12-10").toISOString()).toBe("2026-12-10T23:59:59.999Z");
+  it("reads a date as the end of that day in the site's UTC offset", () => {
+    expect(parseExpiry("2026-12-10", "+00:00").toISOString()).toBe("2026-12-10T23:59:59.999Z");
+    expect(parseExpiry("2026-12-10", "+05:30").toISOString()).toBe("2026-12-10T18:29:59.999Z");
+    expect(parseExpiry("2026-12-10", "-05:00").toISOString()).toBe("2026-12-11T04:59:59.999Z");
+  });
+  it("with no site offset, ends a date at the earliest moment it ends anywhere (UTC+14:00)", () => {
+    expect(parseExpiry("2026-12-10").toISOString()).toBe("2026-12-10T09:59:59.999Z");
   });
   it("keeps a full timestamp", () => {
     expect(parseExpiry("2026-12-10T08:00:00+05:30").toISOString()).toBe("2026-12-10T02:30:00.000Z");
   });
-  it("reads a time with no offset as UTC, not the server's time zone", () => {
-    expect(parseExpiry("2026-12-10T10:00").toISOString()).toBe("2026-12-10T10:00:00.000Z");
-    expect(parseExpiry("2026-12-10 10:00:30").toISOString()).toBe("2026-12-10T10:00:30.000Z");
+  it("reads a time with no offset in the site's offset, never the server's time zone", () => {
+    expect(parseExpiry("2026-12-10T10:00", "+00:00").toISOString()).toBe("2026-12-10T10:00:00.000Z");
+    expect(parseExpiry("2026-12-10 10:00:30", "+00:00").toISOString()).toBe("2026-12-10T10:00:30.000Z");
+    expect(parseExpiry("2026-12-10T10:00", "+05:30").toISOString()).toBe("2026-12-10T04:30:00.000Z");
+    // No site offset: the earliest instant that wall-clock time occurs (UTC+14:00).
+    expect(parseExpiry("2026-12-10T10:00").toISOString()).toBe("2026-12-09T20:00:00.000Z");
+  });
+  it("an offset written in the expiry wins over the site offset", () => {
+    expect(parseExpiry("2026-12-10T08:00:00+05:30", "-05:00").toISOString()).toBe("2026-12-10T02:30:00.000Z");
   });
   it.each(["soon", "2026-13-01", "2026-02-30", "", "2026-02-30T10:00Z", "2026-12-10T25:00"])("rejects %j", (s) => {
     expect(() => parseExpiry(s)).toThrow(EngineInputError);
@@ -88,6 +99,61 @@ describe("C4", () => {
     const at = (now: string) => C4.run(temp("2026-12-10T00:00:00Z"), [], { ...DEFAULT_CONFIG, now });
     expect(at("2026-12-03T00:00:00Z").notes).toHaveLength(1);
     expect(at("2026-12-02T23:59:59.999Z").notes).toHaveLength(0);
+  });
+});
+
+describe("C4 time zones (C4-1.2.0)", () => {
+  const cfg = (now: string, siteUtcOffset?: string) => ({ ...DEFAULT_CONFIG, now, ...(siteUtcOffset !== undefined ? { siteUtcOffset } : {}) });
+  const run = (expiry: string, now: string, site?: string) => C4.run(temp(expiry), [], cfg(now, site));
+
+  // P1: JavaScript reads "2026-12-11T03:00" in the server's time zone. On a
+  // server in India that is 21:30Z on Dec 10, so a change that ended on
+  // Dec 10 passed. A time with no offset names no instant: refuse it.
+  it.each(["2026-12-11T03:00", "2026-12-11T03:00:00", "2026-12-11 03:00:00.000"])("is NEEDS_DATA for an evaluation time with no offset: %j", (now) => {
+    for (const site of [undefined, "+05:30", "+00:00"]) {
+      const r = run("2026-12-10", now, site);
+      expect(r.status).toBe("NEEDS_DATA");
+      expect(r.arithmetic.join(" ")).toMatch(/no UTC offset/);
+    }
+  });
+  it("evaluate() refuses an evaluation time with no offset, or not in ISO 8601", () => {
+    const p: Equipment[] = [{ tag: "V-201", kind: "vessel", design: {} }];
+    for (const now of ["2026-12-11T03:00", "Dec 11 2026 03:00", "12/11/2026"]) {
+      expect(() => evaluate(temp("2026-12-10"), p, { ...DEFAULT_CONFIG, now })).toThrow(EngineInputError);
+    }
+    expect(evaluate(temp("2026-12-10"), p, { ...DEFAULT_CONFIG, now: "2026-12-11T03:00+05:30" }).status).toBe("BLOCK");
+  });
+  it("refuses an evaluation time that is not ISO 8601 even with a zone in it", () => {
+    expect(() => run("2026-12-10", "Fri, 11 Dec 2026 03:00:00 GMT", "+00:00")).toThrow(EngineInputError);
+  });
+
+  // P2: "approved until 2026-12-10" at a site in India ends at 00:00 IST on Dec 11.
+  it("blocks at local midnight for a site at +05:30", () => {
+    expect(run("2026-12-10", "2026-12-10T18:30:00.000Z", "+05:30").status).toBe("BLOCK");
+    const before = run("2026-12-10", "2026-12-10T18:29:59.998Z", "+05:30");
+    expect(before.status).toBe("PASS");
+    expect(before.arithmetic.join(" ")).toContain("0 days left");
+  });
+  it("with no site offset, blocks a change in India that the UTC reading still passed at 04:30 IST", () => {
+    const r = run("2026-12-10", "2026-12-10T23:00:00.000Z");
+    expect(r.status).toBe("BLOCK");
+    expect(r.arithmetic.join(" ")).toMatch(/UTC\+14:00/);
+    expect(run("2026-12-10", "2026-12-10T09:59:59.998Z").status).toBe("PASS");
+    expect(run("2026-12-10", "2026-12-10T09:59:59.999Z").status).toBe("BLOCK");
+  });
+  it("names the site offset it used", () => {
+    expect(run("2026-12-31", "2026-12-05T00:00:00Z", "+05:30").arithmetic.join(" ")).toMatch(/site UTC offset \+05:30/);
+  });
+  it.each(["Asia/Kolkata", "IST", "+15:00", "-12:30", "+05:60", "5:30", "+0530", ""])("is NEEDS_DATA for a site offset it cannot read: %j", (site) => {
+    const r = run("2026-12-10", "2026-12-05T00:00:00Z", site);
+    expect(r.status).toBe("NEEDS_DATA");
+    expect(r.arithmetic.join(" ")).toMatch(/site UTC offset/);
+  });
+  it("an expiry with its own offset does not depend on the site offset", () => {
+    for (const site of [undefined, "+05:30", "-05:00"]) {
+      expect(run("2026-12-10T00:00:00Z", "2026-12-09T23:59:59.999Z", site).status).toBe("PASS");
+      expect(run("2026-12-10T00:00:00Z", "2026-12-10T00:00:00Z", site).status).toBe("BLOCK");
+    }
   });
 });
 
