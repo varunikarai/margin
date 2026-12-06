@@ -29,6 +29,7 @@ import { readChangeProperty, writeChangeProperty } from "./jira.ts";
 import { writePackage } from "./package.ts";
 import { getPlant } from "./plantSource.ts";
 import { type PackageRef, getPackageRef, getPlantSnapshot, getRecord, listRecords } from "./store.ts";
+import { type Stopwatch, stopwatch } from "./timing.ts";
 
 const resolver = new Resolver();
 
@@ -78,9 +79,9 @@ function withNewest(records: VerdictRecord[], newest?: VerdictRecord): VerdictRe
   return [newest, ...records];
 }
 
-async function history(key: string): Promise<{ records: VerdictRecord[]; historyError?: string }> {
+async function history(key: string, sw?: Stopwatch): Promise<{ records: VerdictRecord[]; historyError?: string }> {
   try {
-    return { records: await listRecords(key) };
+    return { records: await listRecords(key, 50, sw) };
   } catch (err) {
     console.error(`history ${key}: could not list: ${message(err)}`);
     return { records: [], historyError: `The verdict history could not be read: ${message(err)}` };
@@ -106,10 +107,11 @@ async function view(key: string, raw: unknown, assessment: Assessment | null, re
 
 /** Everything the panel needs in one call. */
 export async function getPanel(key: string, context: unknown = {}) {
-  const plant = await getPlant();
+  const sw = stopwatch();
+  const plant = await sw.time("plant", getPlant());
   const equipment = equipmentOptions(plant);
-  const raw = await readChangeProperty(key, "user");
-  const h = await history(key);
+  const raw = await sw.time("change", readChangeProperty(key, "user"));
+  const h = await sw.time("history", history(key, sw));
   let records = h.records;
   let recordError: string | undefined;
   let assessment: Assessment | null = null;
@@ -117,21 +119,23 @@ export async function getPanel(key: string, context: unknown = {}) {
     // A version of the change with no record yet (for example written over REST) is recorded once.
     if (!h.historyError && needsViewRecord(records, changeHash(raw))) {
       const id = viewRecordId(key, changeHash(raw), records[0]?.id);
-      const r: Recorded = await checkAndRecordRaw(key, raw, { id, surface: "panel-view", who: who(context) });
+      const r: Recorded = await sw.time("record", checkAndRecordRaw(key, raw, { id, surface: "panel-view", who: who(context) }));
       assessment = r.assessment;
       recordError = r.recordError;
       records = withNewest(records, r.recordError ? undefined : r.record);
     } else {
-      assessment = checkRaw(key, raw, plant);
+      assessment = await sw.time("engine", async () => checkRaw(key, raw, plant));
     }
   }
-  return {
+  const out = {
     equipment,
     proposal: raw === undefined ? null : proposalFromChange(raw),
-    mocPackage: await packageRef(key),
-    clock: await clockFlag(key, assessment),
-    ...(await view(key, raw, assessment, records, { historyError: h.historyError, recordError })),
+    mocPackage: await sw.time("package", packageRef(key)),
+    clock: await sw.time("clock", clockFlag(key, assessment)),
+    ...(await sw.time("view", view(key, raw, assessment, records, { historyError: h.historyError, recordError }))),
   };
+  console.log(`panel load ${key}: ${sw.line()}, ${records.length} records`);
+  return out;
 }
 
 /**
