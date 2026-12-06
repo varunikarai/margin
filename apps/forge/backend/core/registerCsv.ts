@@ -15,7 +15,8 @@
  *   VENDOR, DATASHEET, ESTIMATE or USER (DATASHEET if blank). A field a check
  *   reads must be in a unit of the right kind (designPressure a pressure,
  *   shutoffHead a length), so a wrong unit is refused here, with its line,
- *   rather than breaking every check on that equipment later.
+ *   rather than breaking every check on that equipment later. So is a value
+ *   it cannot physically take (see `floor` below).
  * - true / false (any case, as spreadsheets write it) with no unit is a yes/no
  *   fact (for example canBeBlockedIn); a field a check reads as a number
  *   cannot be a yes/no.
@@ -39,10 +40,19 @@ const TAG = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/;
 const FIELD = /^[A-Za-z][A-Za-z0-9]{0,63}$/;
 const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
 
-type Kind = { dim: units.Dim; name: string; example: string };
-const PRESSURE: Kind = { dim: units.DIM.pressure, name: "pressure", example: "barg" };
-const LENGTH: Kind = { dim: units.DIM.length, name: "length", example: "m" };
-const TEMPERATURE: Kind = { dim: units.DIM.temperature, name: "temperature", example: "degC" };
+/**
+ * `floor` is the least value a field can physically take, checked in SI after
+ * the unit is read: a pressure below absolute zero, a temperature at or below
+ * 0 K, or a negative length, density, speed or flow is refused with its line.
+ * The checks would otherwise compute with it: C5 reads a pump flow of
+ * -250 m3/h at relieving pressure as within a 200 m3/h relief valve, where
+ * +250 blocks.
+ */
+type Kind = { dim: units.Dim; name: string; example: string; floor?: "pressure" | "temperature" | "zero" };
+const PRESSURE: Kind = { dim: units.DIM.pressure, name: "pressure", example: "barg", floor: "pressure" };
+const LENGTH: Kind = { dim: units.DIM.length, name: "length", example: "m", floor: "zero" };
+const TEMPERATURE: Kind = { dim: units.DIM.temperature, name: "temperature", example: "degC", floor: "temperature" };
+const FLOW: Kind = { dim: units.DIM.volumeFlow, name: "volume flow", example: "m3/h", floor: "zero" };
 
 /**
  * The fields the six checks read, and the kind of quantity each must be.
@@ -56,18 +66,18 @@ export const FIELD_KINDS: Readonly<Record<string, Kind | "yes/no">> = {
   alarmHigh: PRESSURE,
   tripHighHigh: PRESSURE,
   blockedInPressure: PRESSURE,
-  bulkModulus: PRESSURE,
+  bulkModulus: { dim: units.DIM.pressure, name: "pressure", example: "MPa", floor: "zero" },
   shutoffHead: LENGTH,
   impellerDiameter: LENGTH,
   impellerDiameterMaxForCasing: LENGTH,
-  densityMax: { dim: units.DIM.density, name: "density", example: "kg/m3" },
-  speed: { dim: units.DIM.frequency, name: "rotational speed", example: "rpm" },
-  ratedCapacity: { dim: units.DIM.volumeFlow, name: "volume flow", example: "m3/h" },
-  flowAtRelievingPressure: { dim: units.DIM.volumeFlow, name: "volume flow", example: "m3/h" },
+  densityMax: { dim: units.DIM.density, name: "density", example: "kg/m3", floor: "zero" },
+  speed: { dim: units.DIM.frequency, name: "rotational speed", example: "rpm", floor: "zero" },
+  ratedCapacity: FLOW,
+  flowAtRelievingPressure: FLOW,
   blockedInTemperature: TEMPERATURE,
   maxTemperature: TEMPERATURE,
   thermalExpansionCoeff: { dim: units.DIM.perKelvin, name: "thermal expansion coefficient", example: "1/K" },
-  compressibility: { dim: units.DIM.perPascal, name: "compressibility", example: "1/Pa" },
+  compressibility: { dim: units.DIM.perPascal, name: "compressibility", example: "1/Pa", floor: "zero" },
   canBeBlockedIn: "yes/no",
 };
 
@@ -79,6 +89,13 @@ export interface RegisterError {
 export interface RegisterRead {
   items: Equipment[];
   errors: RegisterError[];
+}
+
+function belowFloor(kind: Kind, x: units.Quantity): string | null {
+  if (kind.floor === "pressure") return x.si < 0 ? "is below absolute zero pressure" : null;
+  if (kind.floor === "temperature") return x.si <= 0 ? "is at or below absolute zero" : null;
+  if (kind.floor === "zero") return x.si < 0 ? "cannot be negative" : null;
+  return null;
 }
 
 /** Split CSV text into rows of cells (RFC 4180: quotes, doubled quotes, CRLF). */
@@ -216,6 +233,8 @@ export function readRegister(text: string): RegisterRead {
     if (want && !units.sameDim(quantity.dim, want.dim)) {
       return fail(line, `${tag}.${field}: "${unit}" is not a ${want.name} unit (use one such as ${want.example})`);
     }
+    const below = want ? belowFloor(want, quantity) : null;
+    if (below) return fail(line, `${tag}.${field}: ${value} ${unit} ${below}`);
     if (!source) return fail(line, `${tag}.${field}: a number needs a source (one of ${[...SOURCES].join(", ")})`);
     const src = source.toUpperCase();
     if (!SOURCES.has(src)) return fail(line, `${tag}.${field}: source "${source}" must be one of ${[...SOURCES].join(", ")}`);
