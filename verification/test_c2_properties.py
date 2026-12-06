@@ -11,7 +11,7 @@ from hypothesis import assume, given
 from hypothesis import strategies as st
 
 from c2 import Rejected, shutoff_head, shutoff_pressure, verify
-from quantities import to_si
+from quantities import from_si, to_si
 
 G = 9.81
 diam = st.floats(min_value=50, max_value=600)            # mm
@@ -225,3 +225,55 @@ def test_vendor_head_cross_check_skipped_for_a_new_speed_with_no_reference_speed
 def test_impossible_input_is_rejected(kwargs):
     with pytest.raises(Rejected):
         verify(make_vector(**kwargs))
+
+
+# Suction pressure below absolute zero (C2-1.1.1) ----------------------------
+# Under -1.01325 barg is under 0 Pa absolute. It is a typo, never a plant value,
+# and used to lower p_max: a BLOCK could become a PASS.
+
+def with_suction(v, barg, unit="barg", on_record=False):
+    spec = {"value": barg, "unit": unit, "source": "USER"}
+    if on_record:
+        v["plant"][0]["design"]["suctionPressureMax"] = spec
+    else:
+        v["change"]["newSpec"]["suctionPressureMax"] = spec
+    return v
+
+
+@given(ps=st.floats(min_value=-500.0, max_value=-1.01326), on_record=st.booleans(), design_p=st.floats(min_value=0.5, max_value=300))
+def test_a_suction_pressure_below_absolute_zero_is_rejected_never_a_verdict(ps, on_record, design_p):
+    with pytest.raises(Rejected, match="below absolute zero"):
+        verify(with_suction(make_vector(design_p=design_p), ps, on_record=on_record))
+
+
+@pytest.mark.parametrize("value, unit", [(-110.0, "kPag"), (-15.0, "psig"), (-1.01326, "barg")])
+def test_the_units_do_not_change_what_is_below_absolute_zero(value, unit):
+    with pytest.raises(Rejected):
+        verify(with_suction(make_vector(), value, unit))
+
+
+@pytest.mark.parametrize("value, unit", [(-100.0, "kPag"), (-14.5, "psig"), (-1.01324, "barg"), (-1.0, "barg"),
+                                         (-1.01325, "barg"), (-101.325, "kPag")])   # the last two: exactly 0 Pa absolute
+def test_a_vacuum_down_to_absolute_zero_is_still_computed(value, unit):
+    r = verify(with_suction(make_vector(design_p=100.0), value, unit))
+    assert r.status in ("PASS", "BLOCK", "NEEDS_DATA") and r.shutoff_pressure_barg is not None
+
+
+def test_the_rejection_was_a_wrong_pass_before():
+    """Taken at face value, -5 barg lowers p_max from 10.80 barg (over the 10 barg limit) to 4.30 (under it)."""
+    v = make_vector(d_new=260.0, h0=95.0, rho=850.0, ps=1.5, design_p=10.0)
+    assert verify(v).status == "BLOCK"
+    h0 = shutoff_head(95.0, 240.0, 260.0)
+    assert from_si(shutoff_pressure(to_si(-5.0, "barg"), 850.0, G, h0), "barg") < 10.0
+    with pytest.raises(Rejected):
+        verify(with_suction(v, -5.0))
+
+
+def test_a_pump_whose_shutoff_pressure_cannot_be_computed_is_needs_data_not_rejected():
+    """The refusal sits where p_max is computed, as in the engine: no density, no p_max, no rejection."""
+    v = with_suction(make_vector(), -5.0)
+    del v["plant"][0]["design"]["densityMax"]
+    assert verify(v).status == "NEEDS_DATA"
+    v = with_suction(make_vector(), -5.0)
+    del v["plant"][0]["design"]["shutoffHead"]
+    assert verify(v).status == "NEEDS_DATA"

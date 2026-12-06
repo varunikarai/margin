@@ -1,6 +1,6 @@
 """Independent verifier for check C2: pump shutoff pressure.
 
-Written from docs/ENGINEERING-BASIS.md (C2-1.1.0) and the shared vectors only,
+Written from docs/ENGINEERING-BASIS.md (C2-1.1.1) and the shared vectors only,
 without reading the TypeScript engine.
 
 At zero flow the velocity terms of the pump energy balance vanish, so
@@ -14,6 +14,10 @@ relation H0 ~ (D * N)^2, and the result is flagged as an estimate.
 A vendor H0 is cross-checked against that same scaled estimate. More than 25%
 away from it, the vendor value is unconfirmed and the check cannot pass; a
 known limit it already exceeds still blocks.
+
+A maximum suction pressure below absolute zero (under -1.01325 barg) is
+rejected as input, once the shutoff pressure can be computed: it would lower
+p_max, and could turn a BLOCK into a PASS (C2-1.1.1).
 """
 
 from __future__ import annotations
@@ -23,7 +27,7 @@ from typing import Any
 
 from quantities import P_ATM, from_si, si
 
-FORMULA_VERSION = "C2-1.1.0"
+FORMULA_VERSION = "C2-1.1.1"
 AT_LIMIT_REL = 1e-9  # within one part in 1e9 of the limit counts as at the limit
 VENDOR_HEAD_TOLERANCE = 0.25  # relative to the affinity estimate; exactly 25% is consistent
 
@@ -138,6 +142,8 @@ def verify(vector: dict[str, Any]) -> C2Result:
         return C2Result("NEEDS_DATA", estimate=estimate, shutoff_head_m=h0,
                         vendor_head_unconfirmed=unconfirmed)
 
+    if p_s < 0:
+        raise Rejected("maximum suction pressure is below absolute zero pressure")
     p_abs = shutoff_pressure(p_s, rho, g, h0)
     p_barg = from_si(p_abs, "barg")
 

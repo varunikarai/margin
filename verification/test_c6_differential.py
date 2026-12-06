@@ -14,6 +14,7 @@ another kind of item.
 
 from __future__ import annotations
 
+import copy
 import json
 import random
 import subprocess
@@ -229,3 +230,95 @@ def test_known_gaps_are_the_disagreements_recorded():
         ts = ts_all[c["id"]]
         got_ts = "rejected" if ts.get("rejected") else "missing" if ts.get("missing") else ts["status"]
         assert (py.status, got_ts) == (want_py, want_ts), (name, py, ts)
+
+
+N_BELOW = 800
+SEED_BELOW = 20261207
+BELOW_FIELDS = {   # field: (unit choices with scale, value under absolute zero, a plant value)
+    "blockedInPressure": ("pressure", lambda rng: rng.choice([-1.0133, rng.uniform(-30, -1.0133)]), lambda rng: rng.uniform(0, 20)),
+    "designPressure": ("pressure", lambda rng: rng.choice([-1.0133, rng.uniform(-30, -1.0133)]), lambda rng: rng.uniform(5, 60)),
+    "blockedInTemperature": ("temperature", lambda rng: rng.choice([-273.15, rng.uniform(-500, -273.15)]), lambda rng: rng.uniform(5, 80)),
+    "maxTemperature": ("temperature", lambda rng: rng.choice([-273.15, rng.uniform(-500, -273.15)]), lambda rng: rng.uniform(5, 110)),
+}
+
+
+def with_value(case: dict, name: str, field: str, value: float, kind: str, rng_state: random.Random, in_change: bool) -> dict:
+    """A copy of the case with one input set, in the change or on the line, in a random unit."""
+    case = copy.deepcopy(case)
+    case["id"] = name
+    spec = pressure(rng_state, value) if kind == "pressure" else temperature(rng_state, value)
+    line = case["plant"][0]
+    new = case["change"]["newSpec"]
+    # A design pressure set by the change is also read by C3, whose own refusal (C3-1.2.0) rejects the whole
+    # evaluation, so a design pressure under absolute zero goes on the record, with the change not setting it.
+    if in_change and field != "designPressure":
+        new[field] = spec
+    else:
+        new.pop(field, None)
+        line["design"][field] = spec
+        if not any(k in new for k in INPUTS):
+            new["maxTemperature"] = line["design"].get("maxTemperature") or temperature(rng_state, 30.0)
+    return case
+
+
+@needs_node
+def test_both_refuse_a_pressure_or_temperature_below_absolute_zero():
+    """PR 77: a blocked-in or design pressure under 0 Pa absolute, or a temperature at or below 0 K, in the
+    change or on the line, in any unit the engine has, once the section can be closed in.
+
+    The same random line is run twice, with one input under absolute zero and with a plant value in its place.
+    Where the second one reaches the numbers (not "cannot be closed in", not "not recorded", applies at all),
+    the first must be rejected by both; where it does not, neither rejects. Both sets must agree throughout.
+    """
+    rng = random.Random(SEED_BELOW)
+    below, ok = [], []
+    for i in range(N_BELOW):
+        base = random_case(rng, i)
+        field = rng.choice(sorted(BELOW_FIELDS))
+        kind, bad, fine = BELOW_FIELDS[field]
+        in_change = rng.random() < 0.5
+        spill = random.Random(rng.random())
+        below.append(with_value(base, f"c6-below-{i}", field, bad(rng), kind, spill, in_change))
+        spill = random.Random(spill.random())
+        ok.append(with_value(base, f"c6-ok-{i}", field, fine(rng), kind, spill, in_change))
+    assert not compare(below), compare(below)[:3]
+    assert not compare(ok), compare(ok)[:3]
+    reached = 0
+    for b, o in zip(below, ok):
+        try:
+            r = verify(o)
+        except Rejected:
+            continue                                    # rejected for another reason (beta or kappa)
+        reaches_numbers = r is not None and r.reason not in ("nothing to trap", "not recorded whether it can be closed in")
+        if reaches_numbers:
+            reached += 1
+        try:
+            verify(b)
+            refused = False
+        except Rejected:
+            refused = True
+        assert refused == reaches_numbers, (b["id"], r)
+    assert reached > 0.5 * N_BELOW
+
+
+@needs_node
+def test_both_compute_at_and_just_above_absolute_zero():
+    cases = []
+    for i, (field, unit, value) in enumerate([
+        ("blockedInTemperature", "degC", -273.14), ("maxTemperature", "degC", -273.14), ("maxTemperature", "K", 1e-3),
+        ("blockedInPressure", "barg", -1.01324), ("blockedInPressure", "kPag", -101.3), ("blockedInPressure", "barg", -1.0),
+        ("designPressure", "barg", -1.01324), ("designPressure", "kPag", -101.3),
+        ("blockedInPressure", "barg", -1.01325), ("blockedInPressure", "kPag", -101.325),   # exactly 0 Pa absolute
+        ("designPressure", "barg", -1.01325), ("designPressure", "kPag", -101.325),
+    ]):
+        cases.append(_probe(100 + i, _l101(**{field: q(value, unit)}), {"canBeBlockedIn": True}))
+    assert not compare(cases), compare(cases)
+    assert all(not _rejects(c) for c in cases)
+
+
+def _rejects(case: dict) -> bool:
+    try:
+        verify(case)
+    except Rejected:
+        return True
+    return False

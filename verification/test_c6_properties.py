@@ -6,6 +6,7 @@ import pytest
 from hypothesis import assume, given, strategies as st
 
 from c6 import Rejected, verify
+from quantities import to_si
 
 PRESSURE = st.floats(min_value=0.0, max_value=50.0)           # barg
 TEMP = st.floats(min_value=5.0, max_value=95.0)               # degC
@@ -259,3 +260,93 @@ def test_water_kappa_is_lowest_near_46c():
     assert 45.5 <= t_min <= 47.0
     assert kell_kappa(t_min) == pytest.approx(4.42e-10, rel=5e-3)
     assert kell_kappa(25) > kell_kappa(30) > kell_kappa(t_min) < kell_kappa(60) < kell_kappa(80)
+
+
+# --- below absolute zero (C6-1.2.1) -------------------------------------------
+# A pressure under -1.01325 barg or a temperature at or below 0 K is a typo. A
+# maximum temperature of -300 degC read as a cooling, and the line passed.
+
+BELOW_PRESSURE = st.floats(min_value=-500.0, max_value=-1.01326)       # barg
+BELOW_TEMP = st.floats(min_value=-1000.0, max_value=-273.15)           # degC, 0 K included
+PRESSURE_FIELDS = {"blockedInPressure": "p", "designPressure": "dp"}
+TEMPERATURE_FIELDS = {"blockedInTemperature": "tb", "maxTemperature": "tmax"}
+
+
+@given(bad=BELOW_PRESSURE, name=st.sampled_from(sorted(PRESSURE_FIELDS)), in_change=st.booleans())
+def test_a_pressure_below_absolute_zero_is_rejected(bad, name, in_change):
+    d = design()
+    new = {name: q(bad, "barg")} if in_change else None
+    if not in_change:
+        d[name] = q(bad, "barg")
+    with pytest.raises(Rejected, match="below absolute zero"):
+        verify(case(d, new))
+
+
+@given(bad=BELOW_TEMP, name=st.sampled_from(sorted(TEMPERATURE_FIELDS)), in_change=st.booleans())
+def test_a_temperature_at_or_below_absolute_zero_is_rejected(bad, name, in_change):
+    d = design()
+    new = {name: q(bad, "degC")} if in_change else None
+    if not in_change:
+        d[name] = q(bad, "degC")
+    with pytest.raises(Rejected, match="absolute zero"):
+        verify(case(d, new))
+
+
+def test_a_maximum_temperature_below_absolute_zero_was_a_cooling_that_passed():
+    """-300 degC is -26.85 K: under the blocked-in 25 degC, so unchecked it reads as a cooling (Δp = 0) and passes."""
+    assert to_si(-300.0, "degC") < 0 < to_si(25.0, "degC")
+    cooling = verify(case(design(tb=25.0, tmax=-26.0, dp=10.0)))      # a real cooling to -26 degC
+    assert (cooling.status, cooling.pressure_rise_bar) == ("PASS", 0.0)
+    with pytest.raises(Rejected):
+        verify(case(design(tb=25.0, tmax=-300.0, dp=10.0)))
+
+
+@pytest.mark.parametrize("name, unit, bad", [
+    ("blockedInTemperature", "K", 0.0), ("maxTemperature", "K", -5.0), ("maxTemperature", "K", 0.0),
+    ("blockedInTemperature", "degC", -273.15), ("maxTemperature", "degC", -273.15),
+    ("blockedInPressure", "kPag", -110.0), ("designPressure", "kPag", -110.0),
+    ("blockedInPressure", "psig", -15.0), ("designPressure", "psig", -15.0),
+])
+def test_the_units_do_not_change_what_is_below_absolute_zero(name, unit, bad):
+    d = design()
+    d[name] = q(bad, unit)
+    with pytest.raises(Rejected):
+        verify(case(d))
+
+
+@pytest.mark.parametrize("name, unit, ok", [
+    ("blockedInTemperature", "degC", -273.14), ("maxTemperature", "K", 1e-3),
+    ("blockedInPressure", "kPag", -101.0), ("blockedInPressure", "barg", -1.01324),
+    ("designPressure", "kPag", -101.0), ("designPressure", "barg", -1.01324),
+    ("blockedInPressure", "barg", -1.01325), ("blockedInPressure", "kPag", -101.325),   # exactly 0 Pa absolute
+    ("designPressure", "barg", -1.01325), ("designPressure", "kPag", -101.325),
+])
+def test_a_value_at_or_just_above_absolute_zero_is_still_computed(name, unit, ok):
+    d = design()
+    d[name] = q(ok, unit)
+    assert verify(case(d)).status in ("PASS", "BLOCK")
+
+
+@pytest.mark.parametrize("p", [-0.5, -1.0])
+def test_a_vacuum_above_absolute_zero_is_still_a_value_it_computes_with(p):
+    assert verify(case(design(p=p))).status in ("PASS", "BLOCK")
+
+
+def test_the_refusal_comes_after_whether_it_can_be_closed_in_and_before_everything_else():
+    """The first two rows decide without the numbers; every later row reads them."""
+    for bad in (design(tmax=-300.0), design(p=-5.0), design(dp=-2.0), design(tb=-300.0)):
+        bad = dict(bad, canBeBlockedIn=False)
+        assert verify(case(bad)).status == "PASS"                   # nothing to trap
+        unrecorded = {k: v for k, v in bad.items() if k != "canBeBlockedIn"}
+        assert verify(case(unrecorded)).status == "NEEDS_DATA"
+    # Rejected before the thermal relief row, and before a missing input is NEEDS_DATA.
+    with pytest.raises(Rejected):
+        verify(case(design(tmax=-300.0), relief=["thermal expansion"]))
+    d = design(dp=-2.0)
+    del d["thermalExpansionCoeff"]
+    with pytest.raises(Rejected):
+        verify(case(d))
+    d = design(p=-5.0)
+    del d["designPressure"]
+    with pytest.raises(Rejected):
+        verify(case(d))
