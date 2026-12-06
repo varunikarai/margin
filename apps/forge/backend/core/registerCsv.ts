@@ -92,6 +92,15 @@ export interface RegisterRead {
 }
 
 /**
+ * The engine reads a bare bar or psi as absolute, as SI does, but a register
+ * exported from a plant system often writes "bar" for gauge. P-101's suction
+ * of 1.5 barg written as 1.5 bar reads 1.01 bar low, and the headline change
+ * drops from 10.80 to 9.78 barg against E-101's 10.00. For a pressure a check
+ * compares, the row must say which (Pa, kPa and MPa stay absolute, as SI).
+ */
+const AMBIGUOUS_PRESSURE: Readonly<Record<string, string>> = { bar: "barg or bara", psi: "psig or psia" };
+
+/**
  * A field kept as given is never read by a check, so a misspelt one is lost
  * quietly: `alarmhigh` for `alarmHigh` leaves V-201 with no alarm on record,
  * C3 takes it as absent, and an alarm above the trip passes. A name that
@@ -260,6 +269,8 @@ export function readRegister(text: string): RegisterRead {
     if (want && !units.sameDim(quantity.dim, want.dim)) {
       return fail(line, `${tag}.${field}: "${unit}" is not a ${want.name} unit (use one such as ${want.example})`);
     }
+    const plain = want?.floor === "pressure" ? AMBIGUOUS_PRESSURE[unit] : undefined;
+    if (plain) return fail(line, `${tag}.${field}: "${unit}" does not say gauge or absolute; write ${plain}`);
     const below = want ? belowFloor(want, quantity) : null;
     if (below) return fail(line, `${tag}.${field}: ${value} ${unit} ${below}`);
     if (!source) return fail(line, `${tag}.${field}: a number needs a source (one of ${[...SOURCES].join(", ")})`);
