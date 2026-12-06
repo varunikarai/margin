@@ -559,21 +559,6 @@ const Verdict = ({
   const [showMaths, setShowMaths] = useState(mode === "panel");
   return (
     <Stack space="space.200">
-      {data.clock ? (
-        <SectionMessage appearance={data.clock.stillOverdue ? "error" : "information"} title={data.clock.stillOverdue ? "Overdue: flagged by the daily C4 clock" : "Flagged overdue by the daily C4 clock"}>
-          <Text>
-            {`${data.clock.line} Flagged ${data.clock.at.slice(0, 10)} ${data.clock.at.slice(11, 16)} UTC.` +
-              (data.clock.stillOverdue
-                ? " Take the temporary change out, or extend it through a new review."
-                : " It checks as within its period now, so the next daily run clears the flag.")}
-          </Text>
-        </SectionMessage>
-      ) : null}
-      {data.notice ? (
-        <SectionMessage appearance={data.notice.appearance} title={data.notice.title}>
-          <Text>{data.notice.text}</Text>
-        </SectionMessage>
-      ) : null}
       <Stack space="space.050">
         <Inline space="space.100" alignBlock="center" shouldWrap>
           <StatusLozenge status={a.status} />
@@ -588,6 +573,22 @@ const Verdict = ({
           <Strong>Next: </Strong>
           {data.next}
         </Text>
+      ) : null}
+      {/* The verdict and what to do come first; the clock flag and the approval notice explain them. */}
+      {data.clock ? (
+        <SectionMessage appearance={data.clock.stillOverdue ? "error" : "information"} title={data.clock.stillOverdue ? "Overdue: flagged by the daily C4 clock" : "Flagged overdue by the daily C4 clock"}>
+          <Text>
+            {`${data.clock.line} Flagged ${data.clock.at.slice(0, 10)} ${data.clock.at.slice(11, 16)} UTC.` +
+              (data.clock.stillOverdue
+                ? " Take the temporary change out, or extend it through a new review."
+                : " It checks as within its period now, so the next daily run clears the flag.")}
+          </Text>
+        </SectionMessage>
+      ) : null}
+      {data.notice ? (
+        <SectionMessage appearance={data.notice.appearance} title={data.notice.title}>
+          <Text>{data.notice.text}</Text>
+        </SectionMessage>
       ) : null}
       {a.limits.length > 0 ? (
         <Stack space="space.150">
