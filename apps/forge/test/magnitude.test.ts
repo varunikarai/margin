@@ -2,9 +2,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseChange } from "../backend/core/change.ts";
 import { loadPlant } from "../backend/core/plant.ts";
-import { equipmentOptions } from "../backend/core/proposal.ts";
+import { buildChange, equipmentOptions } from "../backend/core/proposal.ts";
+import { checkRaw } from "../backend/core/run.ts";
 import { assess } from "../backend/core/verdict.ts";
-import { magnitudeWarning } from "../src/frontend/magnitude.ts";
+import { magnitudeWarning, numberWarning } from "../src/frontend/magnitude.ts";
 
 const now = new Date("2026-12-04T00:00:00Z");
 const p101 = () => equipmentOptions(loadPlant()).find((e) => e.tag === "P-101")!;
@@ -70,11 +71,10 @@ describe("magnitudeWarning", () => {
     expect(magnitudeWarning("speedRpm", "29.5", "2950 rpm")).toContain("a tenth or less of");
   });
 
-  it("stays quiet on plausible values, blanks, non-numbers and missing design values", () => {
+  it("stays quiet on plausible values, blanks and missing design values", () => {
     expect(magnitudeWarning("densityMaxKgM3", "500", "850 kg/m3")).toBeNull();
     expect(magnitudeWarning("impellerDiameterMm", "260", "240 mm")).toBeNull();
     expect(magnitudeWarning("densityMaxKgM3", "", "850 kg/m3")).toBeNull();
-    expect(magnitudeWarning("densityMaxKgM3", "abc", "850 kg/m3")).toBeNull();
     expect(magnitudeWarning("densityMaxKgM3", "0.85", undefined)).toBeNull();
     expect(magnitudeWarning("densityMaxKgM3", "-1", "850 kg/m3")).toBeNull();
   });
@@ -105,6 +105,23 @@ describe("magnitudeWarning", () => {
     expect(magnitudeWarning("suctionPressureMaxBarg", "0.2", "1.5 barg")).toBeNull();
     // Below 1 barg on record, a real value can be ten times lower.
     expect(magnitudeWarning("suctionPressureMaxBarg", "0.05", "0.6 barg")).toBeNull();
+  });
+
+  it("names a value the check cannot read as a number, on every field, before it is saved", () => {
+    expect(magnitudeWarning("impellerDiameterMm", "9,5", "240 mm")).toBe(
+      "Not a number the check can read: write it with a decimal point and no thousands separator (9.5).",
+    );
+    expect(magnitudeWarning("designPressureBarg", "1,000", "10 barg")).toContain("(1.000 or 1000)");
+    expect(magnitudeWarning("impellerDiameterMm", "260 mm", "240 mm")).toBe(
+      "Not a number the check can read: write the number alone (260), in the unit the field names.",
+    );
+    expect(magnitudeWarning("maxTemperatureC", "86 °F", "40 °C")).toContain("write the number alone (86)");
+    expect(magnitudeWarning("densityMaxKgM3", "abc", "850 kg/m3")).toBe("Not a number the check can read. Saved like this, the check returns NEEDS_DATA.");
+    // Exactly what the save reads as a number passes: no warning on these.
+    for (const ok of ["260", " 260 ", "2.6e2", "-1", ".5"]) expect(numberWarning(ok), ok).toBeNull();
+    // And a value warned about is one the check refuses.
+    const raw = buildChange({ assetTag: "P-101", impellerDiameterMm: "9,5" });
+    expect(checkRaw("X", raw, loadPlant()).status).toBe("NEEDS_DATA");
   });
 
   it("is shown beside each field in the panel form", () => {

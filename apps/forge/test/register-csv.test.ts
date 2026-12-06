@@ -169,6 +169,20 @@ describe("readRegister", () => {
     const r = readRegister(csv(PSV, "P-1,pump,,speed,fast,rpm,,"));
     expect(r.errors).toEqual([{ line: 3, message: 'P-1.speed: "fast" is not a number' }]);
   });
+
+  it("says why a spreadsheet's European CSV is refused: semicolons between columns, a decimal comma", () => {
+    const semi = readRegister("tag;kind;name;field;value;unit;source;ref\nE-1;vessel;;designPressure;10;barg;DATASHEET;\n");
+    expect(semi.errors[0]!.message).toContain("this file separates columns with semicolons, so save it as comma-separated CSV");
+    const tabs = readRegister("tag\tkind\tname\tfield\tvalue\tunit\tsource\tref\n");
+    expect(tabs.errors[0]!.message).toContain("separates columns with tabs");
+    // A header that is wrong for another reason gets no separator hint.
+    expect(readRegister("tag;kind;value\n").errors[0]!.message).toBe(`the first line must be exactly: ${REGISTER_COLUMNS.join(",")}`);
+    const comma = readRegister(csv(PSV, 'E-1,vessel,,designPressure,"9,5",barg,DATASHEET,'));
+    expect(comma.items).toEqual([]);
+    expect(comma.errors[0]!.message).toBe('E-1.designPressure: "9,5" is not a number; write it with a decimal point and no thousands separator (9.5)');
+    // Three digits after the comma could be a thousands separator: both readings are offered.
+    expect(readRegister(csv(PSV, 'E-1,vessel,,designPressure,"1,000",kPag,DATASHEET,')).errors[0]!.message).toContain("(1.000 or 1000)");
+  });
 });
 
 describe("diffRegister", () => {

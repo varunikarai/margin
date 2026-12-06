@@ -200,7 +200,10 @@ export function readRegister(text: string): RegisterRead {
   if (rows.length === 0) return { items: [], errors: [{ line: 1, message: "the file is empty" }] };
   const header = rows[0]!.map((h) => h.trim().toLowerCase());
   if (header.join(",") !== REGISTER_COLUMNS.join(",")) {
-    return { items: [], errors: [{ line: 1, message: `the first line must be exactly: ${REGISTER_COLUMNS.join(",")}` }] };
+    // A spreadsheet set to a European locale saves "CSV" with semicolons; some tools save tabs.
+    const sep = header.length === 1 ? [";", "\t"].find((c) => header[0]!.split(c).map((h) => h.trim()).join(",") === REGISTER_COLUMNS.join(",")) : undefined;
+    const why = sep ? `; this file separates columns with ${sep === ";" ? "semicolons" : "tabs"}, so save it as comma-separated CSV` : "";
+    return { items: [], errors: [{ line: 1, message: `the first line must be exactly: ${REGISTER_COLUMNS.join(",")}${why}` }] };
   }
   if (rows.length - 1 > MAX_REGISTER_ROWS) {
     return { items: [], errors: [{ line: MAX_REGISTER_ROWS + 2, message: `more than ${MAX_REGISTER_ROWS} rows` }] };
@@ -273,7 +276,13 @@ export function readRegister(text: string): RegisterRead {
       const isYesNo = yesNo === "true" || yesNo === "false";
       return fail(line, isYesNo ? `${tag}.${field}: a yes/no takes no unit` : `${tag}.${field}: must be true or false, not "${value}"`);
     }
-    if (!NUMBER.test(value) || !Number.isFinite(Number(value))) return fail(line, `${tag}.${field}: "${value}" is not a number`);
+    if (!NUMBER.test(value) || !Number.isFinite(Number(value))) {
+      // "9,5" is a decimal comma; "1,000" could be one thousand or one: write the number with a point and no separators.
+      const point = value.replace(",", ".");
+      const either = /,\d{3}$/.test(value) ? `${point} or ${value.replace(",", "")}` : point;
+      const comma = /^[+-]?\d+,\d+$/.test(value) ? `; write it with a decimal point and no thousands separator (${either})` : "";
+      return fail(line, `${tag}.${field}: "${value}" is not a number${comma}`);
+    }
     if (!unit) return fail(line, `${tag}.${field}: a number needs a unit`);
     let quantity: units.Quantity;
     try {
