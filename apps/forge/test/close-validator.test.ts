@@ -51,7 +51,7 @@ describe("close validator", () => {
     read.mockResolvedValue(change("change-5"));
     const r = await validateClose(event("MOC-7"));
     expect(r.result).toBe(false);
-    expect(r.errorMessage).toMatch(/^Margin: C4 BLOCK\. E-101: expiry 2026-12-01T23:59:59\.999Z/);
+    expect(r.errorMessage).toMatch(/^Margin: C4 BLOCK\. E-101: expiry 2026-12-01T09:59:59\.999Z \(end of 2026-12-01 at UTC\+14:00/);
     expect(r.errorMessage).toContain("Close: temporary change removed");
     expect(r.errorMessage).toContain("Extend: new review");
   });
