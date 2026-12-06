@@ -60,7 +60,8 @@ Screenshots from the development site, 2026-12-05.
   PASS), and each says what failed and what to do next, with a retry where one helps, instead of a blank view.
 - **Plant explorer:** one Jira page (Apps → Margin plant explorer) lists the
   work items in the MOC project (the newest 200) with its equipment, change type, the verdict
-  computed now and whether its approval still holds, filtered to open, refused
+  computed now and whether its approval still holds (the change edited since, or
+  approved on plant data a register import has changed since), filtered to open, refused
   or overdue temporary changes, under a count of verdicts by status. It
   records nothing.
 - **Daily C4 clock:** once a day Margin runs C4 on the open temporary changes
@@ -95,7 +96,7 @@ Screenshots from the development site, 2026-12-05.
   is a near miss of a field (`densityKgM3`) rather than checking without it, or a
   permanent change given only as a description. A Rovo Studio agent built from the skill:
   [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 166 engine, 533 Forge app and 252 independent Python verifier
+- **Tests:** 166 engine, 534 Forge app and 252 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash

@@ -186,7 +186,7 @@ const shownUnit = (u: string) => (u === "degC" ? "°C" : u);
 
 /**
  * A recorded value as the form's helper shows it, in the form's unit first:
- * "10 barg", or "9.9974 barg (145 psig on record)" for a register kept in
+ * "10 barg", or "9.9974 barg (recorded as 145 psig)" for a register kept in
  * psig. The ten-times unit warning reads the leading number, so it compares
  * like with like; shown in the recorded unit, a correct 1.5 barg against a
  * suction recorded as 21.8 psig read as "a tenth of the design value".
@@ -195,7 +195,7 @@ function currentText(m: Measured, formUnit: string): string {
   if (m.unit === formUnit) return `${m.value} ${shownUnit(m.unit)}`;
   try {
     const v = Number(units.to(units.q(m.value, m.unit), formUnit).toPrecision(6));
-    return `${v} ${shownUnit(formUnit)} (${m.value} ${shownUnit(m.unit)} on record)`;
+    return `${v} ${shownUnit(formUnit)} (recorded as ${m.value} ${shownUnit(m.unit)})`;
   } catch {
     return `${m.value} ${shownUnit(m.unit)}`;
   }

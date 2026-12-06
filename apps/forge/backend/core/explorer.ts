@@ -27,10 +27,12 @@ export interface ExplorerIssue {
  * Where the approval stands, from the verdict history:
  * - approved: the approval gate let this version of the change through;
  * - edited: it was approved, then the change was edited, so the approval no longer covers it;
+ * - plant-changed: this version was approved, but against plant data that has changed since
+ *   (a register import or an edit), so the verdict shown now is not the one approved;
  * - not-approved: no approval on record;
  * - unknown: the history could not be read.
  */
-export type Approval = "approved" | "edited" | "not-approved" | "unknown";
+export type Approval = "approved" | "edited" | "plant-changed" | "not-approved" | "unknown";
 
 export interface ExplorerRow {
   key: string;
@@ -74,7 +76,8 @@ export function changeTypeOf(raw: unknown): ExplorerRow["changeType"] {
 export function approvalOf(state: ApprovalState | undefined): { approval: Approval; approvedAt?: string } {
   if (!state) return { approval: "unknown" };
   if (!state.approved) return { approval: "not-approved" };
-  return { approval: state.changeEdited ? "edited" : "approved", approvedAt: state.approved.at };
+  const approval = state.changeEdited ? "edited" : state.plantChanged ? "plant-changed" : "approved";
+  return { approval, approvedAt: state.approved.at };
 }
 
 /** C4's line in a verdict, if C4 ran (it runs on temporary changes only). */
