@@ -335,9 +335,14 @@ E-101,exchanger,,reliefBasis.scenarios,fire; tube rupture,,,
 [`demo-plant/register.csv`](../../demo-plant/register.csv) is the whole demo
 plant in this format; start from it. **Check** reads it and lists every problem
 by line (an unknown unit, a unit of the wrong kind such as a design pressure
-in metres, a number with no source, a relief valve that is not in the
-register, a value given twice) or what the import would add, change and
-remove. Every number needs a source (VENDOR, DATASHEET, ESTIMATE or USER): a
+in metres, a pressure in bare `bar` or `psi` that does not say gauge or
+absolute (write `barg` or `bara`, `psig` or `psia`), a value no field can
+take such as a negative flow or a pressure below absolute zero, a misspelt
+field a check reads such as `alarmhigh`, a number with no source, a relief
+valve that is not in the register, a value given twice) or what the import
+would add, change and remove, with any value that would move ten times or
+more (a specific gravity entered as kg/m3, psi entered as barg) listed as a
+warning to check before importing. Every number needs a source (VENDOR, DATASHEET, ESTIMATE or USER): a
 blank one is refused rather than read as a firm datasheet value, because only
 ESTIMATE triggers C2's caution near a limit. **Import** is offered only
 for a register with no problems, and replaces the whole register.
