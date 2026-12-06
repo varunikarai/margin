@@ -36,6 +36,7 @@ import {
 import { events, invoke } from "@forge/bridge";
 import { gauge } from "./gauge";
 import { magnitudeWarning } from "./magnitude";
+import { NEEDED_TEXT, editAction, neededFields, savedNote, shutoffHeadHelper } from "./next";
 import { SOURCE_LOOK, approvalText, plainError, utc, type Source, type Status } from "./look";
 import { Failure, Loading, NumberHelp, StatusLozenge } from "./parts";
 
@@ -211,11 +212,14 @@ const forEquipment = (prev: Proposal, tag: string | undefined, equipment: Equipm
 const ChangeForm = ({
   equipment,
   initial,
+  needed = [],
   onSaved,
   onCancel,
 }: {
   equipment: EquipmentOption[];
   initial: Proposal;
+  /** Fields the last check is waiting for (next.ts neededFields): marked in the form. */
+  needed?: string[];
   onSaved: (d: PanelData) => void;
   onCancel?: () => void;
 }) => {
@@ -288,7 +292,10 @@ const ChangeForm = ({
             onChange={(e: { target: { value?: string } }) => set(f.key, e.target.value ?? "")}
             placeholder="unchanged"
           />
-          {eq?.current[f.key] ? <HelperMessage>{`Design value now: ${eq.current[f.key]}`}</HelperMessage> : null}
+          {needed.includes(f.key) && NEEDED_TEXT[f.key] ? <HelperMessage>{NEEDED_TEXT[f.key]}</HelperMessage> : null}
+          {eq?.current[f.key] ? (
+            <HelperMessage>{(f.key === "shutoffHeadM" && shutoffHeadHelper(eq.current)) || `Design value now: ${eq.current[f.key]}`}</HelperMessage>
+          ) : null}
           {(() => {
             const w = magnitudeWarning(f.key, p[f.key], eq?.current[f.key]);
             return w ? <ErrorMessage>{w}</ErrorMessage> : null;
@@ -349,15 +356,15 @@ const limitText = (l: LimitLine) =>
   `${l.checkId}: ${l.value.toFixed(2)} ${l.unit} vs ${l.name} ${l.limit.toFixed(2)} ${l.unit}${l.exceeded ? " (exceeded)" : ""}`;
 
 /** One limit as a bar: how much of it the change uses, and by how much it is inside or over. */
-const LimitGauge = ({ l }: { l: LimitLine }) => {
-  const g = gauge(l);
+const LimitGauge = ({ l, check }: { l: LimitLine; check?: { status: Status; estimate: boolean } }) => {
+  const g = gauge(l, check);
   return (
     <Stack space="space.050">
       <Inline space="space.100" alignBlock="center" spread="space-between">
         <Text>
           <Strong>{g.title}</Strong>
         </Text>
-        <Lozenge appearance={g.state.appearance} isBold={g.state.appearance === "removed"}>
+        <Lozenge appearance={g.state.appearance} isBold={g.state.appearance !== "success"}>
           {g.state.text}
         </Lozenge>
       </Inline>
@@ -538,33 +545,22 @@ const Verdict = ({
   onRecheck,
   rechecking,
   onPackage,
+  saved,
 }: {
   data: PanelData;
   mode: Mode;
+  /** The line after a save: the verdict before and after (next.ts savedNote). */
+  saved?: string;
   onEdit: () => void;
   onRecheck: () => void;
   rechecking: boolean;
   onPackage: () => void;
 }) => {
   const a = data.assessment!;
+  const edit = editAction(a);
   const [showMaths, setShowMaths] = useState(mode === "panel");
   return (
     <Stack space="space.200">
-      {data.clock ? (
-        <SectionMessage appearance={data.clock.stillOverdue ? "error" : "information"} title={data.clock.stillOverdue ? "Overdue: flagged by the daily C4 clock" : "Flagged overdue by the daily C4 clock"}>
-          <Text>
-            {`${data.clock.line} Flagged ${data.clock.at.slice(0, 10)} ${data.clock.at.slice(11, 16)} UTC.` +
-              (data.clock.stillOverdue
-                ? " Take the temporary change out, or extend it through a new review."
-                : " It checks as within its period now, so the next daily run clears the flag.")}
-          </Text>
-        </SectionMessage>
-      ) : null}
-      {data.notice ? (
-        <SectionMessage appearance={data.notice.appearance} title={data.notice.title}>
-          <Text>{data.notice.text}</Text>
-        </SectionMessage>
-      ) : null}
       <Stack space="space.050">
         <Inline space="space.100" alignBlock="center" shouldWrap>
           <StatusLozenge status={a.status} />
@@ -580,17 +576,38 @@ const Verdict = ({
           {data.next}
         </Text>
       ) : null}
+      {saved ? (
+        <SectionMessage appearance="information">
+          <Text>{saved}</Text>
+        </SectionMessage>
+      ) : null}
+      {/* The verdict and what to do come first; the clock flag and the approval notice explain them. */}
+      {data.clock ? (
+        <SectionMessage appearance={data.clock.stillOverdue ? "error" : "information"} title={data.clock.stillOverdue ? "Overdue: flagged by the daily C4 clock" : "Flagged overdue by the daily C4 clock"}>
+          <Text>
+            {`${data.clock.line} Flagged ${data.clock.at.slice(0, 10)} ${data.clock.at.slice(11, 16)} UTC.` +
+              (data.clock.stillOverdue
+                ? " Take the temporary change out, or extend it through a new review."
+                : " It checks as within its period now, so the next daily run clears the flag.")}
+          </Text>
+        </SectionMessage>
+      ) : null}
+      {data.notice ? (
+        <SectionMessage appearance={data.notice.appearance} title={data.notice.title}>
+          <Text>{data.notice.text}</Text>
+        </SectionMessage>
+      ) : null}
       {a.limits.length > 0 ? (
         <Stack space="space.150">
           {a.limits.map((l) => (
-            <LimitGauge key={`${l.checkId}-${l.name}`} l={l} />
+            <LimitGauge key={`${l.checkId}-${l.name}`} l={l} check={a.checks.find((c) => c.checkId === l.checkId)} />
           ))}
           <NumberHelp limits={a.limits} initiallyOpen={mode === "panel"} />
         </Stack>
       ) : null}
       <ButtonGroup>
-        <Button appearance="default" onClick={onEdit}>
-          Edit change
+        <Button appearance={edit.primary ? "primary" : "default"} onClick={onEdit}>
+          {edit.label}
         </Button>
         <LoadingButton appearance="subtle" isLoading={rechecking} onClick={onRecheck}>
           Re-check
@@ -888,6 +905,7 @@ export const Margin = ({ mode }: { mode: Mode }) => {
   const [data, setData] = useState<PanelData | null>(null);
   const [editing, setEditing] = useState(false);
   const [rechecking, setRechecking] = useState(false);
+  const [saved, setSaved] = useState<string | undefined>();
 
   const load = () =>
     invoke("getPanel").then(
@@ -921,10 +939,12 @@ export const Margin = ({ mode }: { mode: Mode }) => {
   }
   const equipment = data.equipment ?? [];
   const onSaved = (d: PanelData) => {
+    if (d.assessment) setSaved(savedNote(data.assessment, d.assessment));
     setData({ ...data, ...d });
     setEditing(false);
   };
   const onRecheck = async () => {
+    setSaved(undefined);
     setRechecking(true);
     try {
       const r = (await invoke("recheck")) as PanelData;
@@ -944,7 +964,13 @@ export const Margin = ({ mode }: { mode: Mode }) => {
 
   if (editing) {
     return (
-      <ChangeForm equipment={equipment} initial={data.proposal ?? {}} onSaved={onSaved} onCancel={() => setEditing(false)} />
+      <ChangeForm
+        equipment={equipment}
+        initial={data.proposal ?? {}}
+        needed={neededFields(data.assessment)}
+        onSaved={onSaved}
+        onCancel={() => setEditing(false)}
+      />
     );
   }
   if (!data.assessment) {
@@ -969,7 +995,18 @@ export const Margin = ({ mode }: { mode: Mode }) => {
   }
   return (
     <Stack space="space.300">
-      <Verdict data={data} mode={mode} onEdit={() => setEditing(true)} onRecheck={onRecheck} rechecking={rechecking} onPackage={load} />
+      <Verdict
+        data={data}
+        mode={mode}
+        saved={saved}
+        onEdit={() => {
+          setSaved(undefined);
+          setEditing(true);
+        }}
+        onRecheck={onRecheck}
+        rechecking={rechecking}
+        onPackage={load}
+      />
       {warnings}
       <EquipmentHistory tag={data.proposal?.assetTag} />
       {history}

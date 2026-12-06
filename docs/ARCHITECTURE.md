@@ -30,6 +30,7 @@ flowchart LR
   RV --> CK
   MCP --> CK
   PS[(Plant data<br/>bundled demo plant, or<br/>Forge SQL register)] --> CK
+  SU[Setup on install or upgrade<br/>trigger → queue → consumer] --> WI
   CK[check.ts<br/>checkRaw] --> E{{Engine<br/>evaluate, pure}}
   E --> AS[Assessment<br/>verdict, limits, arithmetic, maths]
   AS --> H[(Verdict history<br/>Jira app properties)]
@@ -99,7 +100,11 @@ among the checks that apply (BLOCK, then NEEDS_DATA, NEEDS_MOC, PASS).
 | Equipment history | read live from the Teamwork Graph, as the viewing user | nothing (seeded demo records at install) |
 
 ## Install and setup
-On install or upgrade, `setup.ts` finds or creates the MOC project, seeds six
+On install or upgrade, the lifecycle trigger (`margin-setup`) only puts one
+job on the `margin-setup` queue, because Forge stops a trigger after 25 s; if
+the queue refuses, it does what fits in those 25 s and a reinstall finishes
+the rest. The queue consumer (`margin-setup-consumer`, up to 300 s, one job at
+a time, a failed step retried a minute later) runs the setup in `setup.ts`: it finds or creates the MOC project, seeds six
 demo changes and the plant records around them (incident items, links, a
 datasheet page per equipment), creates the Margin MOC workflow (Draft →
 Technical review → Hazard review → Approved → Implemented (PSSR) → Closed,
@@ -128,6 +133,13 @@ on; nothing is deleted, so a reinstall reuses what is there. See
   page to Jira administrators only. Each call also asks Jira, as the
   calling user, whether they hold the global ADMINISTER permission, and
   refuses if not or if the answer cannot be had.
+
+## Forge modules
+Every module in `apps/forge/manifest.yml`, with what it does, is in the table
+in [apps/forge/README.md](../apps/forge/README.md#what-is-in-it): two workflow
+validators, the issue panel and context panel, the admin page and the global
+page, three actions, the Rovo skill, the MCP module, the SQL register, the
+setup trigger and its queue consumer, and the daily scheduled trigger.
 
 ## Layout
 | Path | What |

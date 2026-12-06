@@ -22,8 +22,13 @@ says what is still open.
 ```bash
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r verification/requirements.txt
-pytest verification
+pytest -q verification
 ```
+
+CI runs the same command on Python 3.12. The differential tests call the
+TypeScript engine through Node and are skipped without it; run `npm ci` at the
+repository root first so they run. On main 53aac82 (2026-12-06) this printed
+`212 passed`.
 
 ## Layout
 
@@ -31,6 +36,8 @@ pytest verification
 |---|---|
 | `quantities.py` | The verifiers' own unit system (pint). Pressures in absolute Pa; gauge units offset by 101 325 Pa |
 | `vectors.py` | Loads the shared vectors in `test-vectors/` |
+| `test_vector_files.py` | Every vector file is well formed (check, formula version, tolerance, unique ids, a known status) before any verifier runs on it |
+| `conftest.py` | Puts this folder on the import path for the tests |
 | `c1.py` | C1 verifier, written from the engineering basis and vectors without reading the TypeScript check |
 | `c4.py` | C4 verifier, written from the engineering basis and vectors without reading the TypeScript check |
 | `c5.py` | C5 verifier, written from the engineering basis and vectors; takes p_max from `c2.py` |

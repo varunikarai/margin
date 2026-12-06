@@ -137,3 +137,18 @@ describe("every surface uses the shared language", () => {
     }
   });
 });
+
+describe("text fields keep every keystroke", () => {
+  const dir = new URL("../src/frontend/", import.meta.url);
+  // A controlled UI Kit text field (value={...}) sends each keystroke over the bridge and back;
+  // typing faster than the round trip drops characters. Found by hand on the register page:
+  // a typed four-line CSV arrived as ",".
+  it("no view binds a Textfield or TextArea value to state", () => {
+    for (const f of ["margin.tsx", "explorer.tsx", "register.tsx"]) {
+      const src = readFileSync(new URL(f, dir), "utf8");
+      for (const tag of src.match(/<(Textfield|TextArea)\b[^>]*>/g) ?? []) {
+        expect(tag, f).not.toMatch(/\svalue=\{/);
+      }
+    }
+  });
+});
