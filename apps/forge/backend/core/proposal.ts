@@ -73,6 +73,38 @@ export function fieldsNotFor(input: ProposalInput, kind: string): string[] {
   return wrong;
 }
 
+const INPUT_NAMES: readonly string[] = [
+  "assetTag", "changeType", "expiry", "description", "issueKey",
+  ...PROPOSAL_FIELDS.map((f) => f.key),
+  BLOCKABLE_FIELD.key,
+];
+
+/** A field name with its unit suffix and any "max" taken off, lower case: densityMaxKgM3 and densityKgM3 → "density". */
+function stem(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/(mm|rpm|kgm3|barg|bara|bar|psig|psia|psi|kpag|kpa|mpa|degc|degf|ft|in|c|f|k|m)$/, "")
+    .replace(/max|min/g, "");
+}
+
+/**
+ * Inputs whose name is a near miss of a field the tool reads (densityKgM3,
+ * shutoffHead, impellerdiametermm), each with the name it meant. Such a value
+ * would otherwise be dropped silently and the check run without it. Names that
+ * look like no field (the platform's own keys) are left alone.
+ */
+export function misnamedInputs(payload: Record<string, unknown>): { given: string; meant: string }[] {
+  const out: { given: string; meant: string }[] = [];
+  for (const given of Object.keys(payload)) {
+    if (given === "context" || INPUT_NAMES.includes(given) || blank(payload[given])) continue;
+    const meant = INPUT_NAMES.find(
+      (k) => k.toLowerCase() === given.toLowerCase() || (stem(given).length >= 4 && stem(k) === stem(given)),
+    );
+    if (meant) out.push({ given, meant });
+  }
+  return out;
+}
+
 /** "yes" / "no" / true / false → boolean; blank → undefined; anything else is refused, not guessed. */
 function yesNo(x: unknown): boolean | undefined {
   if (blank(x)) return undefined;
