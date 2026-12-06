@@ -14,6 +14,12 @@
  * correct gauge value can sit near zero, but one ten times above the record
  * is most likely psi (E-101's design pressure typed as 145 passes C3 and
  * leaves the change allowed). °C is not compared: an offset scale both ways.
+ *
+ * Two gauge fields are also compared downward, because a lower value there
+ * lowers the pressure a check computes: the worst-case suction (C2) and the
+ * pressure when closed in (C6). P-101's suction of 1.5 barg typed as 0.15
+ * (MPa) turns its 260 mm BLOCK into an allowed NEEDS_MOC once a vendor head
+ * is given.
  */
 
 const RATIO_FIELDS = new Set(["densityMaxKgM3", "impellerDiameterMm", "speedRpm", "shutoffHeadM"]);
@@ -26,11 +32,18 @@ const GAUGE_FIELDS = new Set([
   "setPressureBarg",
   "blockedInPressureBarg",
 ]);
+const LOWER_IS_RISKIER = new Set(["suctionPressureMaxBarg", "blockedInPressureBarg"]);
 const PSI_PER_BAR = 14.5038;
 
-function gaugeWarning(text: string, t: number, c: number, current: string): string | null {
-  if (c < 1 || t / c < 10) return null;
-  return `Check the unit: ${text} barg is ten times or more above the design value (${current}). If it is in psi, ${text} psig is about ${(t / PSI_PER_BAR).toFixed(1)} barg.`;
+function gaugeWarning(key: string, text: string, t: number, c: number, current: string): string | null {
+  if (c < 1) return null;
+  if (t / c >= 10) {
+    return `Check the unit: ${text} barg is ten times or more above the design value (${current}). If it is in psi, ${text} psig is about ${(t / PSI_PER_BAR).toFixed(1)} barg.`;
+  }
+  if (LOWER_IS_RISKIER.has(key) && t / c <= 0.1) {
+    return `Check the unit: ${text} barg is a tenth or less of the design value (${current}), and a lower value here lowers the pressure the check computes. If it is in MPa, ${text} MPa is about ${(t * 10).toFixed(1)} barg.`;
+  }
+  return null;
 }
 
 export function magnitudeWarning(key: string, typed: string | undefined, current: string | undefined): string | null {
@@ -40,7 +53,7 @@ export function magnitudeWarning(key: string, typed: string | undefined, current
   const t = Number(text);
   const c = Number.parseFloat(current ?? "");
   if (!Number.isFinite(t) || !Number.isFinite(c) || t <= 0 || c <= 0) return null;
-  if (GAUGE_FIELDS.has(key)) return gaugeWarning(text, t, c, current ?? "");
+  if (GAUGE_FIELDS.has(key)) return gaugeWarning(key, text, t, c, current ?? "");
   const ratio = t / c;
   if (ratio > 0.1 && ratio < 10) return null;
   if (key === "densityMaxKgM3" && t < 10) {
