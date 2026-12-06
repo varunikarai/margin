@@ -20,6 +20,10 @@
  * pressure when closed in (C6). P-101's suction of 1.5 barg typed as 0.15
  * (MPa) turns its 260 mm BLOCK into an allowed NEEDS_MOC once a vendor head
  * is given.
+ *
+ * Before any of that, a value the check cannot read as a number ("9,5" with a
+ * decimal comma, "260 mm" with its unit) is named while it is typed: saved, it
+ * would come back NEEDS_DATA with a parser message.
  */
 
 const RATIO_FIELDS = new Set(["densityMaxKgM3", "impellerDiameterMm", "speedRpm", "shutoffHeadM"]);
@@ -46,7 +50,23 @@ function gaugeWarning(key: string, text: string, t: number, c: number, current: 
   return null;
 }
 
+/** Why a typed value is not a number the check reads, or null when it is one (the same test the save applies). */
+export function numberWarning(typed: string | undefined): string | null {
+  const text = (typed ?? "").trim();
+  if (text === "" || Number.isFinite(Number(text))) return null;
+  if (/^[+-]?\d+,\d+$/.test(text)) {
+    const point = text.replace(",", ".");
+    const either = /,\d{3}$/.test(text) ? `${point} or ${text.replace(",", "")}` : point;
+    return `Not a number the check can read: write it with a decimal point and no thousands separator (${either}).`;
+  }
+  const lead = /^([+-]?(\d+\.?\d*|\.\d+))\s*[^\d\s.,+-]/.exec(text);
+  if (lead) return `Not a number the check can read: write the number alone (${lead[1]}), in the unit the field names.`;
+  return "Not a number the check can read. Saved like this, the check returns NEEDS_DATA.";
+}
+
 export function magnitudeWarning(key: string, typed: string | undefined, current: string | undefined): string | null {
+  const nan = numberWarning(typed);
+  if (nan) return nan;
   if (!RATIO_FIELDS.has(key) && !GAUGE_FIELDS.has(key)) return null;
   const text = (typed ?? "").trim();
   if (text === "") return null;
