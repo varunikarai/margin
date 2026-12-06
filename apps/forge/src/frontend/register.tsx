@@ -62,6 +62,7 @@ interface Check {
   count?: number;
   diff?: Diff;
   suspect?: string[];
+  dropped?: string[];
   currentError?: string;
   canImport: boolean;
 }
@@ -313,6 +314,19 @@ function Register() {
             ))}
           </List>
           <Text>A specific gravity entered as kg/m3, or psi entered as barg, would let a change through that should be refused.</Text>
+        </SectionMessage>
+      )}
+      {ready && result.dropped && result.dropped.length > 0 && (
+        <SectionMessage
+          appearance="warning"
+          title={`${result.dropped.length} value${result.dropped.length === 1 ? "" : "s"} on record not in this import: check nothing was left out`}
+        >
+          <List type="unordered">
+            {result.dropped.map((line, i) => (
+              <ListItem key={i}>{line}</ListItem>
+            ))}
+          </List>
+          <Text>A check takes a missing alarm, trip or operating limit as absent, and compares no relief valve the register does not name.</Text>
         </SectionMessage>
       )}
       {ready && result.diff && (

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { hashOf } from "../backend/core/history.ts";
 import { loadPlant } from "../backend/core/plant.ts";
 import { units } from "@margin/engine";
-import { FIELD_KINDS, MAX_SUSPECTS, REGISTER_COLUMNS, diffRegister, parseCsv, readRegister, unitSuspects, writeRegister } from "../backend/core/registerCsv.ts";
+import { FIELD_KINDS, MAX_SUSPECTS, REGISTER_COLUMNS, diffRegister, droppedValues, parseCsv, readRegister, unitSuspects, writeRegister } from "../backend/core/registerCsv.ts";
 
 const HEADER = REGISTER_COLUMNS.join(",");
 const csv = (...rows: string[]) => [HEADER, ...rows].join("\n");
@@ -232,5 +232,41 @@ describe("unitSuspects: values an import would move ten times or more", () => {
     expect(back).toContain("suspect: now.error ? [] : unitSuspects(now.items, r.items)");
     const front = readFileSync(new URL("../src/frontend/register.tsx", import.meta.url), "utf8");
     expect(front).toContain("check the unit before importing");
+  });
+});
+
+describe("droppedValues: what an import would leave out of an item it keeps", () => {
+  const plant = () => loadPlant();
+  const without = (tag: string, change: (e: ReturnType<typeof plant>[number]) => ReturnType<typeof plant>[number]) => plant().map((e) => (e.tag === tag ? change(e) : e));
+
+  it("names a dropped alarm, relief valve and downstream item (C3 would take the alarm as absent)", () => {
+    const noAlarm = without("V-201", (e) => {
+      const { alarmHigh: _a, ...design } = e.design;
+      return { ...e, design };
+    });
+    expect(droppedValues(plant(), noAlarm)).toEqual(["V-201.alarmHigh: 11 barg on record, not in the import"]);
+    const noPsv = without("E-101", (e) => {
+      const { reliefBasis: _r, ...rest } = e;
+      return rest;
+    });
+    expect(droppedValues(plant(), noPsv)).toEqual(["E-101.reliefBasis.psvTag: PSV-101 on record, not in the import"]);
+    expect(droppedValues(plant(), without("P-101", (e) => ({ ...e, downstream: [] })))).toEqual(["P-101.downstream: E-101 on record, not in the import"]);
+  });
+
+  it("stays quiet on the same register, a removed item (the diff lists it), a new value, and a field no check reads", () => {
+    expect(droppedValues(plant(), plant())).toEqual([]);
+    expect(droppedValues(plant(), plant().filter((e) => e.tag !== "V-201"))).toEqual([]);
+    const noRange = without("PT-101", (e) => {
+      const { rangeMax: _r, ...design } = e.design;
+      return { ...e, design };
+    });
+    expect(droppedValues(plant(), noRange)).toEqual([]);
+  });
+
+  it("is shown in the admin page's check result before import", () => {
+    const back = readFileSync(new URL("../backend/register.ts", import.meta.url), "utf8");
+    expect(back).toContain("dropped: now.error ? [] : droppedValues(now.items, r.items)");
+    const front = readFileSync(new URL("../src/frontend/register.tsx", import.meta.url), "utf8");
+    expect(front).toContain("check nothing was left out");
   });
 });
