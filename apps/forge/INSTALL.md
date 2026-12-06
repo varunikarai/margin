@@ -9,17 +9,24 @@ Forge and stores nothing outside Atlassian.
 ## 1. Install
 
 **From the installation link** (the link given with the Codegeist submission):
-open it signed in as a site admin, pick your site, review the permissions and
-choose **Get it now**.
+open it signed in as a site admin, pick your site and Jira, review the
+permissions and choose **Get it now**. If the installation page also offers
+**Confluence**, install it there on the same site as well (open the link again
+and pick Confluence): setup writes the equipment datasheets to Confluence, and
+the MOC package is a Confluence page. Then give setup a minute or two (see
+section 2) and, for the MCP tools, turn them on (section 4).
 
-**From source**, if you have the Forge CLI (Node 22.23.4+ or 24.22.1+) and want
-to run your own copy:
+**From source**, to run your own copy. You need Node 22.23.4+ or 24.22.1+, the
+Forge CLI and a Forge login (an Atlassian API token from
+id.atlassian.com/manage-profile/security/api-tokens):
 
 ```bash
+npm install -g @forge/cli
+forge login               # email and API token
 git clone https://github.com/varunikarai/margin.git && cd margin
 npm ci
 cd apps/forge
-forge register            # gives your copy its own app id in manifest.yml
+forge register            # asks for a name, a Developer Space and the terms; writes your own app id into manifest.yml
 npm run deploy            # build, then forge deploy to development
 forge install --site <your-site>.atlassian.net --product jira -e development
 forge install --site <your-site>.atlassian.net --product confluence -e development
