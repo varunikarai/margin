@@ -13,6 +13,8 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { Equipment, Status } from "@margin/engine";
 import { parseChange } from "./change.ts";
+import { BLOCKABLE_FIELD, PROPOSAL_FIELDS } from "./proposal.ts";
+import { FIELD_LABELS } from "./records.ts";
 import { checkRaw } from "./run.ts";
 import type { Assessment, LimitLine } from "./verdict.ts";
 
@@ -300,17 +302,34 @@ export function approvalNotice(state: ApprovalState, now: Assessment): Notice | 
 function value(v: unknown): string {
   if (v !== null && typeof v === "object" && "value" in (v as object)) {
     const m = v as { value: unknown; unit?: unknown; source?: unknown };
-    const src = typeof m.source === "string" && m.source !== "USER" ? ` (${m.source})` : "";
+    const src = typeof m.source === "string" && m.source !== "USER" ? ` (${m.source.toLowerCase()})` : "";
     return `${String(m.value)} ${String(m.unit ?? "")}`.trim() + src;
   }
+  if (typeof v === "boolean") return v ? "yes" : "no";
   return JSON.stringify(v);
 }
 
-/** The change in one line: "P-101 permanent: impellerDiameter 260 mm". */
+/**
+ * The name a person saw for a change field: the form's label without its unit
+ * ("Impeller diameter (mm)" → "Impeller diameter", the unit follows the value),
+ * then the MOC package's plain name, then the key itself.
+ */
+let specLabels: Record<string, string> | undefined;
+// Built on first use: proposal.ts imports registerCsv.ts, which imports this file, so the
+// fields are not there yet while this module loads.
+const SPEC_LABELS = (): Record<string, string> =>
+  (specLabels ??= {
+    ...FIELD_LABELS,
+    ...Object.fromEntries(PROPOSAL_FIELDS.map((f) => [f.field, f.label.replace(/\s*\([^)]*\)$/, "")])),
+    [BLOCKABLE_FIELD.field]: BLOCKABLE_FIELD.label,
+    notes: "Description",
+  });
+
+/** The change in one line, in the form's words: "P-101 permanent: Impeller diameter 260 mm". */
 export function describeChange(raw: unknown): string {
   if (raw === null || raw === undefined || typeof raw !== "object") return "no change recorded";
   const c = raw as { assetTag?: unknown; type?: unknown; expiry?: unknown; newSpec?: unknown };
   const head = `${String(c.assetTag ?? "?")} ${String(c.type ?? "permanent")}${typeof c.expiry === "string" ? ` until ${c.expiry}` : ""}`;
   const spec = c.newSpec && typeof c.newSpec === "object" ? Object.entries(c.newSpec as Record<string, unknown>) : [];
-  return spec.length ? `${head}: ${spec.map(([k, v]) => `${k} ${value(v)}`).join(", ")}` : head;
+  return spec.length ? `${head}: ${spec.map(([k, v]) => `${SPEC_LABELS()[k] ?? k} ${value(v)}`).join(", ")}` : head;
 }
