@@ -10,18 +10,23 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | Check | Status | Author | Verifier |
 |---|---|---|---|
 | [C1 Replacement in kind](#c1) | written, engine done; verifier written, open G1 and G2 for the author ([verification](../verification/README.md)) | Aeshvarya | Varunika |
-| [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.1.0), vectors c2-001..011; verifier done and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
+| [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.1.1), vectors c2-001..011; verifier done and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | written, engine done (C3-1.2.0), vectors c3-001..013; verifier written, open G1 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C4 Temporary-change clock](#c4) | written, engine done, vectors c4-001..006; verifier written and agrees ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C5 Relief basis](#c5) | written, engine done except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..009; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
-| [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.2.0), vectors c6-001..010; verifier written, open G1, G3, G4 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
+| [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.2.1), vectors c6-001..010; verifier written, open G1, G3, G4 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 
 ---
 
 <a id="c2"></a>
 ## C2: Pump shutoff pressure vs downstream design pressure
 
-**Version:** C2-1.1.0
+**Version:** C2-1.1.1
+
+**Changes:** C2-1.1.1 (2026-12-07): a maximum suction pressure below absolute
+zero (a gauge value under −1.01325 barg) is rejected, as the table of
+rejected input says. Before, it lowered p_max, and a BLOCK could become a
+PASS (found by a probe, PR 77). Output for every physical input is unchanged.
 
 ### Question
 After a change to a centrifugal pump (impeller, speed, suction conditions),
@@ -496,9 +501,15 @@ choice**. OSHA 3918 pages are its printed page numbers.
 <a id="c6"></a>
 ## C6: Trapped-liquid thermal expansion
 
-**Version:** C6-1.2.0 (draft, awaiting verifier sign-off)
+**Version:** C6-1.2.1 (draft, awaiting verifier sign-off)
 
-**Changes:** C6-1.2.0 (2026-12-05): κ is taken level by level. What the
+**Changes:** C6-1.2.1 (2026-12-07): a blocked-in or design pressure below
+absolute zero, or a temperature at or below absolute zero, is rejected, as the
+paragraph on rejected input says. Before, a maximum temperature typed as
+−300 °C read as a cooling and the line passed (found by a probe, PR 77).
+Output for every physical input is unchanged.
+
+C6-1.2.0 (2026-12-05): κ is taken level by level. What the
 change sets wins over the record, and compressibility beats bulk modulus only
 at the same level. Before, a recorded compressibility beat a bulk modulus the
 change set, so a change to a stiffer liquid was checked with the old κ and

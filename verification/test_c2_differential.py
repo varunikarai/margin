@@ -8,6 +8,7 @@ not on the PATH.
 
 from __future__ import annotations
 
+import copy
 import json
 import random
 import shutil
@@ -120,16 +121,20 @@ def has_missing_limit(case: dict) -> bool:
     return any("designPressure" not in plant[t]["design"] for t in pump["downstream"])
 
 
-@pytest.fixture(scope="module")
-def runs():
-    rng = random.Random(SEED)
-    cases = [random_case(rng, i) for i in range(N_CASES)]
+def run_both(cases: list[dict]) -> list:
+    """Each case with the verifier's result and the engine's."""
     proc = subprocess.run(
         [NODE, "--experimental-strip-types", "--no-warnings", str(BRIDGE)],
         input=json.dumps(cases), capture_output=True, text=True, check=True,
     )
     engine = {r["id"]: r for r in json.loads(proc.stdout)}
     return [(c, python_result(c), engine[c["id"]]) for c in cases]
+
+
+@pytest.fixture(scope="module")
+def runs():
+    rng = random.Random(SEED)
+    return run_both([random_case(rng, i) for i in range(N_CASES)])
 
 
 def mismatches(runs) -> list:
@@ -166,3 +171,53 @@ def test_engine_and_verifier_agree_when_a_limit_is_missing(runs):
     assert partial, "generator produced no missing-limit cases"
     bad = mismatches(partial)
     assert not bad, f"{len(bad)} of {len(partial)} cases disagree; first 5: {bad[:5]}"
+
+
+N_BELOW = 600
+SEED_BELOW = 20261207
+
+
+def with_suction(case: dict, name: str, barg: float, unit: str, scale: float, in_change: bool) -> dict:
+    """A copy of the case with its maximum suction pressure set, in the change or on the pump."""
+    case = copy.deepcopy(case)
+    case["id"] = name
+    spec = _m(barg * scale, unit, "USER")
+    if in_change:
+        case["change"]["newSpec"]["suctionPressureMax"] = spec
+    else:
+        case["change"]["newSpec"].pop("suctionPressureMax", None)
+        case["plant"][0]["design"]["suctionPressureMax"] = spec
+    return case
+
+
+@needs_node
+def test_both_refuse_a_suction_pressure_below_absolute_zero_and_compute_just_above_it():
+    """PR 77: under -1.01325 barg is below 0 Pa absolute, in the change or on the pump, in any pressure unit.
+
+    The same random change is run twice, once with a suction under absolute zero and once with the nearest
+    vacuum above it (down to exactly -1.01325 barg, which is 0 Pa absolute, where the engine computes). Where the second is accepted by both
+    (the other rejections, an impeller too big for the casing, are shared), the first must be rejected by both.
+    """
+    rng = random.Random(SEED_BELOW)
+    below, above = [], []
+    for i in range(N_BELOW):
+        base = random_case(rng, i)
+        unit, scale = rng.choice([("barg", 1.0), ("kPag", 100.0), ("psig", 14.503773773020923)])
+        in_change = rng.random() < 0.5
+        bad = rng.choice([-1.0133, -1.1, rng.uniform(-5, -1.0133), rng.uniform(-60, -5)])
+        below.append(with_suction(base, f"below-{i}", bad, unit, scale, in_change))
+        # Exactly 0 Pa absolute only in units whose conversion is exact; -14.69... psig is 0 Pa to within rounding
+        # noise (about 1e-10 Pa), which the two unit systems round to either side of zero.
+        edge = [-1.01325] if unit != "psig" else []
+        above.append(with_suction(base, f"above-{i}", rng.choice(edge + [rng.uniform(-1.0132, -0.9)]), unit, scale, in_change))
+    runs_below, runs_above = run_both(below), run_both(above)
+    assert not mismatches(runs_below), mismatches(runs_below)[:5]
+    assert not mismatches(runs_above), mismatches(runs_above)[:5]
+    tested = 0
+    for (_, py_b, ts_b), (_, py_a, ts_a) in zip(runs_below, runs_above):
+        if py_a.get("rejected") or ts_a.get("rejected"):
+            continue                                    # rejected for another reason in both
+        tested += 1
+        assert py_b.get("rejected") and ts_b.get("rejected"), (py_b, ts_b)
+        assert py_a["status"] in ("PASS", "BLOCK", "NEEDS_DATA")
+    assert tested > 0.8 * N_BELOW
