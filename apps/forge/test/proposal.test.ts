@@ -31,6 +31,7 @@ import { ChangeDataError, parseChange } from "../backend/core/change.ts";
 import { checkRaw } from "../backend/core/run.ts";
 import { readFileSync } from "node:fs";
 import { magnitudeWarning } from "../src/frontend/magnitude.ts";
+import { shutoffHeadHelper } from "../src/frontend/next.ts";
 import { loadPlant } from "../backend/core/plant.ts";
 import { getPanel, saveChange } from "../backend/resolvers.ts";
 
@@ -138,8 +139,10 @@ describe("equipmentOptions", () => {
       e.tag === "P-101" ? { ...e, design: { ...e.design, suctionPressureMax: { value: 21.8, unit: "psig", source: "DATASHEET" as const }, impellerDiameter: { value: 9.449, unit: "in", source: "DATASHEET" as const } } } : e,
     );
     const p101 = equipmentOptions(plant).find((o) => o.tag === "P-101")!;
-    expect(p101.current["suctionPressureMaxBarg"]).toBe("1.50306 barg (21.8 psig on record)");
-    expect(p101.current["impellerDiameterMm"]).toBe("240.005 mm (9.449 in on record)");
+    expect(p101.current["suctionPressureMaxBarg"]).toBe("1.50306 barg (recorded as 21.8 psig)");
+    expect(p101.current["impellerDiameterMm"]).toBe("240.005 mm (recorded as 9.449 in)");
+    // The shutoff head helper wraps the impeller text; it reads once as "on record".
+    expect(shutoffHeadHelper(p101.current)).toBe("On record now: 95 m, for the 240.005 mm (recorded as 9.449 in) impeller on record");
     // A correct 1.5 barg is not "a tenth of the design value"; 0.15 still is.
     expect(magnitudeWarning("suctionPressureMaxBarg", "1.5", p101.current["suctionPressureMaxBarg"])).toBeNull();
     expect(magnitudeWarning("suctionPressureMaxBarg", "0.15", p101.current["suctionPressureMaxBarg"])).toContain("MPa");
