@@ -35,6 +35,23 @@ describe("why the form warns: a density typo turns the headline BLOCK into an al
   });
 });
 
+describe("why the form warns on gauge pressures: E-101's design pressure typed in psi is allowed", () => {
+  it("10 → 145 barg passes C3 and leaves the change NEEDS_MOC", () => {
+    const a = assess(
+      parseChange("X", {
+        assetTag: "E-101",
+        type: "permanent",
+        oldSpec: {},
+        newSpec: { designPressure: { value: 145, unit: "barg", source: "USER" } },
+      }),
+      loadPlant(),
+      now,
+    );
+    expect(a.status).toBe("NEEDS_MOC");
+    expect(a.checks.find((c) => c.checkId === "C3")?.status).toBe("PASS");
+  });
+});
+
 describe("magnitudeWarning", () => {
   it("reads the design value the form already shows for P-101", () => {
     expect(p101().current.densityMaxKgM3).toBe("850 kg/m3");
@@ -62,10 +79,22 @@ describe("magnitudeWarning", () => {
     expect(magnitudeWarning("densityMaxKgM3", "-1", "850 kg/m3")).toBeNull();
   });
 
-  it("never compares offset scales (barg, °C), where a right value can sit near zero", () => {
+  it("never flags a gauge pressure or °C for being small, where a right value can sit near zero", () => {
     expect(magnitudeWarning("suctionPressureMaxBarg", "0.1", "1.5 barg")).toBeNull();
     expect(magnitudeWarning("maxTemperatureC", "2", "30 °C")).toBeNull();
     expect(magnitudeWarning("designPressureBarg", "0.5", "10 barg")).toBeNull();
+    expect(magnitudeWarning("maxTemperatureC", "300", "30 °C")).toBeNull();
+  });
+
+  it("flags a gauge pressure ten times above the record as likely psi", () => {
+    const w = magnitudeWarning("designPressureBarg", "145", "10 barg");
+    expect(w).toContain("Check the unit");
+    expect(w).toContain("145 psig is about 10.0 barg");
+    expect(magnitudeWarning("setPressureBarg", "100", "10 barg")).toContain("psi");
+    expect(magnitudeWarning("designPressureBarg", "99", "10 barg")).toBeNull();
+    expect(magnitudeWarning("designPressureBarg", "16", "10 barg")).toBeNull();
+    // A record below 1 barg makes ten times too easy to reach with a real value.
+    expect(magnitudeWarning("operatingPressureMaxBarg", "5", "0.3 barg")).toBeNull();
   });
 
   it("is shown beside each field in the panel form", () => {
