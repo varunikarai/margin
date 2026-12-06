@@ -36,6 +36,7 @@ import {
 import { events, invoke } from "@forge/bridge";
 import { gauge } from "./gauge";
 import { magnitudeWarning } from "./magnitude";
+import { NEEDED_TEXT, editAction, neededFields, savedNote, shutoffHeadHelper } from "./next";
 import { approvalText, plainError, utc, type Status } from "./look";
 import { Failure, Loading, NumberHelp, StatusLozenge } from "./parts";
 
@@ -213,11 +214,14 @@ const forEquipment = (prev: Proposal, tag: string | undefined, equipment: Equipm
 const ChangeForm = ({
   equipment,
   initial,
+  needed = [],
   onSaved,
   onCancel,
 }: {
   equipment: EquipmentOption[];
   initial: Proposal;
+  /** Fields the last check is waiting for (next.ts neededFields): marked in the form. */
+  needed?: string[];
   onSaved: (d: PanelData) => void;
   onCancel?: () => void;
 }) => {
@@ -290,7 +294,10 @@ const ChangeForm = ({
             onChange={(e: { target: { value?: string } }) => set(f.key, e.target.value ?? "")}
             placeholder="unchanged"
           />
-          {eq?.current[f.key] ? <HelperMessage>{`Design value now: ${eq.current[f.key]}`}</HelperMessage> : null}
+          {needed.includes(f.key) && NEEDED_TEXT[f.key] ? <HelperMessage>{NEEDED_TEXT[f.key]}</HelperMessage> : null}
+          {eq?.current[f.key] ? (
+            <HelperMessage>{(f.key === "shutoffHeadM" && shutoffHeadHelper(eq.current)) || `Design value now: ${eq.current[f.key]}`}</HelperMessage>
+          ) : null}
           {(() => {
             const w = magnitudeWarning(f.key, p[f.key], eq?.current[f.key]);
             return w ? <ErrorMessage>{w}</ErrorMessage> : null;
@@ -547,15 +554,19 @@ const Verdict = ({
   onRecheck,
   rechecking,
   onPackage,
+  saved,
 }: {
   data: PanelData;
   mode: Mode;
+  /** The line after a save: the verdict before and after (next.ts savedNote). */
+  saved?: string;
   onEdit: () => void;
   onRecheck: () => void;
   rechecking: boolean;
   onPackage: () => void;
 }) => {
   const a = data.assessment!;
+  const edit = editAction(a);
   const [showMaths, setShowMaths] = useState(mode === "panel");
   return (
     <Stack space="space.200">
@@ -573,6 +584,11 @@ const Verdict = ({
           <Strong>Next: </Strong>
           {data.next}
         </Text>
+      ) : null}
+      {saved ? (
+        <SectionMessage appearance="information">
+          <Text>{saved}</Text>
+        </SectionMessage>
       ) : null}
       {/* The verdict and what to do come first; the clock flag and the approval notice explain them. */}
       {data.clock ? (
@@ -599,8 +615,8 @@ const Verdict = ({
         </Stack>
       ) : null}
       <ButtonGroup>
-        <Button appearance="default" onClick={onEdit}>
-          Edit change
+        <Button appearance={edit.primary ? "primary" : "default"} onClick={onEdit}>
+          {edit.label}
         </Button>
         <LoadingButton appearance="subtle" isLoading={rechecking} onClick={onRecheck}>
           Re-check
@@ -898,6 +914,7 @@ export const Margin = ({ mode }: { mode: Mode }) => {
   const [data, setData] = useState<PanelData | null>(null);
   const [editing, setEditing] = useState(false);
   const [rechecking, setRechecking] = useState(false);
+  const [saved, setSaved] = useState<string | undefined>();
 
   const load = () =>
     invoke("getPanel").then(
@@ -931,10 +948,12 @@ export const Margin = ({ mode }: { mode: Mode }) => {
   }
   const equipment = data.equipment ?? [];
   const onSaved = (d: PanelData) => {
+    if (d.assessment) setSaved(savedNote(data.assessment, d.assessment));
     setData({ ...data, ...d });
     setEditing(false);
   };
   const onRecheck = async () => {
+    setSaved(undefined);
     setRechecking(true);
     try {
       const r = (await invoke("recheck")) as PanelData;
@@ -954,7 +973,13 @@ export const Margin = ({ mode }: { mode: Mode }) => {
 
   if (editing) {
     return (
-      <ChangeForm equipment={equipment} initial={data.proposal ?? {}} onSaved={onSaved} onCancel={() => setEditing(false)} />
+      <ChangeForm
+        equipment={equipment}
+        initial={data.proposal ?? {}}
+        needed={neededFields(data.assessment)}
+        onSaved={onSaved}
+        onCancel={() => setEditing(false)}
+      />
     );
   }
   if (!data.assessment) {
@@ -979,7 +1004,18 @@ export const Margin = ({ mode }: { mode: Mode }) => {
   }
   return (
     <Stack space="space.300">
-      <Verdict data={data} mode={mode} onEdit={() => setEditing(true)} onRecheck={onRecheck} rechecking={rechecking} onPackage={load} />
+      <Verdict
+        data={data}
+        mode={mode}
+        saved={saved}
+        onEdit={() => {
+          setSaved(undefined);
+          setEditing(true);
+        }}
+        onRecheck={onRecheck}
+        rechecking={rechecking}
+        onPackage={load}
+      />
       {warnings}
       <EquipmentHistory tag={data.proposal?.assetTag} />
       {history}
