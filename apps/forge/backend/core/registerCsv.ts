@@ -376,6 +376,27 @@ export function diffRegister(current: Equipment[], next: Equipment[]): RegisterD
  */
 export const MAX_SUSPECTS = 20;
 
+const GAUGE_UNITS = new Set(["barg", "kPag", "psig"]);
+/** Gauge fields where a lower value lowers the pressure a check computes (C2 suction, C6 closed in). */
+const LOWER_IS_RISKIER = new Set(["suctionPressureMax", "blockedInPressure"]);
+
+/**
+ * Two gauge values compared as gauge, where the absolute comparison hides a
+ * unit slip: 1.5 barg → 0.15 barg (MPa typed as barg) is only 2.2 times in
+ * absolute terms. Only from a record of at least 1 barg, upward for any field
+ * (psi typed as barg) and downward only where lower is the riskier way.
+ */
+function gaugeShift(field: string, a: Measured, b: Measured, qa: units.Quantity, qb: units.Quantity): string | undefined {
+  if (!GAUGE_UNITS.has(a.unit) || !GAUGE_UNITS.has(b.unit)) return undefined;
+  const ga = qa.si - units.ATM_PA;
+  const gb = qb.si - units.ATM_PA;
+  if (ga < 1e5 || gb <= 0) return undefined;
+  const g = gb / ga;
+  if (g >= 10) return `about ${Math.round(g)} times larger as gauge pressure`;
+  if (g <= 0.1 && LOWER_IS_RISKIER.has(field)) return `about ${Math.round(1 / g)} times smaller as gauge pressure`;
+  return undefined;
+}
+
 export function unitSuspects(current: Equipment[], next: Equipment[]): string[] {
   const out: string[] = [];
   const now = new Map(current.map((e) => [e.tag, e]));
@@ -396,8 +417,11 @@ export function unitSuspects(current: Equipment[], next: Equipment[]): string[] 
       }
       if (!units.sameDim(qa.dim, qb.dim) || qa.si <= 0 || qb.si <= 0) continue;
       const ratio = qb.si / qa.si;
-      if (ratio > 0.1 && ratio < 10) continue;
-      const how = ratio >= 10 ? `about ${Math.round(ratio)} times larger` : `about ${Math.round(1 / ratio)} times smaller`;
+      const how =
+        ratio >= 10 ? `about ${Math.round(ratio)} times larger`
+        : ratio <= 0.1 ? `about ${Math.round(1 / ratio)} times smaller`
+        : gaugeShift(field, a, b, qa, qb);
+      if (!how) continue;
       out.push(`${e.tag}.${field}: ${a.value} ${a.unit} → ${b.value} ${b.unit}, ${how}`);
       if (out.length >= MAX_SUSPECTS) return out;
     }

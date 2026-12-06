@@ -79,8 +79,7 @@ describe("magnitudeWarning", () => {
     expect(magnitudeWarning("densityMaxKgM3", "-1", "850 kg/m3")).toBeNull();
   });
 
-  it("never flags a gauge pressure or °C for being small, where a right value can sit near zero", () => {
-    expect(magnitudeWarning("suctionPressureMaxBarg", "0.1", "1.5 barg")).toBeNull();
+  it("never flags a gauge pressure or °C for being small where lower is the safe way, since a right value can sit near zero", () => {
     expect(magnitudeWarning("maxTemperatureC", "2", "30 °C")).toBeNull();
     expect(magnitudeWarning("designPressureBarg", "0.5", "10 barg")).toBeNull();
     expect(magnitudeWarning("maxTemperatureC", "300", "30 °C")).toBeNull();
@@ -95,6 +94,17 @@ describe("magnitudeWarning", () => {
     expect(magnitudeWarning("designPressureBarg", "16", "10 barg")).toBeNull();
     // A record below 1 barg makes ten times too easy to reach with a real value.
     expect(magnitudeWarning("operatingPressureMaxBarg", "5", "0.3 barg")).toBeNull();
+  });
+
+  it("flags a suction or closed-in pressure a tenth or less of the record as likely MPa, where lower lowers the computed pressure", () => {
+    // P-101 at 260 mm with its vendor head: suction 1.5 barg gives BLOCK, 0.15 gives an allowed NEEDS_MOC.
+    const w = magnitudeWarning("suctionPressureMaxBarg", "0.15", "1.5 barg");
+    expect(w).toContain("a tenth or less of the design value (1.5 barg)");
+    expect(w).toContain("0.15 MPa is about 1.5 barg");
+    expect(magnitudeWarning("blockedInPressureBarg", "0.3", "3 barg")).toContain("0.3 MPa is about 3.0 barg");
+    expect(magnitudeWarning("suctionPressureMaxBarg", "0.2", "1.5 barg")).toBeNull();
+    // Below 1 barg on record, a real value can be ten times lower.
+    expect(magnitudeWarning("suctionPressureMaxBarg", "0.05", "0.6 barg")).toBeNull();
   });
 
   it("is shown beside each field in the panel form", () => {

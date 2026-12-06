@@ -200,13 +200,27 @@ describe("unitSuspects: values an import would move ten times or more", () => {
     );
   });
 
+  it("compares gauge with gauge where absolute terms hide the slip: MPa as barg on suction, psi as barg on a low design pressure", () => {
+    // 1.5 → 0.15 barg is 2.5 → 1.16 bara, only about 2 times in absolute terms.
+    expect(unitSuspects(plant(), edit("P-101", "suctionPressureMax", 0.15, "barg"))).toEqual([
+      "P-101.suctionPressureMax: 1.5 barg → 0.15 barg, about 10 times smaller as gauge pressure",
+    ]);
+    expect(unitSuspects(plant(), edit("L-101", "blockedInPressure", 0.3, "barg"))).toEqual([
+      "L-101.blockedInPressure: 3 barg → 0.3 barg, about 10 times smaller as gauge pressure",
+    ]);
+    // 1.5 barg typed in psi (21.8) is 2.5 → 22.8 bara, 9 times in absolute terms.
+    const low = plant().map((e) => (e.tag === "E-101" ? { ...e, design: { ...e.design, designPressure: { ...e.design["designPressure"]!, value: 1.5 } } } : e));
+    const psi = low.map((e) => (e.tag === "E-101" ? { ...e, design: { ...e.design, designPressure: { ...e.design["designPressure"]!, value: 21.8 } } } : e));
+    expect(unitSuspects(low, psi)).toEqual(["E-101.designPressure: 1.5 barg → 21.8 barg, about 15 times larger as gauge pressure"]);
+  });
+
   it("stays quiet on real changes, restated units and offset scales", () => {
     expect(unitSuspects(plant(), plant())).toEqual([]);
     expect(unitSuspects(plant(), edit("E-101", "designPressure", 16, "barg"))).toEqual([]);
     // 10 barg restated in psig is the same pressure.
     expect(unitSuspects(plant(), edit("E-101", "designPressure", 145.04, "psig"))).toEqual([]);
-    // A gauge value near zero is not ten times off in absolute terms.
-    expect(unitSuspects(plant(), edit("P-101", "suctionPressureMax", 0.1, "barg"))).toEqual([]);
+    // A lower design pressure is the safe way for these checks (C3 compares it), so near zero is not flagged.
+    expect(unitSuspects(plant(), edit("E-101", "designPressure", 0.5, "barg"))).toEqual([]);
     // °C compared in kelvin: 30 → 300 °C is under two times.
     expect(unitSuspects(plant(), edit("L-101", "maxTemperature", 300, "degC"))).toEqual([]);
   });
