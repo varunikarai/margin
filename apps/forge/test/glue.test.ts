@@ -173,6 +173,22 @@ describe("check_change action / MCP tool", () => {
     expect(await checkChange({ assetTag: "E-101", designPressureBarg: 16 })).not.toHaveProperty("unitCheck");
   });
 
+  it("refuses a misnamed input instead of dropping it and checking the rest without it", async () => {
+    // densityKgM3 for densityMaxKgM3: dropped, P-101 at 260 mm alone is BLOCK, and the caller would read that as the density checked.
+    expect(await checkChange({ assetTag: "P-101", impellerDiameterMm: 260, densityKgM3: 85 } as never)).toEqual({
+      verdict: "ERROR",
+      error: '"densityKgM3" is not an input; the field is "densityMaxKgM3". Check again with that name, or the value is not checked.',
+      allowedOnApproval: false,
+    });
+    for (const [given, meant] of [["shutoffHead", "shutoffHeadM"], ["impellerdiametermm", "impellerDiameterMm"], ["designPressurePsig", "designPressureBarg"], ["maxTemperature", "maxTemperatureC"], ["assettag", "assetTag"]]) {
+      const out = (await checkChange({ assetTag: "P-101", [given!]: 1 } as never)) as { error?: string };
+      expect(out.error).toContain(`"${given}" is not an input; the field is "${meant}"`);
+    }
+    // Keys that look like no field (the platform's own) and blank values are left alone.
+    expect(await checkChange({ assetTag: "P-101", impellerDiameterMm: 260, cloudId: "x", densityKgM3: "" } as never)).toMatchObject({ verdict: "BLOCK" });
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("refuses a field the equipment does not have, as the panel save does, instead of checking only the rest", async () => {
     expect(await checkChange({ assetTag: "P-101", impellerDiameterMm: 260, setPressureBarg: 50 })).toEqual({
       verdict: "ERROR",

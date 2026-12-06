@@ -13,7 +13,7 @@ import { checkIssueAndRecord, checkRaw } from "./check.ts";
 import { getPlant } from "./plantSource.ts";
 import type { Actor as Who } from "./core/history.ts";
 import { explain } from "./core/explain.ts";
-import { type ProposalInput, buildChange, fieldsNotFor, unitSuspectsForChange } from "./core/proposal.ts";
+import { type ProposalInput, buildChange, fieldsNotFor, misnamedInputs, unitSuspectsForChange } from "./core/proposal.ts";
 import type { Assessment } from "./core/verdict.ts";
 import { writePackage } from "./package.ts";
 
@@ -75,6 +75,12 @@ export async function checkChange(payload: CheckChangeInput & { context?: unknow
       const a = (await checkIssueAndRecord(issueKey, "user", { surface: "check_change", who: caller(payload, context) })).assessment;
       console.log(`check_change ${issueKey}: ${a.status}`);
       return toolOutput(a);
+    }
+    // A misnamed input would be dropped and the rest checked without it.
+    const misnamed = misnamedInputs(payload as Record<string, unknown>);
+    if (misnamed.length > 0) {
+      const names = misnamed.map((m) => `"${m.given}" is not an input; the field is "${m.meant}"`).join("; ");
+      return { verdict: "ERROR", error: `${names}. Check again with that name, or the value is not checked.`, allowedOnApproval: false };
     }
     const plant = await getPlant();
     // The panel save refuses a field the equipment does not have; so does the tool, rather
