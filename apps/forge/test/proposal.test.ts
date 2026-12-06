@@ -38,6 +38,17 @@ describe("buildChange", () => {
     expect(parseChange("X", c).type).toBe("temporary");
   });
 
+  it("refuses a permanent change with only a description, which would otherwise PASS on nothing checked", () => {
+    for (const changeType of [undefined, "", "permanent"]) {
+      expect(() => buildChange({ assetTag: "E-101", changeType, description: "raise the alarm to 9.5 barg" })).toThrow(
+        /sets no design value; a description is recorded, never checked/,
+      );
+    }
+    // With a value, or as a temporary change (C4 checks its end date), the description is kept.
+    expect(buildChange({ assetTag: "E-101", alarmHighBarg: 9.5, description: "raise the alarm" })["newSpec"]).toMatchObject({ notes: "raise the alarm" });
+    expect(buildChange({ assetTag: "E-101", changeType: "temporary", expiry: "2026-12-20", description: "hose bypass" })["newSpec"]).toEqual({ notes: "hose bypass" });
+  });
+
   it("leaves non-numbers for the parser to refuse", () => {
     expect(() => parseChange("X", buildChange({ assetTag: "P-101", impellerDiameterMm: "two hundred" }))).toThrow(/finite number/);
   });

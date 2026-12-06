@@ -173,6 +173,15 @@ describe("check_change action / MCP tool", () => {
     expect(await checkChange({ assetTag: "E-101", designPressureBarg: 16 })).not.toHaveProperty("unitCheck");
   });
 
+  it("refuses a permanent change carried only in the description (the declared inputs are the pump fields)", async () => {
+    // Before: PASS, allowed at Approve, "within the limits checked", with nothing checked.
+    expect(await checkChange({ assetTag: "E-101", description: "raise the alarm to 9.5 barg" })).toEqual({
+      verdict: "ERROR",
+      error: "the change sets no design value; a description is recorded, never checked. Enter the new value in its field",
+      allowedOnApproval: false,
+    });
+  });
+
   it("refuses a misnamed input instead of dropping it and checking the rest without it", async () => {
     // densityKgM3 for densityMaxKgM3: dropped, P-101 at 260 mm alone is BLOCK, and the caller would read that as the density checked.
     expect(await checkChange({ assetTag: "P-101", impellerDiameterMm: 260, densityKgM3: 85 } as never)).toEqual({
