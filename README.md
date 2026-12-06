@@ -109,7 +109,7 @@ Screenshots from the development site, 2026-12-05.
   type, or new values given with a work item key (the key checks the change
   stored on that item). A Rovo Studio agent built from the skill:
   [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 166 engine, 601 Forge app and 252 independent Python verifier
+- **Tests:** RECOUNT
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
