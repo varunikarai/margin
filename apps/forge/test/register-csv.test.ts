@@ -99,6 +99,7 @@ describe("readRegister", () => {
     ["a suction pressure in bar, gauge or absolute unsaid (read as absolute, 1.01 bar low if meant gauge)", csv("P-1,pump,,suctionPressureMax,1.5,bar,DATASHEET,"), /P-1\.suctionPressureMax: "bar" does not say gauge or absolute; write barg or bara/],
     ["a design pressure in psi, gauge or absolute unsaid", csv("E-1,exchanger,,designPressure,145,psi,DATASHEET,"), /write psig or psia/],
     ["a temperature in °C as a plant export writes it (names the units to use)", csv("L-1,line,,maxTemperature,30,°C,USER,"), /L-1\.maxTemperature: Unknown unit "°C" \(use K, degC\)/],
+    ["a unit named like a JavaScript built-in (once crashed the import)", csv("P-1,pump,,speed,2950,toString,DATASHEET,"), /P-1\.speed: Unknown unit "toString"/],
     ["a gauge pressure written bar(g)", csv("P-1,pump,,suctionPressureMax,1.5,bar(g),DATASHEET,"), /Unknown unit "bar\(g\)" \(use Pa, kPa, MPa, bara, psia, barg, kPag, psig\)/],
   ];
   for (const [what, text, msg] of bad) {

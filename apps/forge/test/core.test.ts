@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ChangeDataError, parseChange } from "../backend/core/change.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { loadPlant } from "../backend/core/plant.ts";
+import { checkRaw } from "../backend/core/run.ts";
 import { MAX_MESSAGE_LENGTH, assess, inputProblem, nextStep, refusalMessage } from "../backend/core/verdict.ts";
 
 const demo = (slot: string) => DEMO_CHANGES.find((d) => d.slot === slot)!.change;
@@ -85,6 +86,12 @@ describe("assess on the demo plant", () => {
     const a = assess(parseChange("X", { assetTag: "p-101", newSpec: { impellerDiameter: { value: 260, unit: "mm" } } }), plant, now);
     expect(a.status).toBe("NEEDS_DATA");
     expect(a.allowed).toBe(false);
+  });
+
+  it("a unit named like a JavaScript built-in is an unknown unit: NEEDS_DATA and refused, not a crash", () => {
+    const a = checkRaw("X", { assetTag: "P-101", newSpec: { impellerDiameter: { value: 260, unit: "mm" }, densityMax: { value: 850, unit: "toString" } } }, plant, now);
+    expect(a).toMatchObject({ status: "NEEDS_DATA", allowed: false });
+    expect(a.headline + a.checks.flatMap((c) => c.arithmetic).join(" ")).toContain('Unknown unit "toString"');
   });
 
   it("an impeller beyond the casing maximum is an input error, not a verdict", () => {
