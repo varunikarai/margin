@@ -264,7 +264,18 @@ describe("inputs a reviewer needs to redo C1, C2, C4 and C5 (F5)", () => {
   it("C4 lists the expiry as entered, the instant it means and the evaluation time", () => {
     const c4 = run(temp("2026-12-01")).results.find((r) => r.checkId === "C4")!;
     expect(c4.textInputs).toEqual({
-      expiry: { value: "2026-12-01", source: "USER", ref: "read as 2026-12-01T23:59:59.999Z" },
+      // No site offset set: the date ends at UTC+14:00 (C4-1.2.0).
+      expiry: { value: "2026-12-01", source: "USER", ref: "read as 2026-12-01T09:59:59.999Z" },
+      now: { value: "2026-12-05T00:00:00.000Z", ref: "evaluation time" },
+    });
+  });
+
+  it("C4 lists the site UTC offset when one is set", () => {
+    const c4 = evaluate(temp("2026-12-01"), plant, { ...DEFAULT_CONFIG, siteUtcOffset: "+05:30" }, undefined, new Date("2026-12-05T00:00:00Z"))
+      .results.find((r) => r.checkId === "C4")!;
+    expect(c4.textInputs).toEqual({
+      expiry: { value: "2026-12-01", source: "USER", ref: "read as 2026-12-01T18:29:59.999Z" },
+      siteUtcOffset: { value: "+05:30", ref: "site UTC offset" },
       now: { value: "2026-12-05T00:00:00.000Z", ref: "evaluation time" },
     });
   });
