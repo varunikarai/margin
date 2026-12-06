@@ -6,24 +6,26 @@
  * the warning window it passes with a note of the days left.
  *
  * The check never reads a clock: the evaluation time comes from
- * EngineConfig.now, which evaluate() always sets. Without it, NEEDS_DATA.
- * Derivation and cases: docs/ENGINEERING-BASIS.md#c4.
+ * EngineConfig.now, which evaluate() always sets. Without it, NEEDS_DATA; with
+ * no UTC offset in it, NEEDS_DATA too (it names no instant). A date-only expiry
+ * ends at local midnight at EngineConfig.siteUtcOffset, or at UTC+14:00 when
+ * no site offset is set. Derivation and cases: docs/ENGINEERING-BASIS.md#c4.
  */
 
 import type { Change, Check, CheckResult, EngineConfig, Status } from "../contracts.ts";
 import { EngineInputError } from "../contracts.ts";
+import { EARLIEST_UTC_OFFSET, isRealDate, parseInstant, readIsoTime, siteOffsetMinutes } from "../time.ts";
 
 export const C4_ID = "C4";
-export const C4_VERSION = "C4-1.0.0";
+export const C4_VERSION = "C4-1.2.0";
 export const C4_FORMULA = "overdue  ⇔  type = temporary  ∧  now ≥ expiry";
 
 /** Days before expiry when a passing result starts carrying a reminder. Site-configurable later. */
 export const C4_WARNING_DAYS = 7;
 
 const DAY_MS = 86_400_000;
+const MINUTE_MS = 60_000;
 const DATE_ONLY = /^\d{4}-\d{2}-\d{2}$/;
-/** ISO 8601 extended format with a time (the RFC 3339 profile); the offset is optional. */
-const DATE_TIME = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
 
 const CITATIONS = [
   "OSHA 29 CFR 1910.119(l)(2)(iv) necessary time period for the change",
@@ -31,33 +33,33 @@ const CITATIONS = [
 ];
 
 /**
- * Parse an expiry. A date without a time means the end of that day (UTC, the
- * default site time zone): 2026-12-10 → 2026-12-10T23:59:59.999Z. A time with
- * no offset is read in UTC too, never in the server's own time zone.
+ * Parse an expiry. A date without a time means the end of that day at the
+ * site's UTC offset: 2026-12-10 at +05:30 → 2026-12-10T18:29:59.999Z. A time
+ * with no offset is read at the site's offset too, never in the server's own
+ * time zone. With no site offset given, both are read at UTC+14:00, the
+ * earliest the date ends anywhere, so the clock never runs late.
  *
  * Only ISO 8601 (extended format) is accepted. JavaScript's Date parser would
  * also take "12/10/2026" and read it US-style as 10 December, at the start of
  * the day in the server's time zone: a change meant to end on 12 October would
  * then pass while overdue.
  */
-export function parseExpiry(expiry: string): Date {
+export function parseExpiry(expiry: string, siteUtcOffset: string = EARLIEST_UTC_OFFSET): Date {
   const s = expiry.trim();
   const fail = (why: string) => new EngineInputError(`expiry is not ${why}: ${JSON.stringify(expiry)}`);
-  let day: string;
+  const site = siteOffsetMinutes(siteUtcOffset);
+  if (site === undefined) throw new EngineInputError(`site UTC offset is not ±HH:MM between -12:00 and +14:00: ${JSON.stringify(siteUtcOffset)}`);
   let d: Date;
   if (DATE_ONLY.test(s)) {
-    day = s;
-    d = new Date(`${s}T23:59:59.999Z`);
+    if (!isRealDate(s)) throw fail("a real calendar date");
+    // Local midnight starting the next day, less one millisecond.
+    d = new Date(new Date(`${s}T00:00:00Z`).getTime() + DAY_MS - site * MINUTE_MS - 1);
   } else {
-    const m = DATE_TIME.exec(s);
-    if (!m) throw fail("a valid ISO 8601 time");
-    day = m[1]!;
-    const [hh, mm, ss] = [Number(m[2]), Number(m[3]), Number(m[4] ?? 0)];
-    if (hh > 23 || mm > 59 || ss > 59) throw fail("a valid ISO 8601 time");
-    d = new Date(m[5] ? s.replace(" ", "T") : `${s.replace(" ", "T")}Z`);
+    const t = readIsoTime(s);
+    if (!t) throw fail("a valid ISO 8601 time");
+    d = t.offset !== undefined ? new Date(t.text) : new Date(new Date(`${t.text}Z`).getTime() - site * MINUTE_MS);
   }
   if (Number.isNaN(d.getTime())) throw fail("a valid ISO 8601 time");
-  if (new Date(`${day}T00:00:00Z`).toISOString().slice(0, 10) !== day) throw fail("a real calendar date");
   return d;
 }
 
@@ -101,12 +103,34 @@ export const C4: Check = {
         ["Call the engine through evaluate(), which sets the evaluation time."],
       );
     }
-    const now = new Date(config.now);
-    if (Number.isNaN(now.getTime())) throw new EngineInputError(`now is not a valid time: ${String(config.now)}`);
-    const expiry = parseExpiry(change.expiry);
+    if (config.siteUtcOffset !== undefined && siteOffsetMinutes(config.siteUtcOffset) === undefined) {
+      return result(
+        "NEEDS_DATA",
+        [`${tag}: the site UTC offset ${JSON.stringify(config.siteUtcOffset)} cannot be read, so the end of the approved day is not known.`],
+        ["Give the site UTC offset as ±HH:MM between -12:00 and +14:00 (India is +05:30), or leave it unset."],
+      );
+    }
+    const now = parseInstant(config.now);
+    if (now === undefined) {
+      return result(
+        "NEEDS_DATA",
+        [`${tag}: the evaluation time ${JSON.stringify(config.now)} has no UTC offset, so it names no instant.`],
+        ["Give the evaluation time with its offset (Z or ±HH:MM), or call the engine through evaluate()."],
+      );
+    }
+    const site = config.siteUtcOffset;
+    const expiry = parseExpiry(change.expiry, site);
     const msLeft = expiry.getTime() - now.getTime();
     const outputs = { daysLeft: { value: msLeft / DAY_MS, unit: "d" } };
-    const base = `expiry ${expiry.toISOString()}, evaluated at ${now.toISOString()}`;
+    const entered = change.expiry.trim();
+    // Say which offset placed the end when the expiry itself carries none.
+    const what = DATE_ONLY.test(entered) ? `end of ${entered}` : entered;
+    const readAt = readIsoTime(entered)?.offset !== undefined
+      ? ""
+      : site !== undefined
+        ? ` (${what} at the site UTC offset ${site})`
+        : ` (${what} at UTC${EARLIEST_UTC_OFFSET}, the earliest anywhere: no site UTC offset set)`;
+    const base = `expiry ${expiry.toISOString()}${readAt}, evaluated at ${now.toISOString()}`;
 
     if (msLeft <= 0) {
       const overdue = Math.max(1, Math.ceil(-msLeft / DAY_MS));
