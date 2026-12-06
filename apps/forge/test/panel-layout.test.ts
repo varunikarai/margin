@@ -20,3 +20,16 @@ describe("the verdict comes first", () => {
     expect(verdict.indexOf("{data.notice ?")).toBeGreaterThan(next);
   });
 });
+
+describe("the gauge lozenge is never squeezed", () => {
+  // Found by hand on MOC-14 in the narrow context panel: the title and the lozenge shared a
+  // space-between row, and "WITHIN · ESTIMATE" was cut to "WITHIN · ESTIM...".
+  it("draws the lozenge before the title in a row that wraps", () => {
+    const g = src.slice(src.indexOf("const LimitGauge"), src.indexOf("const SOURCE_LOOK"));
+    const row = g.slice(g.indexOf("<Inline"), g.indexOf("</Inline>"));
+    expect(row).toMatch(/shouldWrap/);
+    expect(row).not.toMatch(/spread="space-between"/);
+    expect(row.indexOf("<Lozenge")).toBeGreaterThan(-1);
+    expect(row.indexOf("<Lozenge")).toBeLessThan(row.indexOf("{g.title}"));
+  });
+});
