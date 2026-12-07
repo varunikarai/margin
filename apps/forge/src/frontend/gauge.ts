@@ -37,10 +37,15 @@ export interface GaugeCheck {
 export interface Gauge {
   /** e.g. "Pump shutoff pressure vs E-101 design pressure (C2)" */
   title: string;
-  /** Bar fill, 0 to 1: the share of the limit used, full when exceeded. */
+  /**
+   * Bar fill, 0 to 1 of the track. The track runs to the limit when the value is within it
+   * (fill = share of the limit used) and to the value when it is over (fill = 1).
+   */
   fill: number;
-  /** UI Kit ProgressBar appearance. It has no red, so an exceeded limit also carries the lozenge. */
-  appearance: "success" | "default";
+  /** Where the limit tick sits on the track, 0 to 1: at the end when within, short of the end when over. */
+  limitAt: number;
+  /** Bar colour: red when over, grey when the engine could not confirm the estimate, green when within. */
+  color: "danger" | "neutral" | "success";
   /** Lozenge text and appearance. */
   state: { text: string; appearance: "success" | "removed" | "moved" };
   /** e.g. "10.80 barg of 10.00 barg (108.0% of limit)" */
@@ -62,6 +67,8 @@ export function gauge(l: GaugeLimit, check?: GaugeCheck): Gauge {
   const ratio = l.limit > 0 ? l.value / l.limit : l.value > 0 ? Infinity : 0;
   const pct = Number.isFinite(ratio) ? `${(ratio * 100).toFixed(1)}% of limit` : "limit is zero";
   const fill = l.exceeded ? 1 : Math.min(Math.max(Number.isFinite(ratio) ? ratio : 1, 0), 1);
+  // Over the limit the track is scaled to the value, so the part past the tick is the excess.
+  const limitAt = l.exceeded ? (l.value > 0 && l.limit > 0 ? Math.min(l.limit / l.value, 1) : 0) : 1;
   const reading = `${f2(l.value)} ${l.unit} of ${f2(l.limit)} ${l.unit} (${pct})`;
   const estimate = check?.estimate === true;
   const unconfirmed = !l.exceeded && estimate && check?.status === "NEEDS_DATA";
@@ -82,7 +89,8 @@ export function gauge(l: GaugeLimit, check?: GaugeCheck): Gauge {
   return {
     title: name ? `${name} vs ${l.name} (${l.checkId})` : `${l.checkId} · ${l.name}`,
     fill,
-    appearance: l.exceeded || unconfirmed ? "default" : "success",
+    limitAt,
+    color: l.exceeded ? "danger" : unconfirmed ? "neutral" : "success",
     state,
     reading,
     margin,

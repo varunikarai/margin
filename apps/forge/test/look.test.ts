@@ -151,4 +151,16 @@ describe("text fields keep every keystroke", () => {
       }
     }
   });
+  // A placeholder is not a label: a screen reader announces an unnamed field. Found on the register page.
+  it("every Textfield and TextArea has a Label pointing at it", () => {
+    for (const f of ["margin.tsx", "explorer.tsx", "register.tsx"]) {
+      const src = readFileSync(new URL(f, dir), "utf8");
+      for (const tag of src.match(/<(Textfield|TextArea)\b[^>]*>/g) ?? []) {
+        const id = /\sid=(\{`([^`]+)`\}|"([^"]+)")/.exec(tag);
+        expect(id, `${f}: ${tag.slice(0, 60)}`).not.toBeNull();
+        const want = id![2] ?? id![3]!;
+        expect(src, `${f}: no Label for ${want}`).toContain(id![2] ? `labelFor={\`${want}\`}` : `labelFor="${want}"`);
+      }
+    }
+  });
 });
