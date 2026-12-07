@@ -71,8 +71,9 @@ Screenshots from the development site, 2026-12-05.
   CSV (one row per value, checked line by line, all or nothing; a value no
   field can take, such as a negative flow or a pressure below absolute zero,
   a misspelt field a check reads, such as `alarmhigh`, or a pressure in bare
-  bar or psi, which does not say gauge or absolute, or two tags that differ
-  only in letter case, is refused with its line)
+  bar or psi, which does not say gauge or absolute, two tags that differ
+  only in letter case, or a field on a kind of item its check never reads it on,
+  such as an impeller on a vessel, is refused with its line)
   into a Forge SQL register; before import it lists any value that would move ten times or
   more (a specific gravity entered as kg/m3, psi as barg, MPa as barg on a suction), and any alarm, trip, relief
   valve or other value a check reads that the import would leave out. The demo plant ships in the same format.
