@@ -77,6 +77,11 @@ describe("readRegister", () => {
     ["a downstream item that is not in the register", csv("P-1,pump,,downstream,E-9,,,"), /downstream E-9/],
     ["a pump that lists itself downstream", csv("P-1,pump,,downstream,P-1,,,"), /P-1: lists itself as downstream/],
     [
+      "a highest temperature below the closed-in one (C6 would read no warming)",
+      csv("L-1,line,,blockedInTemperature,77,degC,DATASHEET,", "L-1,line,,maxTemperature,30,degC,DATASHEET,"),
+      /L-1: maxTemperature 30 degC is below blockedInTemperature 77 degC; the highest temperature includes the one it is closed in at, so one of them is wrong \(if 77 is in °F, it is about 25 degC\)/,
+    ],
+    [
       "a pump's field on an item of another kind (C2 runs only from a pump, so it would never be checked)",
       csv("P-1,vessel,,impellerDiameter,240,mm,VENDOR,"),
       /P-1: impellerDiameter belongs on a pump, but P-1 is a vessel; C2 reads it only on a pump, so correct the kind or move the value/,

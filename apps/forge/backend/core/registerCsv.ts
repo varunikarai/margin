@@ -355,6 +355,19 @@ export function readRegister(text: string): RegisterRead {
       if (!psv) fail(psvLine.get(item.tag) ?? item.line, `${item.tag}: relief valve ${rb.psvTag} is not in the register`);
       else if (psv.kind !== "psv") fail(psvLine.get(item.tag) ?? item.line, `${item.tag}: ${rb.psvTag} is a ${psv.kind}, not a relief valve`);
     }
+    // The highest liquid temperature includes the one the line is closed in at. Below it, C6
+    // reads "no warming" and checks only the closed-in pressure: L-101's 25 °C closed-in
+    // temperature written as 77 (its °F number) turns its C6 BLOCK into a pass.
+    const t0 = item.design["blockedInTemperature"] as Measured | undefined;
+    const t1 = item.design["maxTemperature"] as Measured | undefined;
+    if (t0 && t1 && typeof t0 === "object" && typeof t1 === "object") {
+      const k0 = units.q(t0.value, t0.unit).si;
+      const k1 = units.q(t1.value, t1.unit).si;
+      if (k1 < k0) {
+        const asF = t0.unit === "degC" ? ` (if ${t0.value} is in °F, it is about ${Number(((t0.value - 32) / 1.8).toFixed(1))} degC)` : "";
+        fail(item.line, `${item.tag}: maxTemperature ${t1.value} ${t1.unit} is below blockedInTemperature ${t0.value} ${t0.unit}; the highest temperature includes the one it is closed in at, so one of them is wrong${asF}`);
+      }
+    }
     for (const t of item.downstream ?? []) {
       if (t === item.tag) fail(downLine.get(item.tag) ?? item.line, `${item.tag}: lists itself as downstream`);
       else if (!byTag.has(t)) fail(downLine.get(item.tag) ?? item.line, `${item.tag}: downstream ${t} is not in the register`);
