@@ -211,6 +211,10 @@ describe("readRegister", () => {
       );
     }
     expect(readRegister(csv(PSV, "E-1,vessel,,no such field,9,barg,DATASHEET,")).errors[0]!.message).toBe('E-1: field "no such field" is not a valid field name');
+    // The panel shows canBeBlockedIn as yes or no; the register takes true or false and says so.
+    expect(readRegister(csv(PSV, "L-1,line,,canBeBlockedIn,Yes,,,")).errors[0]!.message).toBe('L-1.canBeBlockedIn: must be true or false, not "Yes"; write true');
+    expect(readRegister(csv(PSV, "L-1,line,,canBeBlockedIn,no,,,")).errors[0]!.message).toBe('L-1.canBeBlockedIn: must be true or false, not "no"; write false');
+    expect(readRegister(csv(PSV, "L-1,line,,canBeBlockedIn,maybe,,,")).errors[0]!.message).toBe('L-1.canBeBlockedIn: must be true or false, not "maybe"');
   });
 });
 
