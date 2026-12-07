@@ -49,8 +49,10 @@ flowchart LR
   never PASS. The validator refuses when it cannot run the check, and refuses
   an approval it cannot record in the history. A half-finished register import
   makes every check refuse until an import completes.
-- **Every number is traceable.** Each check result carries its inputs with
-  units, sources (VENDOR, DATASHEET, ESTIMATE, USER) and references, the
+- **Every number is traceable.** Each check result carries every input it read
+  with units, sources (VENDOR, DATASHEET, ESTIMATE, USER, or CONSTANT for a
+  fixed value of the method such as g) and references, inputs that are not
+  numbers (C1 text fields, C4 times, C5 relief scenarios) as text, the
   formula and its version, every arithmetic step and the citations. The panel
   shows all of it ("show the maths").
 - **Two implementations, one truth.** Shared JSON vectors in `test-vectors/`

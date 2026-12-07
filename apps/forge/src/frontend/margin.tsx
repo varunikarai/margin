@@ -38,7 +38,7 @@ import { gauge } from "./gauge";
 import { type HistoryGroup, groupBy, groupRuns, groupSpan, groupSurfaces } from "./historyGroups";
 import { magnitudeWarning } from "./magnitude";
 import { NEEDED_TEXT, editAction, neededFields, savedNote, shutoffHeadHelper } from "./next";
-import { approvalText, plainError, utc, type Status } from "./look";
+import { SOURCE_LOOK, approvalText, plainError, utc, type Source, type Status } from "./look";
 import { Failure, Loading, NumberHelp, StatusLozenge } from "./parts";
 
 interface Assessment {
@@ -59,8 +59,6 @@ interface EquipmentOption {
 }
 
 type Proposal = Record<string, string | undefined>;
-
-type Source = "VENDOR" | "DATASHEET" | "ESTIMATE" | "USER";
 
 interface MathsValue {
   name: string;
@@ -417,13 +415,6 @@ const LimitGauge = ({ l, check }: { l: LimitLine; check?: { status: Status; esti
       <Text>{`${g.reading} · ${g.margin}`}</Text>
     </Stack>
   );
-};
-
-const SOURCE_LOOK: Record<Source, { appearance: "success" | "default" | "moved" | "new"; text: string }> = {
-  VENDOR: { appearance: "success", text: "vendor" },
-  DATASHEET: { appearance: "default", text: "datasheet" },
-  ESTIMATE: { appearance: "moved", text: "estimate" },
-  USER: { appearance: "new", text: "entered" },
 };
 
 const valueText = (v: MathsValue) => `${v.value} ${v.unit}`.trim();

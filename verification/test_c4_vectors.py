@@ -22,3 +22,5 @@ def test_vector(vector):
         assert got.phrase == want["arithmeticContains"]
     if "notes" in want:
         assert int(got.warns) == want["notes"]
+    if "outputs" in want:
+        assert got.outputs == {k: v["value"] for k, v in want["outputs"].items()}

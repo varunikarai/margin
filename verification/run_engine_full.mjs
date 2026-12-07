@@ -4,7 +4,7 @@
 // engine's public entry point.
 //
 // Input:  [{ "id", "checkId", "change", "plant", "config" }, ...]
-// Output: [{ "id", "status", "estimate", "outputs", "arithmetic", "notes" }
+// Output: [{ "id", "status", "estimate", "outputs", "textInputs", "arithmetic", "notes" }
 //          | { "id", "missing": true } | { "id", "rejected": true, "message" }, ...]
 
 import { readFileSync } from "node:fs";
@@ -16,7 +16,15 @@ const out = cases.map(({ id, change, plant, config, checkId }) => {
     const verdict = evaluate(change, plant, config);
     const r = verdict.results.find((x) => x.checkId === checkId);
     if (!r) return { id, missing: true };
-    return { id, status: r.status, estimate: r.estimate, outputs: r.outputs, arithmetic: r.arithmetic, notes: r.notes };
+    return {
+      id,
+      status: r.status,
+      estimate: r.estimate,
+      outputs: r.outputs,
+      textInputs: r.textInputs ?? {},
+      arithmetic: r.arithmetic,
+      notes: r.notes,
+    };
   } catch (err) {
     if (err && err.name === "EngineInputError") return { id, rejected: true, message: String(err.message) };
     return { id, error: String(err) };

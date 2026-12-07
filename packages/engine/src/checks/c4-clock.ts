@@ -10,11 +10,11 @@
  * Derivation and cases: docs/ENGINEERING-BASIS.md#c4.
  */
 
-import type { Change, Check, CheckResult, EngineConfig, Status } from "../contracts.ts";
+import type { Change, Check, CheckResult, EngineConfig, Status, TextInput } from "../contracts.ts";
 import { EngineInputError } from "../contracts.ts";
 
 export const C4_ID = "C4";
-export const C4_VERSION = "C4-1.0.0";
+export const C4_VERSION = "C4-1.1.0";
 export const C4_FORMULA = "overdue  ⇔  type = temporary  ∧  now ≥ expiry";
 
 /** Days before expiry when a passing result starts carrying a reminder. Site-configurable later. */
@@ -61,11 +61,18 @@ export function parseExpiry(expiry: string): Date {
   return d;
 }
 
-function result(status: Status, arithmetic: string[], notes: string[], inputs: CheckResult["inputs"] = {}, outputs: CheckResult["outputs"] = {}): CheckResult {
+function result(
+  status: Status,
+  arithmetic: string[],
+  notes: string[],
+  textInputs: Record<string, TextInput> = {},
+  outputs: CheckResult["outputs"] = {},
+): CheckResult {
   return {
     checkId: C4_ID,
     status,
-    inputs,
+    inputs: {},
+    textInputs,
     outputs,
     formula: C4_FORMULA,
     formulaVersion: C4_VERSION,
@@ -94,33 +101,39 @@ export const C4: Check = {
         ["A temporary change must state when it ends. Add the approved end date and re-run."],
       );
     }
+    // The inputs as read: the expiry as entered (with the instant it means, once
+    // parsed) and the evaluation time.
+    const textInputs: Record<string, TextInput> = { expiry: { value: change.expiry.trim(), source: "USER" } };
     if (config.now === undefined) {
       return result(
         "NEEDS_DATA",
         [`${tag}: no evaluation time was given, so the clock cannot be read.`],
         ["Call the engine through evaluate(), which sets the evaluation time."],
+        textInputs,
       );
     }
     const now = new Date(config.now);
     if (Number.isNaN(now.getTime())) throw new EngineInputError(`now is not a valid time: ${String(config.now)}`);
     const expiry = parseExpiry(change.expiry);
+    textInputs["expiry"]!.ref = `read as ${expiry.toISOString()}`;
+    textInputs["now"] = { value: now.toISOString(), ref: "evaluation time" };
     const msLeft = expiry.getTime() - now.getTime();
-    const outputs = { daysLeft: { value: msLeft / DAY_MS, unit: "d" } };
     const base = `expiry ${expiry.toISOString()}, evaluated at ${now.toISOString()}`;
 
+    // The outputs are the whole-day counts the text gives, so the two always agree.
     if (msLeft <= 0) {
       const overdue = Math.max(1, Math.ceil(-msLeft / DAY_MS));
       return result(
         "BLOCK",
         [`${tag}: ${base} → now ≥ expiry, ${overdue} day${overdue === 1 ? "" : "s"} overdue.`],
         ["Remove the temporary change, or extend it through a new MOC review."],
-        {},
-        outputs,
+        textInputs,
+        { daysOverdue: { value: overdue, unit: "d" } },
       );
     }
     const left = Math.floor(msLeft / DAY_MS);
     const arithmetic = [`${tag}: ${base} → within the approved period, ${left} day${left === 1 ? "" : "s"} left.`];
     const notes = msLeft <= C4_WARNING_DAYS * DAY_MS ? [`${left} day${left === 1 ? "" : "s"} left: plan the removal or an extension review.`] : [];
-    return result("PASS", arithmetic, notes, {}, outputs);
+    return result("PASS", arithmetic, notes, textInputs, { daysLeft: { value: left, unit: "d" } });
   },
 };

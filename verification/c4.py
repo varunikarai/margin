@@ -24,6 +24,13 @@ is "1 day overdue", 3.0 days past is "3 days overdue", 3.01 is "4"). The
 vectors fit "rounded up" and "count the day the end fell in" alike; the
 differential showed the engine rounds up, which reads naturally, so this does.
 
+C4-1.1.0 (2026-12-05, review finding F4) changes only what the check
+reports: its output is that same whole-day count, `daysOverdue` for a
+BLOCK and `daysLeft` for a PASS, so the number shown under the results
+always equals the number in the wording. Before, the output was the exact
+fraction of days left, so a change 3 days and 1 ms past its end showed
+"4 days overdue" beside "daysLeft -3". No status changes.
+
 Where the basis is silent the choice is written here and the differential
 test reports any disagreement: the warning window includes its edge (exactly
 7 days left warns); an expiry that is not a readable date is rejected as
@@ -39,7 +46,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
-FORMULA_VERSION = "C4-1.0.0"
+FORMULA_VERSION = "C4-1.1.0"
 WARNING_DAYS = 7.0
 DAY_MS = 86_400_000
 
@@ -58,6 +65,13 @@ class C4Result:
     days_left: float | None = None
     phrase: str | None = None
     warns: bool = False
+
+    @property
+    def outputs(self) -> dict:
+        """The whole-day count the wording gives, by name: daysOverdue (BLOCK) or daysLeft (PASS)."""
+        if self.days_left is None:
+            return {}
+        return {("daysOverdue" if self.status == "BLOCK" else "daysLeft"): whole_days(self.days_left)}
 
 
 def _ms(dt: datetime) -> int:
@@ -91,12 +105,16 @@ def now_ms(now: str) -> int:
     return _ms(dt)
 
 
-def phrase(days_left: float) -> str:
+def whole_days(days_left: float) -> int:
+    """Days left rounded down while inside the period; days overdue rounded up, at least 1, once past it."""
     if days_left > 0:
-        n = math.floor(days_left)
-        return f"{n} day{'' if n == 1 else 's'} left"
-    n = max(1, math.ceil(-days_left))
-    return f"{n} day{'' if n == 1 else 's'} overdue"
+        return math.floor(days_left)
+    return max(1, math.ceil(-days_left))
+
+
+def phrase(days_left: float) -> str:
+    n = whole_days(days_left)
+    return f"{n} day{'' if n == 1 else 's'} {'left' if days_left > 0 else 'overdue'}"
 
 
 def applies(change: dict) -> bool:
