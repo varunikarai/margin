@@ -73,6 +73,8 @@ const overdue = change("change-5"); // E-101 temporary until 2026-12-01
 const inPeriod = { ...overdue, expiry: "2026-12-31" };
 const noEnd = { assetTag: "E-101", type: "temporary", newSpec: { notes: "bypass" } };
 const unreadable = { assetTag: "E-101", type: "temporary", expiry: "2026-12-01", newSpec: {} };
+// Stored over REST: the engine overflows to Infinity on it and throws (not an input error).
+const overflow = { assetTag: "P-101", type: "temporary", expiry: "2026-12-31", newSpec: { speed: { value: 1e308, unit: "rpm", source: "USER" } } };
 const issue = (key: string, category = "indeterminate") => ({ key, summary: key, statusName: category === "done" ? "Closed" : "Implemented (PSSR)", statusCategory: category });
 const searchIssue = (key: string, raw: unknown, category = "indeterminate") => ({
   key,
@@ -112,6 +114,14 @@ describe("clockRun", () => {
     expect(r.noEnd.map((e) => e.key)).toEqual(["MOC-7"]);
     expect(r.unreadable).toEqual([{ key: "MOC-8", reason: expect.stringContaining("newSpec is empty") as unknown as string }]);
     expect(r.truncated).toBe(false);
+  });
+
+  it("lists a change the engine cannot compute as unreadable and still flags the others", () => {
+    expect(() => checkRaw("MOC-4", overflow, plant, NOW)).toThrow(/Non-finite/);
+    const r = clockRun("MOC", [{ issue: issue("MOC-4"), raw: overflow }, { issue: issue("MOC-5"), raw: overdue }], plant, NOW);
+    expect(r.overdue.map((e) => e.key)).toEqual(["MOC-5"]);
+    expect(r.unreadable).toEqual([{ key: "MOC-4", reason: expect.stringMatching(/^MOC-4: the check could not run: .*Non-finite/) as unknown as string }]);
+    expect(r.checked).toBe(2);
   });
 
   it("uses C4's rule as it is: overdue from the end of the expiry day, UTC", () => {
@@ -171,6 +181,15 @@ describe("overdue in the Explorer and the panel", () => {
     expect(six!.flagged).toBeUndefined();
     expect(p.clock).toEqual({ at: NOW.toISOString(), checked: 2, overdue: 1 });
     expect(p.counts.overdue).toBe(1);
+  });
+
+  it("the Explorer shows a change the engine cannot compute as NEEDS_DATA on its row and lists the rest", async () => {
+    h.issues = [searchIssue("MOC-4", overflow), searchIssue("MOC-5", overdue)];
+    const p = await getExplorer(NOW);
+    expect(p.rows.map((r) => r.key)).toEqual(["MOC-4", "MOC-5"]);
+    expect(p.rows[0]).toMatchObject({ key: "MOC-4", verdict: { status: "NEEDS_DATA", allowed: false }, refused: true });
+    expect(p.rows[0]!.verdict!.headline).toMatch(/^MOC-4: the check could not run: .*Non-finite/);
+    expect(p.rows[1]!.overdue).toBe(true);
   });
 
   it("the Explorer still loads when the clock cannot be read", async () => {

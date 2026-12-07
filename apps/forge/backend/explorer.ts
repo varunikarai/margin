@@ -14,6 +14,7 @@ import { overdueFlag } from "./core/clock.ts";
 import { type ExplorerRow, countRows, explorerRow } from "./core/explorer.ts";
 import { type ApprovalState, approvalState, changeHash, hashOf } from "./core/history.ts";
 import { checkRaw } from "./core/run.ts";
+import { type Assessment, inputProblem } from "./core/verdict.ts";
 import { getPlant } from "./plantSource.ts";
 import { MAX_ITEMS, inBatches, mocProjectKey, projectItems } from "./project.ts";
 import { listRecords } from "./store.ts";
@@ -37,7 +38,16 @@ export async function getExplorer(now?: Date) {
   let historyFailures = 0;
   const rows: ExplorerRow[] = await inBatches(items, async ({ issue, raw }) => {
     if (raw === undefined) return explorerRow(issue, raw, null, undefined, overdueFlag(clock, issue.key));
-    const assessment = checkRaw(issue.key, raw, plant, now);
+    // One change the engine cannot compute shows as NEEDS_DATA on its row instead of
+    // failing the whole page (a value near 1e308 overflows to Infinity in the engine).
+    let assessment: Assessment;
+    try {
+      assessment = checkRaw(issue.key, raw, plant, now);
+    } catch (err) {
+      console.error(`explorer ${issue.key}: the check could not run: ${message(err)}`);
+      const tag = typeof (raw as { assetTag?: unknown })?.assetTag === "string" ? (raw as { assetTag: string }).assetTag : "?";
+      assessment = inputProblem(issue.key, tag, new Error(`the check could not run: ${message(err)}`), now);
+    }
     let state: ApprovalState | undefined;
     try {
       state = approvalState(await listRecords(issue.key), changeHash(raw), plantHash);
