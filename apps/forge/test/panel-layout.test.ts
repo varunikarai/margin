@@ -49,3 +49,14 @@ describe("the panel buttons keep their size", () => {
     expect(form).toMatch(/<Inline>\s*<ButtonGroup>\s*<LoadingButton appearance="primary"/);
   });
 });
+
+describe("the gauge bar is drawn from design tokens", () => {
+  // Found by hand on MOC-13: UI Kit's ProgressBar has no red, so an exceeded limit drew a black bar.
+  it("uses the danger and success tokens and a limit tick, not ProgressBar", () => {
+    expect(src).not.toMatch(/<ProgressBar/);
+    const bar = src.slice(src.indexOf("const BAR_COLOR"), src.indexOf("const LimitGauge"));
+    expect(bar).toContain('"color.background.danger.bold"');
+    expect(bar).toContain('"color.background.success.bold"');
+    expect(bar).toMatch(/limitAt/);
+  });
+});

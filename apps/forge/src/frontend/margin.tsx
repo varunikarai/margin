@@ -23,7 +23,6 @@ import {
   ListItem,
   LoadingButton,
   Lozenge,
-  ProgressBar,
   RadioGroup,
   SectionMessage,
   Select,
@@ -32,6 +31,7 @@ import {
   Text,
   Textfield,
   User,
+  xcss,
 } from "@forge/react";
 import { events, invoke } from "@forge/bridge";
 import { gauge } from "./gauge";
@@ -359,6 +359,45 @@ const SURFACES: Record<string, string> = {
 const limitText = (l: LimitLine) =>
   `${l.checkId}: ${l.value.toFixed(2)} ${l.unit} vs ${l.name} ${l.limit.toFixed(2)} ${l.unit}${l.exceeded ? " (exceeded)" : ""}`;
 
+const BAR_COLOR = {
+  danger: "color.background.danger.bold",
+  neutral: "color.background.neutral.bold",
+  success: "color.background.success.bold",
+} as const;
+const pct = (x: number) => `${(x * 100).toFixed(2)}%`;
+
+/**
+ * The gauge bar, drawn from Boxes and design tokens (UI Kit's ProgressBar has no red, so an
+ * exceeded limit drew black): a coloured fill, an empty track, and a dark tick at the limit.
+ * Within the limit the tick closes the track; over it the track runs to the value and the
+ * fill carries on past the tick by the excess. xcss has no absolute position, so the bar is a
+ * row of segments either side of the tick.
+ */
+const GaugeBar = ({ g }: { g: ReturnType<typeof gauge> }) => {
+  const color = BAR_COLOR[g.color];
+  const segments: { width: number; filled: boolean }[] = [
+    { width: Math.min(g.fill, g.limitAt), filled: true },
+    { width: Math.max(g.limitAt - g.fill, 0), filled: false },
+  ];
+  const after: { width: number; filled: boolean }[] = [
+    { width: Math.max(g.fill - g.limitAt, 0), filled: true },
+    { width: Math.max(1 - Math.max(g.fill, g.limitAt), 0), filled: false },
+  ];
+  const seg = (s: { width: number; filled: boolean }, key: string) =>
+    s.width > 0 ? (
+      <Box key={key} backgroundColor={s.filled ? color : "color.background.neutral"} xcss={xcss({ width: pct(s.width), height: "8px" })} />
+    ) : null;
+  return (
+    <Box xcss={xcss({ width: "100%" })}>
+      <Inline space="space.0" alignBlock="center">
+        {segments.map((s, i) => seg(s, `b${i}`))}
+        <Box backgroundColor="color.text" xcss={xcss({ width: "2px", height: "14px" })} />
+        {after.map((s, i) => seg(s, `a${i}`))}
+      </Inline>
+    </Box>
+  );
+};
+
 /** One limit as a bar: how much of it the change uses, and by how much it is inside or over. */
 const LimitGauge = ({ l, check }: { l: LimitLine; check?: { status: Status; estimate: boolean } }) => {
   const g = gauge(l, check);
@@ -373,7 +412,7 @@ const LimitGauge = ({ l, check }: { l: LimitLine; check?: { status: Status; esti
           <Strong>{g.title}</Strong>
         </Text>
       </Inline>
-      <ProgressBar value={g.fill} appearance={g.appearance} ariaLabel={g.ariaLabel} />
+      <GaugeBar g={g} />
       <Text>{`${g.reading} · ${g.margin}`}</Text>
     </Stack>
   );

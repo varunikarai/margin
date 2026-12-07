@@ -22,7 +22,7 @@ describe("panel gauge on the demo changes", () => {
     expect(g).toMatchObject({
       title: "Pump shutoff pressure vs E-101 design pressure (C2)",
       fill: 1,
-      appearance: "default",
+      color: "danger",
       state: { text: "EXCEEDED", appearance: "removed" },
       reading: "10.80 barg of 10.00 barg (108.0% of limit)",
       margin: "over by 0.80 barg",
@@ -33,7 +33,8 @@ describe("panel gauge on the demo changes", () => {
     const g = gauge(limitsOf("change-2")[0]!);
     expect(g.fill).toBeCloseTo(10.796848 / 16, 6);
     expect(g).toMatchObject({
-      appearance: "success",
+      limitAt: 1,
+      color: "success",
       state: { text: "WITHIN", appearance: "success" },
       reading: "10.80 barg of 16.00 barg (67.5% of limit)",
       margin: "5.20 barg headroom",
@@ -69,6 +70,15 @@ describe("gauge edge cases", () => {
     expect(near.fill).toBeLessThan(1);
   });
 
+  it("puts the limit tick where the limit is: at the end when within, short of the end when over", () => {
+    // MOC-13: 10.80 barg into a 10.00 barg exchanger. The track runs to 10.80, the tick at 10.00.
+    const [over] = limitsOf("change-1");
+    expect(gauge(over!).limitAt).toBeCloseTo(10 / 10.796848, 6);
+    expect(gauge({ ...base, value: 5, limit: 10, exceeded: false })).toMatchObject({ fill: 0.5, limitAt: 1 });
+    expect(gauge({ ...base, value: 9.999999999995, limit: 10, exceeded: true }).limitAt).toBe(1);
+    expect(gauge({ ...base, value: 1, limit: 0, exceeded: true }).limitAt).toBe(0);
+  });
+
   it("clamps a negative value to an empty bar", () => {
     expect(gauge({ ...base, value: -0.5, limit: 10, exceeded: false }).fill).toBe(0);
   });
@@ -88,7 +98,7 @@ describe("an estimate the engine could not confirm is never a green within", () 
     expect(a.status).toBe("NEEDS_DATA");
     const [g] = panelGauges("change-6");
     expect(g).toMatchObject({
-      appearance: "default",
+      color: "neutral",
       state: { text: "NOT CONFIRMED", appearance: "moved" },
       reading: "9.76 barg of 10.00 barg (97.6% of limit)",
       margin: "0.24 barg headroom on an estimate",
@@ -103,13 +113,13 @@ describe("an estimate the engine could not confirm is never a green within", () 
 
   it("P-101 with the vendor curve (100 m): a firm WITHIN, no estimate", () => {
     const [g] = panelGauges("change-4");
-    expect(g).toMatchObject({ appearance: "success", state: { text: "WITHIN", appearance: "success" } });
+    expect(g).toMatchObject({ color: "success", state: { text: "WITHIN", appearance: "success" } });
     expect(g!.margin).not.toContain("estimate");
   });
 
   it("an estimate the engine still decided on (P-102, 16 barg exchanger) stays green and is labelled", () => {
     const [g] = panelGauges("change-2");
-    expect(g).toMatchObject({ appearance: "success", state: { text: "WITHIN · ESTIMATE" }, margin: "5.20 barg headroom on an estimate" });
+    expect(g).toMatchObject({ color: "success", state: { text: "WITHIN · ESTIMATE" }, margin: "5.20 barg headroom on an estimate" });
   });
 
   it("on every demo change: green only when the line is within and the check is not NEEDS_DATA on an estimate", () => {
