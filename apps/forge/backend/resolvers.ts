@@ -5,6 +5,7 @@
  */
 
 import Resolver from "@forge/resolver";
+import type { Equipment } from "@margin/engine";
 import { type Recorded, checkAndRecordRaw } from "./check.ts";
 import { lastClockRun } from "./clock.ts";
 import { overdueFlag } from "./core/clock.ts";
@@ -89,8 +90,8 @@ async function history(key: string, sw?: Stopwatch): Promise<{ records: VerdictR
 }
 
 /** The verdict, what to do next, the approval notice and the history, for a change as it is now. */
-async function view(key: string, raw: unknown, assessment: Assessment | null, records: VerdictRecord[], extra: { historyError?: string; recordError?: string }) {
-  const state = approvalState(records, changeHash(raw), hashOf(await getPlant()));
+function view(raw: unknown, assessment: Assessment | null, records: VerdictRecord[], plant: Equipment[], extra: { historyError?: string; recordError?: string }) {
+  const state = approvalState(records, changeHash(raw), hashOf(plant));
   const notice = assessment ? approvalNotice(state, assessment) : undefined;
   const warnings = [extra.historyError, extra.recordError && `This check could not be stored in the history: ${extra.recordError}`].filter(
     (w): w is string => Boolean(w),
@@ -105,13 +106,28 @@ async function view(key: string, raw: unknown, assessment: Assessment | null, re
   };
 }
 
-/** Everything the panel needs in one call. */
+/** Each value in `parts` once all have settled; throws the first failure in the order given, not the order they failed. */
+async function allInOrder<T extends readonly unknown[]>(parts: { [K in keyof T]: Promise<T[K]> }): Promise<T> {
+  const settled = await Promise.allSettled(parts);
+  for (const s of settled) if (s.status === "rejected") throw s.reason;
+  return settled.map((s) => (s as PromiseFulfilledResult<unknown>).value) as unknown as T;
+}
+
+/**
+ * Everything the panel needs in one call. The reads do not depend on each
+ * other, so they run at the same time; only a record for a change seen for
+ * the first time waits for them.
+ */
 export async function getPanel(key: string, context: unknown = {}) {
   const sw = stopwatch();
-  const plant = await sw.time("plant", getPlant());
+  const [plant, raw, h, mocPackage, clockRun] = await allInOrder([
+    sw.time("plant", getPlant()),
+    sw.time("change", readChangeProperty(key, "user")),
+    sw.time("history", history(key, sw)),
+    sw.time("package", packageRef(key)),
+    sw.time("clock", readClock(key)),
+  ] as const);
   const equipment = equipmentOptions(plant);
-  const raw = await sw.time("change", readChangeProperty(key, "user"));
-  const h = await sw.time("history", history(key, sw));
   let records = h.records;
   let recordError: string | undefined;
   let assessment: Assessment | null = null;
@@ -119,23 +135,44 @@ export async function getPanel(key: string, context: unknown = {}) {
     // A version of the change with no record yet (for example written over REST) is recorded once.
     if (!h.historyError && needsViewRecord(records, changeHash(raw))) {
       const id = viewRecordId(key, changeHash(raw), records[0]?.id);
-      const r: Recorded = await sw.time("record", checkAndRecordRaw(key, raw, { id, surface: "panel-view", who: who(context) }));
+      const r: Recorded = await sw.time("record", checkAndRecordRaw(key, raw, { id, surface: "panel-view", who: who(context) }, plant));
       assessment = r.assessment;
       recordError = r.recordError;
       records = withNewest(records, r.recordError ? undefined : r.record);
     } else {
-      assessment = await sw.time("engine", async () => checkRaw(key, raw, plant));
+      assessment = checkRaw(key, raw, plant);
     }
   }
   const out = {
     equipment,
     proposal: raw === undefined ? null : proposalFromChange(raw),
-    mocPackage: await sw.time("package", packageRef(key)),
-    clock: await sw.time("clock", clockFlag(key, assessment)),
-    ...(await sw.time("view", view(key, raw, assessment, records, { historyError: h.historyError, recordError }))),
+    mocPackage,
+    clock: flagFrom(key, clockRun, assessment),
+    ...view(raw, assessment, records, plant, { historyError: h.historyError, recordError }),
   };
   console.log(`panel load ${key}: ${sw.line()}, ${records.length} records`);
   return out;
+}
+
+/** The daily C4 clock's last run, or null when it cannot be read: that only hides the flag. */
+async function readClock(key: string): Promise<{ run: Awaited<ReturnType<typeof lastClockRun>> } | null> {
+  try {
+    return { run: await lastClockRun() };
+  } catch (err) {
+    console.error(`panel ${key}: could not read the C4 clock: ${message(err)}`);
+    return null;
+  }
+}
+
+function flagFrom(key: string, read: Awaited<ReturnType<typeof readClock>>, now: Assessment | null) {
+  if (!read) return null;
+  try {
+    const f = overdueFlag(read.run, key);
+    return f ? { ...f, stillOverdue: clockLine(now)?.status === "BLOCK" } : null;
+  } catch (err) {
+    console.error(`panel ${key}: could not read the C4 clock: ${message(err)}`);
+    return null;
+  }
 }
 
 /**
@@ -144,13 +181,7 @@ export async function getPanel(key: string, context: unknown = {}) {
  * next run). An unreadable clock only hides the flag.
  */
 export async function clockFlag(key: string, now: Assessment | null) {
-  try {
-    const f = overdueFlag(await lastClockRun(), key);
-    return f ? { ...f, stillOverdue: clockLine(now)?.status === "BLOCK" } : null;
-  } catch (err) {
-    console.error(`panel ${key}: could not read the C4 clock: ${message(err)}`);
-    return null;
-  }
+  return flagFrom(key, await readClock(key), now);
 }
 
 /** Where the item's MOC package was last written, if it was. A store outage only hides the link. */
@@ -189,28 +220,28 @@ export async function saveChange(key: string, proposal: ProposalInput, context: 
     return { error: preview.checks[0]!.arithmetic[0] ?? preview.headline };
   }
   await writeChangeProperty(key, raw, "user");
-  const r = await checkAndRecordRaw(key, raw, { surface: "panel-save", who: who(context) });
+  const r = await checkAndRecordRaw(key, raw, { surface: "panel-save", who: who(context) }, plant);
   const h = await history(key);
   return {
     proposal: proposalFromChange(raw),
-    ...(await view(key, raw, r.assessment, withNewest(h.records, r.recordError ? undefined : r.record), {
+    ...view(raw, r.assessment, withNewest(h.records, r.recordError ? undefined : r.record), plant, {
       historyError: h.historyError,
       recordError: r.recordError,
-    })),
+    }),
   };
 }
 
 /** Run the check again on the stored change and record it (the "Re-check" button). */
 export async function recheck(key: string, context: unknown = {}) {
-  const raw = await readChangeProperty(key, "user");
-  const r = await checkAndRecordRaw(key, raw, { surface: "panel-recheck", who: who(context) });
+  const [raw, plant] = await allInOrder([readChangeProperty(key, "user"), getPlant()] as const);
+  const r = await checkAndRecordRaw(key, raw, { surface: "panel-recheck", who: who(context) }, plant);
   const h = await history(key);
   return {
     proposal: raw === undefined ? null : proposalFromChange(raw),
-    ...(await view(key, raw, raw === undefined ? null : r.assessment, withNewest(h.records, r.recordError ? undefined : r.record), {
+    ...view(raw, raw === undefined ? null : r.assessment, withNewest(h.records, r.recordError ? undefined : r.record), plant, {
       historyError: h.historyError,
       recordError: r.recordError,
-    })),
+    }),
   };
 }
 
@@ -228,11 +259,13 @@ export const GLANCE_FAILED = "Check could not run · approval refused";
 
 /** Collapsed glance of the context panel: the verdict as a lozenge. Computes, never records. */
 export async function glanceStatus(key: string) {
+  // The history read does not depend on the change, so it starts at once; its failure only empties it.
+  const pending = listRecords(key).catch(() => [] as VerdictRecord[]);
   const raw = await readChangeProperty(key, "app");
   if (raw === undefined) return { label: "No change recorded", type: "default" as const };
   const plant = await getPlant();
   const a = checkRaw(key, raw, plant);
-  const records = await listRecords(key).catch(() => [] as VerdictRecord[]);
+  const records = await pending;
   const state = approvalState(records, changeHash(raw), hashOf(plant));
   if (state.approved && state.changeEdited) return { label: "Edited after approval", type: "removed" as const };
   const type = { PASS: "success", NEEDS_MOC: "inprogress", NEEDS_DATA: "moved", BLOCK: "removed" }[a.status] as

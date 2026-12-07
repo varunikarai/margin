@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Jira and the history store are the only I/O. The store is an in-memory map here.
 vi.mock("@forge/resolver", () => ({ default: class { define() {} getDefinitions() { return {}; } } }));
@@ -13,6 +13,7 @@ vi.mock("../backend/store.ts", () => ({
 }));
 
 import type { Equipment } from "@margin/engine";
+import { lastClockRun } from "../backend/clock.ts";
 import { readChangeProperty, writeChangeProperty } from "../backend/jira.ts";
 import { getPackageRef, getPlantSnapshot, getRecord, listRecords, saveRecord } from "../backend/store.ts";
 import { GLANCE_FAILED, getPanel, glance, glanceStatus, recheck, replayRecord, saveChange } from "../backend/resolvers.ts";
@@ -47,6 +48,36 @@ beforeEach(() => {
   );
   vi.mocked(getRecord).mockImplementation(async (id) => records.find((r) => r.id === id));
   vi.mocked(getPlantSnapshot).mockImplementation(async (h) => plants.get(h));
+});
+
+describe("panel load", () => {
+  // Call counts only; the implementations set in beforeEach stay.
+  afterEach(() => vi.clearAllMocks());
+
+  it("starts the history, package and clock reads without waiting for the change", async () => {
+    let release!: () => void;
+    read.mockImplementation(() => new Promise((r) => (release = () => r(change("change-1")))));
+    const pending = getPanel("MOC-13", ctx);
+    await new Promise((r) => setTimeout(r, 0));
+    // The change read has not finished, yet every other read is already under way.
+    expect(listRecords).toHaveBeenCalledWith("MOC-13", 50, expect.anything());
+    expect(getPackageRef).toHaveBeenCalledWith("MOC-13");
+    expect(lastClockRun).toHaveBeenCalled();
+    release();
+    const p = await pending;
+    expect(p.assessment?.status).toBeDefined();
+    expect(saveRecord).toHaveBeenCalledTimes(1);
+  });
+
+  it("still fails with the change read's error when other reads succeed", async () => {
+    read.mockRejectedValue(new Error("could not read MOC-13 (HTTP 503)"));
+    await expect(getPanel("MOC-13", ctx)).rejects.toThrow("HTTP 503");
+  });
+
+  it("logs one timing line per load", async () => {
+    await getPanel("MOC-1", ctx);
+    expect(console.log).toHaveBeenCalledWith(expect.stringMatching(/^panel load MOC-1: \d+ ms \(.*change \d+.*\), 0 records$/));
+  });
 });
 
 describe("panel history", () => {
