@@ -7,6 +7,7 @@ import ForgeReconciler, {
   CodeBlock,
   Heading,
   Inline,
+  Label,
   List,
   ListItem,
   LoadingButton,
@@ -255,7 +256,8 @@ function Register() {
       )}
       <Heading size="small">Check and import a register</Heading>
       {/* Uncontrolled (defaultValue): a controlled UI Kit field round-trips every keystroke through the bridge and drops characters when typing fast. */}
-      <TextArea name="csv" placeholder="tag,kind,name,field,value,unit,source,ref" defaultValue="" onChange={(e) => setCsv(e.target.value)} />
+      <Label labelFor="register-csv">Register as CSV, one row per value, comma-separated</Label>
+      <TextArea id="register-csv" name="csv" placeholder="tag,kind,name,field,value,unit,source,ref" defaultValue="" onChange={(e) => setCsv(e.target.value)} />
       <ButtonGroup>
         <LoadingButton appearance="primary" isLoading={busy === "check"} isDisabled={!csv.trim()} onClick={check}>
           Check
