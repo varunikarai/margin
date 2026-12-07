@@ -35,6 +35,7 @@ import {
 } from "@forge/react";
 import { events, invoke } from "@forge/bridge";
 import { gauge } from "./gauge";
+import { type HistoryGroup, groupBy, groupRuns, groupSpan, groupSurfaces } from "./historyGroups";
 import { magnitudeWarning } from "./magnitude";
 import { NEEDED_TEXT, editAction, neededFields, savedNote, shutoffHeadHelper } from "./next";
 import { approvalText, plainError, utc, type Status } from "./look";
@@ -704,6 +705,10 @@ const ReplayAnswer = ({ r }: { r: ReplayResult }) => {
   );
 };
 
+/** Where a run came from: "Workflow transition refused", "Rovo / MCP check", ... */
+const runName = (h: { surface: string; allowed: boolean }) =>
+  h.surface === "validator" ? `Workflow transition ${h.allowed ? "allowed" : "refused"}` : (SURFACES[h.surface] ?? h.surface);
+
 const HistoryEntry = ({ h }: { h: HistoryRow }) => {
   const [replaying, setReplaying] = useState(false);
   const [maths, setMaths] = useState(false);
@@ -718,10 +723,7 @@ const HistoryEntry = ({ h }: { h: HistoryRow }) => {
       setReplaying(false);
     }
   };
-  const what =
-    h.surface === "validator"
-      ? `Workflow transition ${h.allowed ? "allowed" : "refused"}`
-      : `${SURFACES[h.surface] ?? h.surface} · ${h.allowed ? "would be allowed" : "would be refused"}`;
+  const what = h.surface === "validator" ? runName(h) : `${runName(h)} · ${h.allowed ? "would be allowed" : "would be refused"}`;
   return (
     <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
       <Stack space="space.050">
@@ -772,16 +774,59 @@ const HistoryEntry = ({ h }: { h: HistoryRow }) => {
   );
 };
 
+/**
+ * A run of identical verdicts as one entry: the result, how many times, when, by how many
+ * people and from where. "Details" lists every run in it, each with its hashes, engine and
+ * formula versions and Replay, so the auditor still reaches every record.
+ */
+const HistoryRun = ({ g }: { g: HistoryGroup<HistoryRow> }) => {
+  const [open, setOpen] = useState(false);
+  const h = g.rows[0]!;
+  return (
+    <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
+      <Stack space="space.050">
+        <Inline space="space.100" alignBlock="center" shouldWrap>
+          <StatusLozenge status={h.status} />
+          <Text>
+            <Strong>{`× ${g.rows.length} · ${h.allowed ? "may be approved" : "approval refused"} each time`}</Strong>
+          </Text>
+        </Inline>
+        <Text>{`${groupSpan(g)} · ${groupBy(g)}`}</Text>
+        <Text>{`Change: ${h.change}`}</Text>
+        {h.limits.map((l) => (
+          <Text key={`${l.checkId}-${l.name}`}>{limitText(l)}</Text>
+        ))}
+        <Text>{`From: ${groupSurfaces(g, runName)
+          .map(([name, n]) => `${name} (${n})`)
+          .join(", ")}`}</Text>
+        <Inline>
+          <Button appearance="subtle" spacing="compact" onClick={() => setOpen(!open)}>
+            {open ? "Hide details" : `Details: each of the ${g.rows.length} runs, with hashes and Replay`}
+          </Button>
+        </Inline>
+        {open ? (
+          <Stack space="space.050">
+            {g.rows.map((r) => (
+              <HistoryEntry key={r.id} h={r} />
+            ))}
+          </Stack>
+        ) : null}
+      </Stack>
+    </Box>
+  );
+};
+
 const History = ({ rows, mode }: { rows: HistoryRow[]; mode: Mode }) => {
   const [all, setAll] = useState(false);
   const limit = mode === "context" ? 3 : 10;
-  const shown = all ? rows : rows.slice(0, limit);
+  const groups = groupRuns(rows);
+  const shown = all ? groups : groups.slice(0, limit);
   return (
     <Stack space="space.100">
       <Heading size="small">{`Verdict history (${rows.length})`}</Heading>
       <Text>
-        The audit trail: every check of this item, newest first, with who ran it, the change, the plant data and the engine it used. Replay re-runs a record
-        to prove it.
+        The audit trail: every check of this item, newest first, with who ran it, the change, the plant data and the engine it used. Checks in a row with
+        the same result on the same data are grouped; Details lists each one. Replay re-runs a record to prove it.
       </Text>
       {rows.length === 0 ? (
         <Box padding="space.100" backgroundColor="color.background.neutral.subtle">
@@ -790,13 +835,11 @@ const History = ({ rows, mode }: { rows: HistoryRow[]; mode: Mode }) => {
           </Text>
         </Box>
       ) : null}
-      {shown.map((h) => (
-        <HistoryEntry key={h.id} h={h} />
-      ))}
-      {rows.length > limit ? (
+      {shown.map((g) => (g.rows.length === 1 ? <HistoryEntry key={g.rows[0]!.id} h={g.rows[0]!} /> : <HistoryRun key={g.rows[0]!.id} g={g} />))}
+      {groups.length > limit ? (
         <Inline>
           <Button appearance="subtle" onClick={() => setAll(!all)}>
-            {all ? "Show fewer" : `Show all ${rows.length}`}
+            {all ? "Show fewer" : `Show all ${groups.length} entries`}
           </Button>
         </Inline>
       ) : null}
