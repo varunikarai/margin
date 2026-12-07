@@ -313,7 +313,9 @@ export function readRegister(text: string): RegisterRead {
     }
     if (want === "yes/no") {
       const isYesNo = yesNo === "true" || yesNo === "false";
-      return fail(line, isYesNo ? `${tag}.${field}: a yes/no takes no unit` : `${tag}.${field}: must be true or false, not "${value}"`);
+      // The panel shows this field as yes or no; say which word the register takes.
+      const word = /^(yes|y)$/.test(yesNo) ? "; write true" : /^(no|n)$/.test(yesNo) ? "; write false" : "";
+      return fail(line, isYesNo ? `${tag}.${field}: a yes/no takes no unit` : `${tag}.${field}: must be true or false, not "${value}"${word}`);
     }
     if (!NUMBER.test(value) || !Number.isFinite(Number(value))) {
       // "9,5" is a decimal comma; "1,000" could be one thousand or one: write the number with a point and no separators.
