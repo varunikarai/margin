@@ -58,5 +58,12 @@ describe("the gauge bar is drawn from design tokens", () => {
     expect(bar).toContain('"color.background.danger.bold"');
     expect(bar).toContain('"color.background.success.bold"');
     expect(bar).toMatch(/limitAt/);
+describe("the verdict history groups runs but hides no record", () => {
+  // Found by hand on MOC-13: 16 identical BLOCK rows. The approver gets one line; the auditor
+  // still reaches each record, with its hashes and Replay, under Details.
+  it("lists every row of a group as a full history entry under Details", () => {
+    const run = src.slice(src.indexOf("const HistoryRun"), src.indexOf("const History = ("));
+    expect(run).toMatch(/g\.rows\.map\(\(r\) => \(\s*<HistoryEntry key=\{r\.id\} h=\{r\} \/>/);
+    expect(run).toContain("Details");
   });
 });
