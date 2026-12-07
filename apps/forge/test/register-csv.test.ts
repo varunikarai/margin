@@ -4,7 +4,7 @@ import { hashOf } from "../backend/core/history.ts";
 import { loadPlant } from "../backend/core/plant.ts";
 import { checkRaw } from "../backend/core/run.ts";
 import { units } from "@margin/engine";
-import { FIELD_KINDS, MAX_SUSPECTS, REGISTER_COLUMNS, diffRegister, droppedValues, parseCsv, readRegister, unitSuspects, writeRegister } from "../backend/core/registerCsv.ts";
+import { FIELD_KINDS, MAX_SUSPECTS, REGISTER_COLUMNS, diffRegister, droppedValues, liquidRangeSuspects, parseCsv, readRegister, unitSuspects, writeRegister } from "../backend/core/registerCsv.ts";
 
 const HEADER = REGISTER_COLUMNS.join(",");
 const csv = (...rows: string[]) => [HEADER, ...rows].join("\n");
@@ -304,6 +304,47 @@ describe("unitSuspects: values an import would move ten times or more", () => {
     expect(back).toContain("suspect: now.error ? [] : unitSuspects(now.items, r.items)");
     const front = readFileSync(new URL("../src/frontend/register.tsx", import.meta.url), "utf8");
     expect(front).toContain("check the unit before importing");
+  });
+});
+
+describe("liquidRangeSuspects: liquid properties outside the usual range, with nothing on record", () => {
+  const plant = () => loadPlant();
+  const set = (tag: string, field: string, value: number, unit: string) =>
+    plant().map((e) => (e.tag === tag ? { ...e, design: { ...e.design, [field]: { value, unit, source: "DATASHEET" as const } } } : e));
+
+  it("names a compressibility copied per psi on a first import, which made L-101 closed in look safe", () => {
+    const slip = set("L-101", "compressibility", 3.09e-6, "1/Pa");
+    const change = { assetTag: "L-101", changeType: "permanent", newSpec: { canBeBlockedIn: true } };
+    expect(checkRaw("X", change, slip).allowed).toBe(true);
+    expect(checkRaw("X", change, plant()).status).toBe("BLOCK");
+    expect(liquidRangeSuspects([], slip)).toEqual([
+      "L-101.compressibility: 0.00000309 1/Pa is above the usual range for a liquid (water is about 4.5e-10 1/Pa, a light hydrocarbon about 2e-9); if it is per psi, it is about 4.48e-10 1/Pa, per bar about 3.09e-11 1/Pa",
+    ]);
+  });
+
+  it("names a bulk modulus in GPa written as MPa, a low expansion coefficient and a specific gravity as kg/m3", () => {
+    const k = liquidRangeSuspects([], set("L-101", "bulkModulus", 2.2, "MPa"));
+    expect(k).toEqual(["L-101.bulkModulus: 2.2 MPa is below the usual range for a liquid (water is about 2200 MPa (2.2 GPa)); if it is in GPa, it is 2200 MPa"]);
+    expect(liquidRangeSuspects([], set("L-101", "thermalExpansionCoeff", 2.1e-6, "1/K"))[0]).toContain("L-101.thermalExpansionCoeff: 0.0000021 1/K is below the usual range for a liquid");
+    expect(liquidRangeSuspects([], set("P-101", "densityMax", 0.85, "kg/m3"))[0]).toContain("a specific gravity of 0.85 is about 850 kg/m3");
+  });
+
+  it("leaves the demo plant, real liquids and the safe side alone, and fields with a value on record to the ten-times check", () => {
+    expect(liquidRangeSuspects([], plant())).toEqual([]);
+    expect(liquidRangeSuspects([], set("L-101", "compressibility", 2e-9, "1/Pa"))).toEqual([]);
+    expect(liquidRangeSuspects([], set("L-101", "compressibility", 1e-13, "1/Pa"))).toEqual([]);
+    expect(liquidRangeSuspects([], set("L-101", "bulkModulus", 2200, "MPa"))).toEqual([]);
+    expect(liquidRangeSuspects([], set("P-101", "densityMax", 450, "kg/m3"))).toEqual([]);
+    const slip = set("L-101", "compressibility", 3.09e-6, "1/Pa");
+    expect(liquidRangeSuspects(plant(), slip)).toEqual([]);
+    expect(unitSuspects(plant(), slip)).toEqual(["L-101.compressibility: 4.48e-10 1/Pa → 0.00000309 1/Pa, about 6897 times larger"]);
+  });
+
+  it("is shown in the admin page's check result before import", () => {
+    const back = readFileSync(new URL("../backend/register.ts", import.meta.url), "utf8");
+    expect(back).toContain("outOfRange: liquidRangeSuspects(now.error ? [] : now.items, r.items)");
+    const front = readFileSync(new URL("../src/frontend/register.tsx", import.meta.url), "utf8");
+    expect(front).toContain("outside the usual range for a liquid: check the unit before importing");
   });
 });
 

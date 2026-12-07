@@ -362,7 +362,11 @@ semicolons or tabs between columns, a decimal comma such as `9,5`) or what the i
 would add, change and remove, with any value that would move ten times or
 more (a specific gravity entered as kg/m3, psi entered as barg, MPa entered
 as barg on a suction or closed-in pressure) listed as a
-warning to check before importing. Every number needs a source (VENDOR, DATASHEET, ESTIMATE or USER): a
+warning to check before importing. A compressibility, bulk modulus, expansion
+coefficient or density with nothing on record to compare with (a first
+import, a new item) is listed the same way when it is outside the usual range
+for a liquid on the side that makes a check pass, such as a compressibility
+copied per psi (only 1/Pa is accepted) or 2.2 GPa written as 2.2 MPa. Every number needs a source (VENDOR, DATASHEET, ESTIMATE or USER): a
 blank one is refused rather than read as a firm datasheet value, because only
 ESTIMATE triggers C2's caution near a limit. **Import** is offered only
 for a register with no problems, and replaces the whole register (up to
