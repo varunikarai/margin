@@ -360,7 +360,11 @@ as barg on a suction or closed-in pressure) listed as a
 warning to check before importing. Every number needs a source (VENDOR, DATASHEET, ESTIMATE or USER): a
 blank one is refused rather than read as a firm datasheet value, because only
 ESTIMATE triggers C2's caution near a limit. **Import** is offered only
-for a register with no problems, and replaces the whole register.
+for a register with no problems, and replaces the whole register (up to
+10,000 rows; a longer file is refused). Changes approved before an import keep
+their approval, and the panel shows "Plant data changed since approval" and the
+plant explorer "Approved on older plant data" beside the verdict computed on the
+new data, so a change the import made unsafe shows as refused.
 While an import runs, and if one stops half way, every check refuses until an
 import completes; if an import fails or times out, the page says so and shows
 the register as not finished. Whoever owns the plant's design data (usually process safety
