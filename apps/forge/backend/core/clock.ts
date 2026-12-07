@@ -11,6 +11,7 @@
 import type { Equipment } from "@margin/engine";
 import { type ExplorerIssue, changeTypeOf, clockLine } from "./explorer.ts";
 import { checkRaw } from "./run.ts";
+import type { Assessment } from "./verdict.ts";
 
 export interface ClockEntry {
   key: string;
@@ -47,7 +48,15 @@ export function clockRun(project: string, items: ClockItem[], plant: Equipment[]
   for (const { issue, raw } of items) {
     if (issue.statusCategory === "done" || changeTypeOf(raw) !== "temporary") continue;
     run.checked++;
-    const a = checkRaw(issue.key, raw, plant, now);
+    // One change the engine cannot compute (a value near 1e308 overflows to Infinity)
+    // is listed as unreadable; it must not stop the clock for every other item.
+    let a: Assessment;
+    try {
+      a = checkRaw(issue.key, raw, plant, now);
+    } catch (err) {
+      run.unreadable.push({ key: issue.key, reason: `${issue.key}: the check could not run: ${err instanceof Error ? err.message : String(err)}` });
+      continue;
+    }
     const c4 = clockLine(a);
     if (!c4) {
       run.unreadable.push({ key: issue.key, reason: a.headline });
