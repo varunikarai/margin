@@ -170,7 +170,7 @@ describe("readRegister", () => {
     expect(r.errors).toEqual([{ line: 3, message: 'P-1.speed: "fast" is not a number' }]);
   });
 
-  it("says why a spreadsheet's European CSV is refused: semicolons between columns, a decimal comma", () => {
+  it("says why a spreadsheet's CSV is refused: semicolons between columns, a decimal comma, headings as field names", () => {
     const semi = readRegister("tag;kind;name;field;value;unit;source;ref\nE-1;vessel;;designPressure;10;barg;DATASHEET;\n");
     expect(semi.errors[0]!.message).toContain("this file separates columns with semicolons, so save it as comma-separated CSV");
     const tabs = readRegister("tag\tkind\tname\tfield\tvalue\tunit\tsource\tref\n");
@@ -182,6 +182,13 @@ describe("readRegister", () => {
     expect(comma.errors[0]!.message).toBe('E-1.designPressure: "9,5" is not a number; write it with a decimal point and no thousands separator (9.5)');
     // Three digits after the comma could be a thousands separator: both readings are offered.
     expect(readRegister(csv(PSV, 'E-1,vessel,,designPressure,"1,000",kPag,DATASHEET,')).errors[0]!.message).toContain("(1.000 or 1000)");
+    // Spreadsheet headings turned into field names: design_pressure, "alarm high", Trip-High-High.
+    for (const [given, meant] of [["design_pressure", "designPressure"], ["alarm high", "alarmHigh"], ["Trip-High-High", "tripHighHigh"], ["set_presure", "setPressure"]]) {
+      expect(readRegister(csv(PSV, `E-1,vessel,,${given},9,barg,DATASHEET,`)).errors[0]!.message).toBe(
+        `E-1: field "${given}" looks like "${meant}"; write it exactly, or the checks never read it`,
+      );
+    }
+    expect(readRegister(csv(PSV, "E-1,vessel,,no such field,9,barg,DATASHEET,")).errors[0]!.message).toBe('E-1: field "no such field" is not a valid field name');
   });
 });
 

@@ -350,7 +350,7 @@ by line (an unknown unit, a unit of the wrong kind such as a design pressure
 in metres, a pressure in bare `bar` or `psi` that does not say gauge or
 absolute (write `barg` or `bara`, `psig` or `psia`), a value no field can
 take such as a negative flow or a pressure below absolute zero, a misspelt
-field a check reads such as `alarmhigh`, a number with no source, a relief
+field a check reads such as `alarmhigh` or `design_pressure`, a number with no source, a relief
 valve that is not in the register, a value given twice, two tags that
 differ only in letter case, a pump listed downstream of itself, a file saved with
 semicolons or tabs between columns, a decimal comma such as `9,5`) or what the import
