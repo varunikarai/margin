@@ -96,7 +96,7 @@ Screenshots from the development site, 2026-12-05.
   is a near miss of a field (`densityKgM3`, `density_max_kg_m3`) rather than checking without it, or a
   permanent change given only as a description. A Rovo Studio agent built from the skill:
   [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 166 engine, 547 Forge app and 252 independent Python verifier
+- **Tests:** 166 engine, 550 Forge app and 252 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
