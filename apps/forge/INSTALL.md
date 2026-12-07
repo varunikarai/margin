@@ -266,8 +266,10 @@ tools", the switch above is off on one of the installations.
 `check_change` with an equipment tag answers ERROR, never a verdict, when a
 value would otherwise go unchecked: a field the equipment does not have (a set
 pressure on a pump), an input whose name is a near miss of a field
-(`densityKgM3` or `density_max_kg_m3` for `densityMaxKgM3`), or a permanent change given only as a
-description. It still gives the verdict when a value is ten times or more off
+(`densityKgM3` or `density_max_kg_m3` for `densityMaxKgM3`), a permanent change given only as a
+description, or a line's highest liquid temperature below the one it is
+closed in at on record (C6 would read no warming; the panel save refuses it
+too). It still gives the verdict when a value is ten times or more off
 the record, and adds `unitCheck` listing those values, so the client can ask
 whether the unit is right. Its declared inputs are four pump fields (impeller
 diameter, speed, vendor shutoff head, worst-case suction); a client that sends

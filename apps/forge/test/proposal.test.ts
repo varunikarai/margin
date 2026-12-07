@@ -26,7 +26,7 @@ vi.mock("../backend/store.ts", () => ({ listRecords: vi.fn(async () => []), save
 
 import { readChangeProperty, writeChangeProperty } from "../backend/jira.ts";
 import { saveRecord } from "../backend/store.ts";
-import { PROPOSAL_FIELDS, buildChange, equipmentOptions, fieldsNotFor, overStored, proposalFromChange } from "../backend/core/proposal.ts";
+import { PROPOSAL_FIELDS, buildChange, equipmentOptions, fieldsNotFor, overStored, proposalFromChange, temperatureOrderError } from "../backend/core/proposal.ts";
 import { ChangeDataError, parseChange } from "../backend/core/change.ts";
 import { checkRaw } from "../backend/core/run.ts";
 import { readFileSync } from "node:fs";
@@ -287,6 +287,29 @@ describe("saving a line change from the panel", () => {
   it("returns the refusal as a message when the yes/no answer is not yes or no", async () => {
     const r = await saveChange("MOC-9", { assetTag: "L-101", canBeBlockedIn: "perhaps" });
     expect(r).toEqual({ error: expect.stringContaining("answer yes or no") });
+    expect(write).not.toHaveBeenCalled();
+  });
+});
+
+describe("a highest temperature below the closed-in one", () => {
+  // C6 reads it as no warming: L-101 (closed in at 25 °C on record) with 20 °C came back allowed instead of BLOCK at 36.82 barg.
+  it("is named against the record, and equal or higher is left alone", () => {
+    const plant = loadPlant();
+    const low = buildChange({ assetTag: "L-101", canBeBlockedIn: "yes", maxTemperatureC: "20" });
+    expect(checkRaw("MOC-X", low, plant).allowed).toBe(true);
+    expect(temperatureOrderError(low, plant)).toBe(
+      "L-101: highest liquid temperature 20 °C is below the temperature it is closed in at (25 °C on record). The highest temperature includes that one, so the check would read no warming. Correct the value, or the closed-in temperature in the register.",
+    );
+    for (const t of ["25", "60"]) expect(temperatureOrderError(buildChange({ assetTag: "L-101", canBeBlockedIn: "yes", maxTemperatureC: t }), plant)).toBeNull();
+    expect(temperatureOrderError(buildChange({ assetTag: "L-101", canBeBlockedIn: "yes" }), plant)).toBeNull();
+    // A closed-in temperature in the change itself (over REST) is compared instead, in SI.
+    const raw = { assetTag: "L-101", newSpec: { maxTemperature: { value: 300, unit: "K", source: "USER" }, blockedInTemperature: { value: 40, unit: "degC", source: "USER" } } };
+    expect(temperatureOrderError(raw, plant)).toContain("(40 °C in this change)");
+  });
+
+  it("is refused by the panel save instead of being stored", async () => {
+    const r = await saveChange("MOC-9", { assetTag: "L-101", canBeBlockedIn: "yes", maxTemperatureC: "20" });
+    expect(r).toEqual({ error: expect.stringContaining("L-101: highest liquid temperature 20 °C is below the temperature it is closed in at") });
     expect(write).not.toHaveBeenCalled();
   });
 });

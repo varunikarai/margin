@@ -220,6 +220,16 @@ describe("check_change action / MCP tool", () => {
     expect(save).not.toHaveBeenCalled();
   });
 
+  it("refuses a highest temperature below the closed-in one, which C6 reads as no warming, as the panel save does", async () => {
+    expect(await checkChange({ assetTag: "L-101", canBeBlockedIn: "yes", maxTemperatureC: 20 })).toMatchObject({
+      verdict: "ERROR",
+      error: expect.stringContaining("L-101: highest liquid temperature 20 °C is below the temperature it is closed in at (25 °C on record)"),
+      allowedOnApproval: false,
+    });
+    expect(await checkChange({ assetTag: "L-101", canBeBlockedIn: "yes", maxTemperatureC: 30 })).toMatchObject({ verdict: "BLOCK" });
+    expect(save).not.toHaveBeenCalled();
+  });
+
   it("answers NEEDS_DATA when no values are given", async () => {
     expect(await checkChange({ assetTag: "P-101" })).toMatchObject({ verdict: "NEEDS_DATA", allowedOnApproval: false });
   });

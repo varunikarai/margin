@@ -189,6 +189,44 @@ export function unitSuspectsForChange(change: Record<string, unknown>, plant: Eq
 const shownUnit = (u: string) => (u === "degC" ? "°C" : u);
 
 /**
+ * A highest liquid temperature below the temperature the line is closed in
+ * at. C6 reads that as no warming (Δp = 0), so a slip here passes the line:
+ * L-101, closed in at 25 °C on record, came back NEEDS_MOC, allowed, with its
+ * highest temperature typed as 20 °C, instead of BLOCK at 36.82 barg. The
+ * highest temperature includes the closed-in one, so the pair is refused
+ * (equal is fine: closed in at its hottest). The register refuses the same
+ * pair on import; this covers the panel save and `check_change`.
+ */
+export function temperatureOrderError(change: Record<string, unknown>, plant: Equipment[]): string | null {
+  const item = plant.find((e) => e.tag === change["assetTag"]);
+  const newSpec = change["newSpec"];
+  if (!item || typeof newSpec !== "object" || newSpec === null) return null;
+  const spec = newSpec as Record<string, unknown>;
+  const asMeasured = (v: unknown) =>
+    typeof v === "object" && v !== null && typeof (v as Measured).value === "number" && typeof (v as Measured).unit === "string" ? (v as Measured) : undefined;
+  const t1 = asMeasured(spec["maxTemperature"]);
+  if (!t1) return null;
+  const inChange = asMeasured(spec["blockedInTemperature"]);
+  const t0 = inChange ?? asMeasured(item.design["blockedInTemperature"]);
+  if (!t0) return null;
+  let k0: number;
+  let k1: number;
+  try {
+    k0 = units.q(t0.value, t0.unit).si;
+    k1 = units.q(t1.value, t1.unit).si;
+  } catch {
+    return null;
+  }
+  if (!(k1 < k0)) return null;
+  const where = inChange ? "in this change" : "on record";
+  return (
+    `${item.tag}: highest liquid temperature ${t1.value} ${shownUnit(t1.unit)} is below the temperature it is closed in at ` +
+    `(${t0.value} ${shownUnit(t0.unit)} ${where}). The highest temperature includes that one, so the check would read no warming. ` +
+    `Correct the value${inChange ? "" : ", or the closed-in temperature in the register"}.`
+  );
+}
+
+/**
  * A recorded value as the form's helper shows it, in the form's unit first:
  * "10 barg", or "9.9974 barg (recorded as 145 psig)" for a register kept in
  * psig. The ten-times unit warning reads the leading number, so it compares

@@ -13,7 +13,7 @@ import { checkIssueAndRecord, checkRaw } from "./check.ts";
 import { getPlant } from "./plantSource.ts";
 import type { Actor as Who } from "./core/history.ts";
 import { explain } from "./core/explain.ts";
-import { type ProposalInput, buildChange, fieldsNotFor, misnamedInputs, unitSuspectsForChange } from "./core/proposal.ts";
+import { type ProposalInput, buildChange, fieldsNotFor, misnamedInputs, temperatureOrderError, unitSuspectsForChange } from "./core/proposal.ts";
 import type { Assessment } from "./core/verdict.ts";
 import { writePackage } from "./package.ts";
 
@@ -92,6 +92,9 @@ export async function checkChange(payload: CheckChangeInput & { context?: unknow
       return { verdict: "ERROR", error: `${wrong.join(", ")}: not a field of ${item.tag} (a ${item.kind}). Check again without it, or name the equipment it belongs to.`, allowedOnApproval: false };
     }
     const proposed = changeFromInputs(payload);
+    // C6 would read the pair as no warming and pass the line; the panel save refuses it too.
+    const order = temperatureOrderError(proposed, plant);
+    if (order) return { verdict: "ERROR", error: order, allowedOnApproval: false };
     const a = checkRaw("proposed change", proposed, plant);
     console.log(`check_change ${payload.assetTag}: ${a.status}`);
     const suspects = unitSuspectsForChange(proposed, plant);
