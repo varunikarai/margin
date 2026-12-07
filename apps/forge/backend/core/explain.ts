@@ -30,7 +30,7 @@ export const CHECK_NAMES: Record<string, string> = {
 const NEXT: Record<Status, string> = {
   PASS: "The approval may proceed.",
   NEEDS_MOC: "The approval may proceed as an MOC; the review record should include this result.",
-  NEEDS_DATA: "Add the data listed below, then run the check again.",
+  NEEDS_DATA: "Add the data listed above, then run the check again.",
   BLOCK: "The approval is refused. Change the proposal, or resolve the limit (for example a relief review) and run the check again.",
 };
 
