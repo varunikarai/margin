@@ -75,7 +75,7 @@ Screenshots from the development site, 2026-12-05.
   only in letter case, or a field on a kind of item its check never reads it on,
   such as an impeller on a vessel, is refused with its line)
   into a Forge SQL register; before import it lists any value that would move ten times or
-  more (a specific gravity entered as kg/m3, psi as barg, MPa as barg on a suction), and any alarm, trip, relief
+  more (a specific gravity entered as kg/m3, psi as barg, MPa as barg on a suction), any liquid property with nothing on record that is outside the usual range for a liquid (a compressibility copied per psi), and any alarm, trip, relief
   valve or other value a check reads that the import would leave out. The demo plant ships in the same format.
 - **Equipment history:** under the verdict, the panel shows the equipment's
   past incidents, other changes and its datasheet page, read from the
@@ -97,7 +97,7 @@ Screenshots from the development site, 2026-12-05.
   is a near miss of a field (`densityKgM3`, `density_max_kg_m3`) rather than checking without it, or a
   permanent change given only as a description. A Rovo Studio agent built from the skill:
   [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 166 engine, 554 Forge app and 252 independent Python verifier
+- **Tests:** 166 engine, 558 Forge app and 252 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash

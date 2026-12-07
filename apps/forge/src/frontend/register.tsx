@@ -63,6 +63,7 @@ interface Check {
   count?: number;
   diff?: Diff;
   suspect?: string[];
+  outOfRange?: string[];
   dropped?: string[];
   currentError?: string;
   canImport: boolean;
@@ -316,6 +317,19 @@ function Register() {
             ))}
           </List>
           <Text>A specific gravity entered as kg/m3, or psi entered as barg, would let a change through that should be refused.</Text>
+        </SectionMessage>
+      )}
+      {ready && result.outOfRange && result.outOfRange.length > 0 && (
+        <SectionMessage
+          appearance="warning"
+          title={`${result.outOfRange.length} value${result.outOfRange.length === 1 ? "" : "s"} outside the usual range for a liquid: check the unit before importing`}
+        >
+          <List type="unordered">
+            {result.outOfRange.map((line, i) => (
+              <ListItem key={i}>{line}</ListItem>
+            ))}
+          </List>
+          <Text>Nothing is on record to compare these with, and only a liquid near its critical point reaches such values. A compressibility copied per psi, or a bulk modulus in GPa written as MPa, would make a line closed in look safe.</Text>
         </SectionMessage>
       )}
       {ready && result.dropped && result.dropped.length > 0 && (

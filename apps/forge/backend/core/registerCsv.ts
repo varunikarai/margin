@@ -492,6 +492,67 @@ export function unitSuspects(current: Equipment[], next: Equipment[]): string[] 
   return out;
 }
 
+const sig = (x: number) => Number(x.toPrecision(3));
+
+/**
+ * Liquid properties outside the usual range for a liquid, on the side that lowers the
+ * pressure a check computes. With nothing on record for the field (a first
+ * import, a new item), the ten-times check has nothing to compare with, so a
+ * datasheet unit slip went unflagged: L-101's compressibility copied in 1/psi
+ * (3.09e-6) under 1/Pa made closing it in NEEDS_MOC at 3.0 barg, allowed,
+ * instead of BLOCK at 36.82 barg. The bounds are wide (liquid hydrogen is
+ * about 71 kg/m3; light hydrocarbons near their critical point reach a few
+ * 1e-9 1/Pa), and like the ten-times check they are shown, never enforced.
+ */
+const LIQUID_RANGE: Readonly<Record<string, { side: "below" | "above"; si: number; typical: string; hint?: (m: Measured) => string }>> = {
+  compressibility: {
+    side: "above",
+    si: 1e-8,
+    typical: "water is about 4.5e-10 1/Pa, a light hydrocarbon about 2e-9",
+    hint: (m) => `; if it is per psi, it is about ${sig(m.value / 6894.757)} 1/Pa, per bar about ${sig(m.value / 1e5)} 1/Pa`,
+  },
+  bulkModulus: {
+    side: "below",
+    si: 1e8,
+    typical: "water is about 2200 MPa (2.2 GPa)",
+    hint: (m) => (m.unit === "MPa" ? `; if it is in GPa, it is ${sig(m.value * 1000)} MPa` : ""),
+  },
+  thermalExpansionCoeff: {
+    side: "below",
+    si: 1e-5,
+    typical: "water is about 2.1e-4 1/K at 20 °C, and falls toward zero only near 4 °C",
+  },
+  densityMax: {
+    side: "below",
+    si: 100,
+    typical: "water is 1000 kg/m3; only liquid hydrogen is lighter than 100",
+    hint: (m) => (m.unit === "kg/m3" && m.value < 10 ? `; a specific gravity of ${m.value} is about ${sig(m.value * 1000)} kg/m3` : ""),
+  },
+};
+
+export function liquidRangeSuspects(current: Equipment[], next: Equipment[]): string[] {
+  const out: string[] = [];
+  const now = new Map(current.map((e) => [e.tag, e]));
+  for (const e of next) {
+    for (const [field, r] of Object.entries(LIQUID_RANGE)) {
+      const m = e.design[field] as Measured | undefined;
+      if (!m || typeof m !== "object" || typeof m.value !== "number") continue;
+      // With a value on record, the ten-times check compares against it instead.
+      if (now.get(e.tag)?.design[field] !== undefined) continue;
+      let si: number;
+      try {
+        si = units.q(m.value, m.unit).si;
+      } catch {
+        continue;
+      }
+      if (r.side === "above" ? si <= r.si : si >= r.si) continue;
+      out.push(`${e.tag}.${field}: ${m.value} ${m.unit} is ${r.side === "above" ? "above" : "below"} the usual range for a liquid (${r.typical})${r.hint ? r.hint(m) : ""}`);
+      if (out.length >= MAX_SUSPECTS) return out;
+    }
+  }
+  return out;
+}
+
 /**
  * Values on record that an import would drop from an item it keeps: a field a
  * check reads, the relief valve named in the relief basis, or a downstream
