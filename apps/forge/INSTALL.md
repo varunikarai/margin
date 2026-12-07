@@ -352,7 +352,9 @@ absolute (write `barg` or `bara`, `psig` or `psia`), a value no field can
 take such as a negative flow or a pressure below absolute zero, a misspelt
 field a check reads such as `alarmhigh` or `design_pressure`, a number with no source, a relief
 valve that is not in the register, a value given twice, two tags that
-differ only in letter case, a pump listed downstream of itself, a file saved with
+differ only in letter case, a pump listed downstream of itself, a field on the
+wrong kind of item such as an impeller on a vessel (the check that reads it runs
+only on a pump, so it would never be checked), a file saved with
 semicolons or tabs between columns, a decimal comma such as `9,5`) or what the import
 would add, change and remove, with any value that would move ten times or
 more (a specific gravity entered as kg/m3, psi entered as barg, MPa entered

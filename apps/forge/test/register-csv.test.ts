@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { hashOf } from "../backend/core/history.ts";
 import { loadPlant } from "../backend/core/plant.ts";
+import { checkRaw } from "../backend/core/run.ts";
 import { units } from "@margin/engine";
 import { FIELD_KINDS, MAX_SUSPECTS, REGISTER_COLUMNS, diffRegister, droppedValues, parseCsv, readRegister, unitSuspects, writeRegister } from "../backend/core/registerCsv.ts";
 
@@ -75,6 +76,12 @@ describe("readRegister", () => {
     ["scenarios with no relief valve", csv("E-1,exchanger,,reliefBasis.scenarios,fire,,,"), /no reliefBasis.psvTag/],
     ["a downstream item that is not in the register", csv("P-1,pump,,downstream,E-9,,,"), /downstream E-9/],
     ["a pump that lists itself downstream", csv("P-1,pump,,downstream,P-1,,,"), /P-1: lists itself as downstream/],
+    [
+      "a pump's field on an item of another kind (C2 runs only from a pump, so it would never be checked)",
+      csv("P-1,vessel,,impellerDiameter,240,mm,VENDOR,"),
+      /P-1: impellerDiameter belongs on a pump, but P-1 is a vessel; C2 reads it only on a pump, so correct the kind or move the value/,
+    ],
+    ["a line's C6 field on an exchanger", csv("E-1,exchanger,,canBeBlockedIn,yes,,,"), /E-1: canBeBlockedIn belongs on a line, but E-1 is an exchanger; C6/],
     [
       "two tags that differ only in letter case (one item's values split, and \"given twice\" never fires)",
       csv("e-1,vessel,,designPressure,5,barg,DATASHEET,", "E-1,vessel,,designPressure,50,barg,DATASHEET,"),
@@ -168,6 +175,21 @@ describe("readRegister", () => {
   it("reports the line of the bad row", () => {
     const r = readRegister(csv(PSV, "P-1,pump,,speed,fast,rpm,,"));
     expect(r.errors).toEqual([{ line: 3, message: 'P-1.speed: "fast" is not a number' }]);
+  });
+
+  it("refuses the demo register with P-101's kind written as vessel, which would take C2 off its impeller change", () => {
+    const text = readFileSync(new URL("../../../demo-plant/register.csv", import.meta.url), "utf8");
+    const swapped = text.replace(/^P-101,pump,/gm, "P-101,vessel,");
+    const r = readRegister(swapped);
+    expect(r.items).toEqual([]);
+    expect(r.errors.map((e) => e.message)).toContain(
+      "P-101: shutoffHead belongs on a pump, but P-101 is a vessel; C2 reads it only on a pump, so correct the kind or move the value",
+    );
+    // What it would have let through: with P-101 as a vessel, 260 mm passes on C1 alone.
+    const asVessel = loadPlant().map((e) => (e.tag === "P-101" ? { ...e, kind: "vessel" as const } : e));
+    const raw = { assetTag: "P-101", type: "permanent", newSpec: { impellerDiameter: { value: 260, unit: "mm" } } };
+    expect(checkRaw("X", raw, asVessel).allowed).toBe(true);
+    expect(checkRaw("X", raw, loadPlant()).status).toBe("BLOCK");
   });
 
   it("says why a spreadsheet's CSV is refused: semicolons between columns, a decimal comma, headings as field names", () => {
