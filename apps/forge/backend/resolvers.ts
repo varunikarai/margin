@@ -21,7 +21,7 @@ import {
   replay,
   viewRecordId,
 } from "./core/history.ts";
-import { type ProposalInput, buildChange, equipmentOptions, fieldsNotFor, overStored, proposalFromChange } from "./core/proposal.ts";
+import { type ProposalInput, buildChange, equipmentOptions, fieldsNotFor, overStored, proposalFromChange, temperatureOrderError } from "./core/proposal.ts";
 import { checkRaw } from "./core/run.ts";
 import { type Assessment, nextStep } from "./core/verdict.ts";
 import { equipmentHistory } from "./graph.ts";
@@ -181,6 +181,8 @@ export async function saveChange(key: string, proposal: ProposalInput, context: 
     if (err instanceof ChangeDataError) return { error: message(err) };
     throw err;
   }
+  const order = temperatureOrderError(raw, plant);
+  if (order) return { error: order };
   const preview = checkRaw(key, raw, plant);
   // An impossible value (e.g. an impeller larger than the casing) is refused, not stored.
   if (preview.checks.length === 1 && preview.checks[0]!.checkId === "INPUT") {
