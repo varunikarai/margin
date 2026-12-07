@@ -79,17 +79,21 @@ const INPUT_NAMES: readonly string[] = [
   BLOCKABLE_FIELD.key,
 ];
 
+/** Lower case, with no separators: set_pressure, set-pressure and "set pressure" → "setpressure". */
+function squash(name: string): string {
+  return name.toLowerCase().replace(/[\s_.-]+/g, "");
+}
+
 /** A field name with its unit suffix and any "max" taken off, lower case: densityMaxKgM3 and densityKgM3 → "density". */
 function stem(name: string): string {
-  return name
-    .toLowerCase()
+  return squash(name)
     .replace(/(mm|rpm|kgm3|barg|bara|bar|psig|psia|psi|kpag|kpa|mpa|degc|degf|ft|in|c|f|k|m)$/, "")
     .replace(/max|min/g, "");
 }
 
 /**
  * Inputs whose name is a near miss of a field the tool reads (densityKgM3,
- * shutoffHead, impellerdiametermm), each with the name it meant. Such a value
+ * shutoffHead, impellerdiametermm, set_pressure, speed_rpm), each with the name it meant. Such a value
  * would otherwise be dropped silently and the check run without it. Names that
  * look like no field (the platform's own keys) are left alone.
  */
@@ -98,7 +102,7 @@ export function misnamedInputs(payload: Record<string, unknown>): { given: strin
   for (const given of Object.keys(payload)) {
     if (given === "context" || INPUT_NAMES.includes(given) || blank(payload[given])) continue;
     const meant = INPUT_NAMES.find(
-      (k) => k.toLowerCase() === given.toLowerCase() || (stem(given).length >= 4 && stem(k) === stem(given)),
+      (k) => squash(k) === squash(given) || (stem(given).length >= 4 && stem(k) === stem(given)),
     );
     if (meant) out.push({ given, meant });
   }
