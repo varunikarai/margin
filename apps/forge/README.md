@@ -107,6 +107,14 @@ REST), the panel shows *Edited after approval* with what the change checks as
 now, the collapsed glance says *Edited after approval*, and the new version is
 recorded the first time the panel sees it.
 
+**Approved on older plant data.** If the change is the one approved but the
+plant data is not (a register import since), the panel shows *Plant data
+changed since approval* and the plant explorer *Approved on older plant data*,
+each beside the verdict computed on today's data. The approval stays on record,
+and a change the new data makes unsafe shows as refused there. The design-limit
+check runs at Approve, so such an item is only re-gated if it is sent back
+through Approve; the close check covers a temporary change's end date (C4) only.
+
 **Where it is stored.** The app's properties in Jira
 (`/rest/forge/1/app/properties`, see `backend/appStore.ts` and
 `backend/store.ts`): one property per run, `margin.run.<key>.<time>.<id>`, each
