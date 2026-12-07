@@ -37,8 +37,11 @@ describe("explain", () => {
 
   it("lists what to add for NEEDS_DATA", () => {
     const lines = explain(assess(parseChange("MOC-9", { assetTag: "E-101", type: "permanent", newSpec: { alarmHigh: { value: 9.5, unit: "barg", source: "USER" } } }), loadPlant()));
-    expect(lines).toContain("  Record the old value (datasheet or previous spec) so the change can be compared with the design.");
-    expect(lines.at(-1)).toMatch(/^Add the data/);
+    const want = lines.indexOf("  Record the old value (datasheet or previous spec) so the change can be compared with the design.");
+    expect(want).toBeGreaterThan(0);
+    // The data to add comes before the closing line, so it points up, not down.
+    expect(lines.at(-1)).toBe("Add the data listed above, then run the check again.");
+    expect(want).toBeLessThan(lines.length - 1);
   });
 
   it("says why a change could not be read, instead of pointing at a list that is not there", () => {
