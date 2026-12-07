@@ -195,10 +195,16 @@ describe("check_change action / MCP tool", () => {
       error: '"densityKgM3" is not an input; the field is "densityMaxKgM3". Check again with that name, or the value is not checked.',
       allowedOnApproval: false,
     });
-    for (const [given, meant] of [["shutoffHead", "shutoffHeadM"], ["impellerdiametermm", "impellerDiameterMm"], ["designPressurePsig", "designPressureBarg"], ["maxTemperature", "maxTemperatureC"], ["assettag", "assetTag"]]) {
+    for (const [given, meant] of [["shutoffHead", "shutoffHeadM"], ["impellerdiametermm", "impellerDiameterMm"], ["designPressurePsig", "designPressureBarg"], ["maxTemperature", "maxTemperatureC"], ["assettag", "assetTag"], ["set_pressure", "setPressureBarg"], ["speed_rpm", "speedRpm"], ["impeller-diameter-mm", "impellerDiameterMm"], ["alarm high", "alarmHighBarg"], ["asset_tag", "assetTag"]]) {
       const out = (await checkChange({ assetTag: "P-101", [given!]: 1 } as never)) as { error?: string };
       expect(out.error).toContain(`"${given}" is not an input; the field is "${meant}"`);
     }
+    // snake_case beside a field that is read: dropped, P-101 at its own speed passed, though 1300 kg/m3 gives 13.6 barg against E-101's 10.
+    expect(await checkChange({ assetTag: "P-101", speedRpm: 2950, density_max_kg_m3: 1300 } as never)).toMatchObject({
+      verdict: "ERROR",
+      error: expect.stringContaining('"density_max_kg_m3" is not an input; the field is "densityMaxKgM3"'),
+    });
+    expect(await checkChange({ assetTag: "P-101", speedRpm: 2950, densityMaxKgM3: 1300 })).toMatchObject({ verdict: "BLOCK" });
     // Keys that look like no field (the platform's own) and blank values are left alone.
     expect(await checkChange({ assetTag: "P-101", impellerDiameterMm: 260, cloudId: "x", densityKgM3: "" } as never)).toMatchObject({ verdict: "BLOCK" });
     expect(save).not.toHaveBeenCalled();

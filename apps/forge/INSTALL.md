@@ -266,7 +266,7 @@ tools", the switch above is off on one of the installations.
 `check_change` with an equipment tag answers ERROR, never a verdict, when a
 value would otherwise go unchecked: a field the equipment does not have (a set
 pressure on a pump), an input whose name is a near miss of a field
-(`densityKgM3` for `densityMaxKgM3`), or a permanent change given only as a
+(`densityKgM3` or `density_max_kg_m3` for `densityMaxKgM3`), or a permanent change given only as a
 description. It still gives the verdict when a value is ten times or more off
 the record, and adds `unitCheck` listing those values, so the client can ask
 whether the unit is right. Its declared inputs are four pump fields (impeller
@@ -350,7 +350,7 @@ by line (an unknown unit, a unit of the wrong kind such as a design pressure
 in metres, a pressure in bare `bar` or `psi` that does not say gauge or
 absolute (write `barg` or `bara`, `psig` or `psia`), a value no field can
 take such as a negative flow or a pressure below absolute zero, a misspelt
-field a check reads such as `alarmhigh`, a number with no source, a relief
+field a check reads such as `alarmhigh` or `design_pressure`, a number with no source, a relief
 valve that is not in the register, a value given twice, two tags that
 differ only in letter case, a pump listed downstream of itself, a file saved with
 semicolons or tabs between columns, a decimal comma such as `9,5`) or what the import
@@ -360,7 +360,11 @@ as barg on a suction or closed-in pressure) listed as a
 warning to check before importing. Every number needs a source (VENDOR, DATASHEET, ESTIMATE or USER): a
 blank one is refused rather than read as a firm datasheet value, because only
 ESTIMATE triggers C2's caution near a limit. **Import** is offered only
-for a register with no problems, and replaces the whole register.
+for a register with no problems, and replaces the whole register (up to
+10,000 rows; a longer file is refused). Changes approved before an import keep
+their approval, and the panel shows "Plant data changed since approval" and the
+plant explorer "Approved on older plant data" beside the verdict computed on the
+new data, so a change the import made unsafe shows as refused.
 While an import runs, and if one stops half way, every check refuses until an
 import completes; if an import fails or times out, the page says so and shows
 the register as not finished. Whoever owns the plant's design data (usually process safety

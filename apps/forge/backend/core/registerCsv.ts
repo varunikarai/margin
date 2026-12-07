@@ -262,7 +262,14 @@ export function readRegister(text: string): RegisterRead {
       item.reliefBasis = { psvTag: item.reliefBasis?.psvTag ?? "", scenariosCovered: list(value) };
       return;
     }
-    if (!FIELD.test(field)) return fail(line, `${tag}: field "${field}" is not a valid field name`);
+    if (!FIELD.test(field)) {
+      // design_pressure, "alarm high", Design-Pressure: name the field it most likely means.
+      const squashed = field.replace(/[\s_.-]+/g, "");
+      const known = [...Object.keys(FIELD_KINDS), "downstream"];
+      const meant = FIELD.test(squashed) ? (known.find((k) => k.toLowerCase() === squashed.toLowerCase()) ?? nearField(squashed)) : undefined;
+      if (meant) return fail(line, `${tag}: field "${field}" looks like "${meant}"; write it exactly, or the checks never read it`);
+      return fail(line, `${tag}: field "${field}" is not a valid field name`);
+    }
     const want = Object.hasOwn(FIELD_KINDS, field) ? FIELD_KINDS[field] : undefined;
     const meant = want === undefined ? nearField(field) : undefined;
     if (meant) return fail(line, `${tag}: field "${field}" looks like "${meant}"; write it exactly, or the checks never read it`);
