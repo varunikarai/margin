@@ -81,6 +81,33 @@ export const FIELD_KINDS: Readonly<Record<string, Kind | "yes/no">> = {
   canBeBlockedIn: "yes/no",
 };
 
+/**
+ * Fields a check reads only on one kind of item. The engine runs C2 and C5
+ * only from a pump, C6 only on a line and takes a set pressure only from a
+ * relief valve, so a value of theirs on another kind is never checked: P-101
+ * with its kind written "vessel" imported with all its pump data, and a 260 mm
+ * impeller then passed on C1 alone (allowed) instead of C2's BLOCK.
+ */
+const ONLY_ON: Readonly<Record<string, { kind: EquipmentKind; check: string }>> = {
+  impellerDiameter: { kind: "pump", check: "C2" },
+  impellerDiameterMaxForCasing: { kind: "pump", check: "C2" },
+  shutoffHead: { kind: "pump", check: "C2" },
+  speed: { kind: "pump", check: "C2" },
+  suctionPressureMax: { kind: "pump", check: "C2" },
+  densityMax: { kind: "pump", check: "C2" },
+  flowAtRelievingPressure: { kind: "pump", check: "C5" },
+  downstream: { kind: "pump", check: "C2" },
+  canBeBlockedIn: { kind: "line", check: "C6" },
+  blockedInPressure: { kind: "line", check: "C6" },
+  blockedInTemperature: { kind: "line", check: "C6" },
+  maxTemperature: { kind: "line", check: "C6" },
+  thermalExpansionCoeff: { kind: "line", check: "C6" },
+  compressibility: { kind: "line", check: "C6" },
+  bulkModulus: { kind: "line", check: "C6" },
+  setPressure: { kind: "psv", check: "C3" },
+  ratedCapacity: { kind: "psv", check: "C5" },
+};
+
 export interface RegisterError {
   line: number;
   message: string;
@@ -246,6 +273,11 @@ export function readRegister(text: string): RegisterRead {
     const key = `${tag}\u0000${field}`;
     if (seen.has(key)) return fail(line, `${tag}.${field} is given twice`);
     seen.add(key);
+    const only = Object.hasOwn(ONLY_ON, field) ? ONLY_ON[field] : undefined;
+    if (only && item.kind !== only.kind) {
+      const an = (k: string) => (/^[aeiou]/.test(k) ? `an ${k}` : `a ${k}`);
+      return fail(line, `${tag}: ${field} belongs on ${an(only.kind)}, but ${tag} is ${an(item.kind)}; ${only.check} reads it only on ${an(only.kind)}, so correct the kind or move the value`);
+    }
 
     if (field === "downstream") {
       item.downstream = list(value);
