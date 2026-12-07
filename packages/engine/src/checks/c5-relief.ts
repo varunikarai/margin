@@ -22,6 +22,7 @@ import {
   type Equipment,
   type Measured,
   type Status,
+  type TextInput,
   STATUS_SEVERITY,
 } from "../contracts.ts";
 import { C2 } from "./c2-shutoff.ts";
@@ -88,10 +89,12 @@ export const C5: Check = {
     const c2 = C2.run(change, plant, config);
     const pOut = c2.outputs["shutoffDischargePressure"];
     const inputs: Record<string, Measured> = {};
+    const textInputs: Record<string, TextInput> = {};
     const base = (status: Status, arithmetic: string[], notes: string[], extra: Partial<CheckResult> = {}): CheckResult => ({
       checkId: C5_ID,
       status,
       inputs,
+      textInputs,
       outputs: pOut ? { shutoffDischargePressure: pOut } : {},
       formula: C5_FORMULA,
       formulaVersion: C5_VERSION,
@@ -138,6 +141,7 @@ export const C5: Check = {
       const head = `${tag}: p_max ${fmt(pMax, "barg")}${est} ≥ design ${fmt(pd, "barg")} → blocked outlet from ${pump.tag} is now a credible scenario.`;
       const basis = eq.reliefBasis;
       if (!basis || !basis.psvTag) {
+        textInputs[`${tag}.reliefBasis`] = { value: "no relief device on record" };
         items.push({
           status: "BLOCK",
           line: `${head} ${tag} has no relief device on record.`,
@@ -168,8 +172,13 @@ export const C5: Check = {
         });
         continue;
       }
+      // The scenarios the relief device was sized for, as recorded: listed as
+      // an input, not echoed in the line.
+      textInputs[`${tag}.reliefBasis.scenariosCovered`] = {
+        value: basis.scenariosCovered.length > 0 ? basis.scenariosCovered.join("; ") : "none on record",
+        ref: `relief basis of ${psv.tag}`,
+      };
       if (!coversBlockedOutlet(basis.scenariosCovered, pump.tag)) {
-        // The scenario list is not echoed: it is design data, and the panel shows it.
         const n = basis.scenariosCovered.length;
         items.push({
           status: "BLOCK",

@@ -17,6 +17,7 @@ import {
   type Equipment,
   type Measured,
   type Status,
+  type TextInput,
   EngineInputError,
 } from "../contracts.ts";
 import { UnitError, q, sameDim } from "../units.ts";
@@ -118,8 +119,20 @@ export const C1: Check = {
     if (!equipment) throw new EngineInputError(`Unknown equipment ${change.assetTag}`);
 
     const { changed, unknownOld, admin } = classify(change, equipment);
+    // Every field the change sets, with the old value it is compared with
+    // ("impellerDiameter" 240 mm, "impellerDiameter.new" 260 mm). Values that
+    // are not numbers with a unit (a material, a supplier) are listed as text.
     const inputs: Record<string, Measured> = {};
-    for (const [k, v] of Object.entries(change.newSpec)) if (isMeasured(v)) inputs[`${k}.new`] = v;
+    const textInputs: Record<string, TextInput> = {};
+    const list = (name: string, v: unknown) => {
+      if (v === undefined) return;
+      if (isMeasured(v)) inputs[name] = v;
+      else textInputs[name] = { value: typeof v === "string" ? v.trim() : JSON.stringify(v) };
+    };
+    for (const [k, v] of Object.entries(change.newSpec)) {
+      list(k, k in change.oldSpec ? change.oldSpec[k] : equipment.design[k]);
+      list(`${k}.new`, v);
+    }
 
     const arithmetic: string[] = [];
     const notes: string[] = [];
@@ -154,6 +167,7 @@ export const C1: Check = {
       checkId: C1_ID,
       status,
       inputs,
+      textInputs,
       outputs: {},
       formula: C1_FORMULA,
       formulaVersion: C1_VERSION,

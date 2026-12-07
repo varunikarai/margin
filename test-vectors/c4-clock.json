@@ -1,10 +1,10 @@
 {
  "check": "C4",
- "formulaVersion": "C4-1.0.0",
+ "formulaVersion": "C4-1.1.0",
  "tolerance": {
   "relative": 1e-09
  },
- "notes": "Expected statuses follow docs/ENGINEERING-BASIS.md#c4. A date-only expiry means the end of that day, UTC. Each vector sets config.now.",
+ "notes": "Expected statuses follow docs/ENGINEERING-BASIS.md#c4. A date-only expiry means the end of that day, UTC. Each vector sets config.now. From C4-1.1.0 the output is the whole-day count the wording gives: daysOverdue for a BLOCK, daysLeft for a PASS.",
  "vectors": [
   {
    "id": "c4-001",
@@ -45,7 +45,13 @@
    },
    "expected": {
     "status": "BLOCK",
-    "arithmeticContains": "4 days overdue"
+    "arithmeticContains": "4 days overdue",
+    "outputs": {
+     "daysOverdue": {
+      "value": 4,
+      "unit": "d"
+     }
+    }
    }
   },
   {
@@ -88,7 +94,13 @@
    "expected": {
     "status": "PASS",
     "arithmeticContains": "5 days left",
-    "notes": 1
+    "notes": 1,
+    "outputs": {
+     "daysLeft": {
+      "value": 5,
+      "unit": "d"
+     }
+    }
    }
   },
   {
@@ -131,7 +143,13 @@
    "expected": {
     "status": "PASS",
     "arithmeticContains": "26 days left",
-    "notes": 0
+    "notes": 0,
+    "outputs": {
+     "daysLeft": {
+      "value": 26,
+      "unit": "d"
+     }
+    }
    }
   },
   {
@@ -213,7 +231,13 @@
    },
    "expected": {
     "status": "BLOCK",
-    "arithmeticContains": "1 day overdue"
+    "arithmeticContains": "1 day overdue",
+    "outputs": {
+     "daysOverdue": {
+      "value": 1,
+      "unit": "d"
+     }
+    }
    }
   },
   {
@@ -255,7 +279,13 @@
    },
    "expected": {
     "status": "PASS",
-    "arithmeticContains": "0 days left"
+    "arithmeticContains": "0 days left",
+    "outputs": {
+     "daysLeft": {
+      "value": 0,
+      "unit": "d"
+     }
+    }
    }
   }
  ]

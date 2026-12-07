@@ -3,7 +3,11 @@
  * the independent verifiers. Change these only with both authors agreeing.
  */
 
-export type DataSource = "VENDOR" | "DATASHEET" | "ESTIMATE" | "USER";
+/**
+ * Where a value came from. CONSTANT is a fixed value of the method (g in
+ * C2), not something a person entered or a datasheet gave.
+ */
+export type DataSource = "VENDOR" | "DATASHEET" | "ESTIMATE" | "USER" | "CONSTANT";
 
 /** A serialisable measured value with its unit and where it came from. */
 export interface Measured {
@@ -18,6 +22,16 @@ export type EquipmentKind = "pump" | "exchanger" | "vessel" | "psv" | "transmitt
 export interface ReliefBasis {
   psvTag: string;
   scenariosCovered: string[];
+}
+
+/**
+ * An input that is not a number with a unit (a date, a time, a list of
+ * relief scenarios), shown exactly as the check read it.
+ */
+export interface TextInput {
+  value: string;
+  source?: DataSource;
+  ref?: string;
 }
 
 export interface Equipment {
@@ -59,6 +73,8 @@ export interface CheckResult {
   checkId: string;
   status: Status;
   inputs: Record<string, Measured>;
+  /** Inputs the check read that are not numbers (C1 text fields, C4 times, C5 scenarios). */
+  textInputs?: Record<string, TextInput>;
   outputs: Record<string, ValueWithUnit>;
   formula: string;
   formulaVersion: string;
@@ -100,7 +116,7 @@ export interface EngineConfig {
 }
 
 export const DEFAULT_CONFIG: EngineConfig = {
-  g: { value: 9.81, unit: "m/s2", source: "USER", ref: "engineering basis value" },
+  g: { value: 9.81, unit: "m/s2", source: "CONSTANT", ref: "engineering basis value" },
   estimateBand: 0.1,
 };
 

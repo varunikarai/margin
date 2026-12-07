@@ -68,6 +68,22 @@ describe("C4", () => {
   it("throws on an invalid expiry instead of guessing", () => {
     expect(() => C4.run(temp("next week"), [], { ...DEFAULT_CONFIG, now: "2026-12-05T00:00:00Z" })).toThrow(EngineInputError);
   });
+  // Review finding F4: the drawer said "4 days overdue" in the line and "daysLeft -3 d" in the results.
+  it("reports the same whole-day count in its output as in its wording (F4)", () => {
+    const at = (expiry: string, now: string) => C4.run(temp(expiry), [], { ...DEFAULT_CONFIG, now });
+    const overdue = at("2026-12-01", "2026-12-05T00:00:00.000Z");
+    expect(overdue.arithmetic.join(" ")).toContain("4 days overdue");
+    expect(overdue.outputs).toEqual({ daysOverdue: { value: 4, unit: "d" } });
+    const left = at("2026-12-10", "2026-12-05T00:00:00.000Z");
+    expect(left.arithmetic.join(" ")).toContain("5 days left");
+    expect(left.outputs).toEqual({ daysLeft: { value: 5, unit: "d" } });
+    for (let h = -200; h <= 200; h += 7) {
+      const r = at("2026-12-10T12:00:00Z", new Date(Date.parse("2026-12-10T12:00:00Z") + h * 3_600_000).toISOString());
+      const [name, out] = Object.entries(r.outputs)[0]!;
+      const n = Number(/(\d+) days? (left|overdue)/.exec(r.arithmetic[0]!)![1]);
+      expect([name, out.value]).toEqual([r.status === "BLOCK" ? "daysOverdue" : "daysLeft", n]);
+    }
+  });
   it("the warning window is inclusive of exactly 7 days", () => {
     const at = (now: string) => C4.run(temp("2026-12-10T00:00:00Z"), [], { ...DEFAULT_CONFIG, now });
     expect(at("2026-12-03T00:00:00Z").notes).toHaveLength(1);
@@ -136,5 +152,42 @@ describe("evaluate() on the demo plant with C4 and C5 registered", () => {
       ["C5", "PASS"],
     ]);
     expect(v.status).toBe("NEEDS_MOC");
+  });
+});
+
+// Review finding F5: "show the maths" lists every input a check read, so the
+// verdict can be redone by hand from the drawer alone.
+describe("inputs a reviewer needs to redo C1, C2, C4 and C5 (F5)", () => {
+  const run = (c: Change) => evaluate(c, plant, DEFAULT_CONFIG, undefined, new Date("2026-12-05T00:00:00Z"));
+  const result = (c: Change, id: string) => run(c).results.find((r) => r.checkId === id)!;
+
+  it("C1 lists the old value beside the new one", () => {
+    const c1 = result(swap("P-101"), "C1");
+    expect(c1.inputs["impellerDiameter"]).toMatchObject({ value: 240, unit: "mm" });
+    expect(c1.inputs["impellerDiameter.new"]).toMatchObject({ value: 260, unit: "mm" });
+  });
+
+  it("C1 lists text fields, old and new, as text", () => {
+    const c: Change = { ...swap("P-101", 240), oldSpec: { material: "CS" }, newSpec: { impellerDiameter: { value: 240, unit: "mm" }, material: " SS316 " } };
+    expect(result(c, "C1").textInputs).toEqual({ material: { value: "CS" }, "material.new": { value: "SS316" } });
+  });
+
+  it("C4 lists the expiry as entered, the instant it means and the evaluation time", () => {
+    const c4 = run(temp("2026-12-01")).results.find((r) => r.checkId === "C4")!;
+    expect(c4.textInputs).toEqual({
+      expiry: { value: "2026-12-01", source: "USER", ref: "read as 2026-12-01T23:59:59.999Z" },
+      now: { value: "2026-12-05T00:00:00.000Z", ref: "evaluation time" },
+    });
+  });
+
+  it("C5 lists the relief scenarios it compared with 'blocked outlet: <pump>'", () => {
+    const c5 = result(swap("P-101"), "C5");
+    expect(c5.arithmetic.join(" ")).toContain("relief basis invalidated");
+    expect(c5.textInputs?.["E-101.reliefBasis.scenariosCovered"]).toEqual({ value: "fire; tube rupture", ref: "relief basis of PSV-101" });
+  });
+
+  it("C2 marks g as a constant of the method, not a value someone entered", () => {
+    expect(DEFAULT_CONFIG.g.source).toBe("CONSTANT");
+    expect(result(swap("P-101"), "C2").inputs["g"]).toMatchObject({ value: 9.81, source: "CONSTANT" });
   });
 });

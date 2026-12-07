@@ -12,7 +12,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | [C1 Replacement in kind](#c1) | written, engine done; verifier written, open G1 and G2 for the author ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.1.1), vectors c2-001..011; verifier done and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | written, engine done (C3-1.2.0), vectors c3-001..013; verifier written, open G1 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
-| [C4 Temporary-change clock](#c4) | written, engine done, vectors c4-001..006; verifier written and agrees ([verification](../verification/README.md)) | Aeshvarya | Varunika |
+| [C4 Temporary-change clock](#c4) | written, engine done (C4-1.1.0), vectors c4-001..006; verifier written and agrees ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C5 Relief basis](#c5) | written, engine done except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..009; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.2.1), vectors c6-001..010; verifier written, open G1, G3, G4 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 
@@ -136,7 +136,7 @@ changes is the relief basis: blocked outlet becomes a scenario that must be
 covered, which C5 checks. Wording in the app follows this.
 
 ### Reference case (test vectors c2-001 and c2-002)
-ρ = 850 kg/m³, g = 9.81 m/s² (the engine default, used on every surface), p_s,max = 1.5 barg, H₀ = 95.0 m at 240 mm,
+ρ = 850 kg/m³, g = 9.81 m/s² (the engine default, used on every surface, a constant of the method: "show the maths" marks it "constant", not "entered"), p_s,max = 1.5 barg, H₀ = 95.0 m at 240 mm,
 downstream design pressure 10.0 barg.
 
 | | 240 mm | 260 mm |
@@ -322,7 +322,7 @@ not applied: C3 uses the single-valve rule, set ≤ design.
 <a id="c4"></a>
 ## C4: Temporary-change clock
 
-**Version:** C4-1.0.0 (draft, awaiting verifier sign-off)
+**Version:** C4-1.1.0 (draft, awaiting verifier sign-off)
 
 ### Question
 Is a temporary change (a bypass, a temporary hose, a jumper on a trip) still
@@ -363,6 +363,17 @@ compares it with the evaluation time.
 
 Times are ISO 8601. An expiry given as a date only (`2026-12-10`) means the
 end of that day in the site's time zone (default UTC).
+
+### What the check reports (C4-1.1.0, 2026-12-05)
+The day counts in the wording are whole days: "N days left" is the time left
+rounded down, and "N days overdue" is the time past the end rounded up, at
+least 1. The check's output is that same count, `daysOverdue` for a BLOCK and
+`daysLeft` for a PASS, so the result shown in "show the maths" always equals
+the number in the line. C4-1.0.0 output the exact fraction of days left,
+which for the 2026-12-01 reference case below (3 days and 1 ms past the end)
+showed `daysLeft -3 d` beside "4 days overdue" (review finding F4). Its
+inputs are the expiry as entered, with the instant it is read as, and the
+evaluation time. No status changed.
 
 ### Contract: the evaluation time (agreed by both authors, 2026-12-01)
 The check itself does not read a clock.
