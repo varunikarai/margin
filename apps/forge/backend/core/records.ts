@@ -97,6 +97,15 @@ export const FIELD_LABELS: Record<string, string> = {
 };
 
 /**
+ * A field's plain name, or the key itself. Own keys only: a field named
+ * "constructor" or "toString" (a register or a change can name any field)
+ * would otherwise find Object.prototype's function and print its source.
+ */
+export function fieldLabel(k: string): string {
+  return Object.hasOwn(FIELD_LABELS, k) ? FIELD_LABELS[k]! : k;
+}
+
+/**
  * The datasheet page body in Confluence storage format: the recorded design
  * values with their source, then links to the work items on this equipment
  * (each link is what puts the page next to the item in the graph).
@@ -105,7 +114,7 @@ export function datasheetBody(e: Equipment, items: { key: string; url: string; s
   const rows = Object.entries(e.design ?? {})
     .map(([k, v]) => {
       const source = [v.source, v.ref].filter(Boolean).join(", ");
-      return `<tr><td>${esc(FIELD_LABELS[k] ?? k)}</td><td>${esc(`${v.value} ${v.unit}`)}</td><td>${esc(source)}</td></tr>`;
+      return `<tr><td>${esc(fieldLabel(k))}</td><td>${esc(`${v.value} ${v.unit}`)}</td><td>${esc(source)}</td></tr>`;
     })
     .join("");
   const notes: string[] = [];

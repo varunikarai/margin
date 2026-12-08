@@ -84,6 +84,14 @@ describe("datasheetBody", () => {
     expect(datasheetBody(p101, [{ key: "K-1", url: "u", summary: "a <b> & \"c\"" }])).toContain("a &lt;b&gt; &amp; &quot;c&quot;");
   });
 
+  it("prints a field named constructor or toString under its own name, never Object's function", () => {
+    const odd = { ...p101, design: { constructor: { value: 1, unit: "m", source: "USER" }, toString: { value: 2, unit: "m", source: "USER" } } } as typeof p101;
+    const body = datasheetBody(odd, []);
+    expect(body).toContain("<td>constructor</td><td>1 m</td>");
+    expect(body).toContain("<td>toString</td><td>2 m</td>");
+    expect(body).not.toContain("native code");
+  });
+
   it("names the relief valve and its scenarios for an exchanger", () => {
     const e101 = loadPlant().find((e) => e.tag === "E-101")!;
     expect(datasheetBody(e101, [])).toContain("Protected by PSV-101 (scenarios covered: fire, tube rupture).");
