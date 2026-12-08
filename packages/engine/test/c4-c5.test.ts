@@ -189,7 +189,10 @@ describe("inputs a reviewer needs to redo C1, C2, C4 and C5 (F5)", () => {
 
   it("C1 lists text fields, old and new, as text", () => {
     const c: Change = { ...swap("P-101", 240), oldSpec: { material: "CS" }, newSpec: { impellerDiameter: { value: 240, unit: "mm" }, material: " SS316 " } };
-    expect(result(c, "C1").textInputs).toEqual({ material: { value: "CS" }, "material.new": { value: "SS316" } });
+    expect(result(c, "C1").textInputs).toEqual({
+      material: { value: "CS", source: "USER", ref: "old value given in the change, not on the plant record" },
+      "material.new": { value: "SS316" },
+    });
   });
 
   it("C4 lists the expiry as entered, the instant it means and the evaluation time", () => {
