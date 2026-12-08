@@ -49,7 +49,10 @@ Screenshots from the development site, 2026-12-05.
 - **Approval gate:** a Jira workflow validator on *Approve* refuses a BLOCK or
   NEEDS_DATA change and shows the arithmetic. It fails closed. On *Close*, a
   temporary change past its approved end (C4) is refused until someone
-  records a decision: removed, or extended through a new review.
+  records a decision: removed, or extended through a new review. Close also
+  refuses a change that would now be refused when the plant data (a register
+  import) or the change itself has changed since its approval: it goes back
+  through Approve first.
 - **Panel:** the verdict on every MOC work item, a gauge for each limit with a one-line
   explanation of barg, pump shutoff pressure and design pressure, what to do next, a form to
   propose a change (pump, setpoints, or a line that can now be closed in; a value ten times off its design value gets "Check the unit" under it, and so does a suction or closed-in pressure a tenth of it; a value it cannot read as a number, such as `9,5` or `260 mm`, is named before it is saved), the verdict history, and "show the maths": for each check the arithmetic, the

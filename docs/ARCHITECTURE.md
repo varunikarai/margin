@@ -9,7 +9,7 @@ the panel, Rovo and MCP give the same verdict.
 flowchart LR
   subgraph Jira
     WI[MOC work item<br/>property margin.change]
-    WV[Workflow validators<br/>Approve, and Close for C4]
+    WV[Workflow validators<br/>Approve, and Close for C4<br/>and stale approvals]
     PN[Issue panel and<br/>context panel]
     AP[Admin page<br/>equipment register]
     GP[Global page<br/>plant explorer]
@@ -111,7 +111,8 @@ demo changes and the plant records around them (incident items, links, a
 datasheet page per equipment), creates the Margin MOC workflow (Draft →
 Technical review → Hazard review → Approved → Implemented (PSSR) → Closed,
 shape and gates in `core/mocWorkflow.ts`) with the design-limit check on
-*Approve* and the C4 close check on *Close*, and moves the project's change
+*Approve* and the close check on *Close* (C4, then an approval the plant data
+or the change has moved away from), and moves the project's change
 work type onto it while the project still has its template workflow. Any
 other workflow of the project gets the design-limit check on every transition
 into a Done status. With `MARGIN_PLANT_SOURCE=sql`
