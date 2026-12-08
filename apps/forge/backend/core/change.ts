@@ -82,6 +82,14 @@ export function parseChange(id: string, raw: unknown): Change {
   if (t !== "permanent" && t !== "temporary") throw new ChangeDataError(`type must be "permanent" or "temporary"`);
   const newSpec = spec("newSpec", raw["newSpec"]);
   if (Object.keys(newSpec).length === 0) throw new ChangeDataError("newSpec is empty: the change sets nothing");
+  // Notes alone would be checked against nothing and a permanent change would PASS ("within the
+  // limits checked"), whatever they say. The panel and check_change refuse it in buildChange; this
+  // covers a change written over REST. A temporary one still has its end date checked (C4).
+  if (t === "permanent" && Object.keys(newSpec).every((k) => k === "notes")) {
+    throw new ChangeDataError(
+      "the change sets no design value; newSpec.notes is recorded, never checked. Set the new value in its own newSpec field",
+    );
+  }
   const change: Change = {
     id,
     assetTag: assetTag.trim(),
