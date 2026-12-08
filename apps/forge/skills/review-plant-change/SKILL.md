@@ -35,9 +35,12 @@ Three tools from the Margin app: `check_change`, `explain_verdict` and
 
 | Tool | Inputs |
 |---|---|
-| `check_change` | `issueKey` (a work item that records the change, for example MOC-13), **or** `assetTag` (for example P-101) with one or more of `impellerDiameterMm`, `speedRpm`, `shutoffHeadM`, `suctionPressureMaxBarg`, `densityMaxKgM3`. Optional: `changeType` (`permanent`, the default, or `temporary`), `expiry` (ISO 8601 date, for a temporary change), `description` (recorded, never used as a design value) |
+| `check_change` | `issueKey` (a MOC work item that records the change, for example MOC-13), **or** `assetTag` (for example P-101) with one or more of `impellerDiameterMm`, `speedRpm`, `shutoffHeadM`, `suctionPressureMaxBarg`, `densityMaxKgM3`. Optional: `changeType` (`permanent`, the default, or `temporary`), `expiry` (ISO 8601 date, for a temporary change), `description` (recorded, never used as a design value) |
 | `explain_verdict` | `issueKey` (required) |
 | `draft_moc_package` | `issueKey` (required). Writes or updates a Confluence page and links it from the work item |
+
+The three tools take MOC keys only: a key from another project is refused
+with an error before anything is read or written.
 
 The verdict is one of PASS, NEEDS_MOC, NEEDS_DATA or BLOCK. At approval in
 Jira, PASS and NEEDS_MOC may proceed; NEEDS_DATA and BLOCK are refused.
