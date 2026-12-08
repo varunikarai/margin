@@ -7,10 +7,11 @@ modules:
         Shows the arithmetic.
       function: validate-fn
     - key: margin-close-validator
-      name: Margin temporary-change close check
+      name: Margin close check
       description: Refuses to close a temporary change that is past its approved end
-        (check C4), so the person records a decision instead (removed, or extended
-        through a new review).
+        (check C4), or a change its approval no longer covers (the plant data or the
+        change moved since Approve and it is no longer allowed), so the person records
+        a decision instead (removed, or sent back through a new review).
       function: close-validate-fn
   jira:issuePanel:
     - key: margin-verdict-panel
@@ -108,6 +109,108 @@ modules:
           type: number
           required: false
           description: New maximum liquid density in kg/m3
+    - key: check_pressure_change
+      name: Check a pressure setpoint change
+      function: check-change-fn
+      actionVerb: GET
+      description: Checks a new operating limit, alarm, trip, design pressure or relief set pressure against recorded design data with a deterministic engine. Give issueKey, or assetTag plus new values. Returns the verdict and the arithmetic.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: Key of a MOC work item that records the change, for example MOC-3. Give this, or assetTag plus new values
+        assetTag:
+          title: Equipment tag
+          type: string
+          required: false
+          description: Tag of the equipment being changed, for example E-101 or PSV-101
+        changeType:
+          title: Change type
+          type: string
+          required: false
+          description: permanent (default) or temporary
+        expiry:
+          title: Approved until
+          type: string
+          required: false
+          description: End date of a temporary change, ISO 8601 (for example 2026-12-31)
+        description:
+          title: Description
+          type: string
+          required: false
+          description: What is changing and why (recorded, never used as a design value)
+        operatingPressureMaxBarg:
+          title: New maximum operating pressure (barg)
+          type: number
+          required: false
+          description: New maximum operating pressure in barg, for a vessel, exchanger or line
+        alarmHighBarg:
+          title: New high-pressure alarm, PAH (barg)
+          type: number
+          required: false
+          description: New high-pressure alarm setting in barg, for a vessel, exchanger or line
+        tripHighHighBarg:
+          title: New high-high trip, PAHH (barg)
+          type: number
+          required: false
+          description: New high-high pressure trip setting in barg, for a vessel, exchanger or line
+        designPressureBarg:
+          title: New design pressure (barg)
+          type: number
+          required: false
+          description: New design pressure in barg, for a vessel, exchanger or line
+        setPressureBarg:
+          title: New relief valve set pressure (barg)
+          type: number
+          required: false
+          description: New set pressure in barg, for a relief valve
+    - key: check_line_change
+      name: Check a closed-in line change
+      function: check-change-fn
+      actionVerb: GET
+      description: Checks whether a liquid-full line can be closed in, its closed-in pressure or its highest liquid temperature against recorded design data with a deterministic engine. Give issueKey, or assetTag plus new values. Returns the verdict and the arithmetic.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: Key of a MOC work item that records the change, for example MOC-3. Give this, or assetTag plus new values
+        assetTag:
+          title: Equipment tag
+          type: string
+          required: false
+          description: Tag of the equipment being changed, for example L-101
+        changeType:
+          title: Change type
+          type: string
+          required: false
+          description: permanent (default) or temporary
+        expiry:
+          title: Approved until
+          type: string
+          required: false
+          description: End date of a temporary change, ISO 8601 (for example 2026-12-31)
+        description:
+          title: Description
+          type: string
+          required: false
+          description: What is changing and why (recorded, never used as a design value)
+        canBeBlockedIn:
+          title: Can be closed in at both ends
+          type: boolean
+          required: false
+          description: True if the line section can now be closed in at both ends while liquid-full, false if it cannot
+        blockedInPressureBarg:
+          title: New pressure when closed in (barg)
+          type: number
+          required: false
+          description: Pressure in barg in the line section when it is closed in
+        maxTemperatureC:
+          title: New highest liquid temperature (°C)
+          type: number
+          required: false
+          description: Highest temperature in °C the trapped liquid can reach, from sun or tracing, and not below the temperature it is closed in at
     - key: explain_verdict
       name: Explain a plant change verdict
       function: explain-verdict-fn
@@ -137,6 +240,8 @@ modules:
       dependencies:
         tools:
           - check_change
+          - check_pressure_change
+          - check_line_change
           - explain_verdict
           - draft_moc_package
   rovo:mcp:
@@ -144,6 +249,8 @@ modules:
       name: Margin
       tools:
         - check_change
+        - check_pressure_change
+        - check_line_change
         - explain_verdict
         - draft_moc_package
   sql:
