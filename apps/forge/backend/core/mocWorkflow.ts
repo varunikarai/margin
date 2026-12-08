@@ -18,17 +18,21 @@
  *   "Close: temporary change removed" once it is physically out, or
  *   "Extend: new review" back to Technical review, where the approval gate
  *   runs again on the new end date. Jira records who took which, and when.
+ *   Close also refuses a change whose approval no longer covers it (the plant
+ *   data changed, or the change was edited, since) when the change as it is
+ *   now would be refused: it goes back through Approve first.
  *
  * setup.ts does the HTTP; this file only builds bodies and reads answers.
  */
 
+import { type ApprovalState, utc } from "./history.ts";
 import type { Assessment } from "./verdict.ts";
 import type { StatusRead, WfRead } from "./workflow.ts";
 
 export const MOC_WORKFLOW_NAME = "Margin MOC workflow";
 export const MOC_SCHEME_NAME = "Margin MOC workflow scheme";
 export const MOC_WORKFLOW_DESCRIPTION =
-  "Management of change for plant changes (OSHA 29 CFR 1910.119(l)). Margin checks the change against recorded design limits on Approve, and refuses to Close a temporary change past its approved end.";
+  "Management of change for plant changes (OSHA 29 CFR 1910.119(l)). Margin checks the change against recorded design limits on Approve. Close refuses a temporary change past its approved end, and a change that would now be refused on plant data or a change edited since its approval.";
 
 export type Category = "TODO" | "IN_PROGRESS" | "DONE";
 export type Gate = "approval" | "close";
@@ -130,7 +134,7 @@ export const MOC_TRANSITIONS: readonly MocTransition[] = [
   {
     id: "51",
     name: "Close",
-    description: "Margin refuses to close a temporary change past its approved end.",
+    description: "Margin refuses to close a temporary change past its approved end, or a change that would now be refused after the plant data or the change changed since approval.",
     type: "DIRECTED",
     from: ["implemented"],
     to: "closed",
@@ -302,11 +306,15 @@ export interface CloseDecision {
 }
 
 /**
- * The close gate, read from the engine's assessment. Only C4 decides here:
- * the design limits were checked on Approve. Fails closed: a change that
- * cannot be read, or a temporary change with no end date, is refused too.
+ * The close gate, read from the engine's assessment of the change as it is
+ * now. C4 decides first, exactly as before. Then the approval: the design
+ * limits were checked on Approve, so they decide again here only when that
+ * approval no longer covers the change (the plant data changed, or the change
+ * itself was edited, since) and the change as it is now would be refused.
+ * Fails closed: a change that cannot be read, or a temporary change with no
+ * end date, is refused too.
  */
-export function closeGate(a: Assessment): CloseDecision {
+export function closeGate(a: Assessment, approval?: ApprovalState): CloseDecision {
   const input = a.checks.find((c) => c.checkId === "INPUT");
   if (input) {
     return {
@@ -315,7 +323,7 @@ export function closeGate(a: Assessment): CloseDecision {
     };
   }
   const c4 = a.checks.find((c) => c.checkId === "C4");
-  if (!c4 || c4.status === "PASS") return { allowed: true };
+  if (!c4 || c4.status === "PASS") return reapprovalGate(a, approval);
   const why = c4.arithmetic.join(" ");
   if (c4.status === "BLOCK") {
     return {
@@ -328,5 +336,25 @@ export function closeGate(a: Assessment): CloseDecision {
   return {
     allowed: false,
     message: `Margin: C4 ${c4.status}. ${why} Record the approved end date in the Margin panel, or close with "Close: temporary change removed".`,
+  };
+}
+
+/**
+ * An approved change that is no longer covered by its approval, and that would
+ * now be refused, goes back through Approve before it closes. A register import
+ * that lowers a design limit after approval is the case this catches.
+ */
+function reapprovalGate(a: Assessment, approval?: ApprovalState): CloseDecision {
+  const ap = approval?.approved;
+  if (!ap || a.allowed || !(approval.plantChanged || approval.changeEdited)) return { allowed: true };
+  const what = [approval.plantChanged && "the plant data has changed", approval.changeEdited && "the change itself was edited"]
+    .filter((w): w is string => Boolean(w))
+    .join(" and ");
+  return {
+    allowed: false,
+    message:
+      `Margin: ${a.changeId} was approved ${utc(ap.at)} as ${ap.status}, but since then ${what}. ` +
+      `Checked now, it is ${a.status}: ${a.headline} That approval no longer covers it, so it cannot be closed. ` +
+      `It must go back through Approve: take "Extend: new review" to send it back to Technical review, and the approval check runs again on the change and plant data as they are now.`,
   };
 }

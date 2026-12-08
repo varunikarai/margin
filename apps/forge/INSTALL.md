@@ -78,6 +78,11 @@ Margin's setup runs once, right after the install, as the app:
      or *Extend: new review*, which sends it back to Technical review, where
      the approval check runs again on the new end date. Jira's history shows
      who took which, and when.
+   - The same *Close* check also refuses a change whose approval no longer
+     covers it: the plant data changed since (a register import) or the change
+     itself was edited, and the change checks as BLOCK or NEEDS_DATA today.
+     The message names what changed and today's verdict; the change goes back
+     through Approve with *Extend: new review*.
 6. **The project on it.** If the `MOC` project still has the workflow its
    template created (Backlog, Selected for Development, In Progress, Done; or
    To Do, In Progress, Done), setup moves its change work type (Task) onto

@@ -9,7 +9,7 @@ design limit is exceeded, showing the arithmetic.
 | Module | Key | What it does |
 |---|---|---|
 | `jira:workflowValidator` | `margin-change-validator` | Runs the engine before the approval transition (*Approve* on the MOC workflow; every transition into Done on any other workflow). `BLOCK` and `NEEDS_DATA` are refused with the arithmetic; `PASS` and `NEEDS_MOC` may proceed. Fails closed if the check cannot run, and refuses an approval it cannot record in the history. |
-| `jira:workflowValidator` | `margin-close-validator` | On *Close* in the MOC workflow: refuses a temporary change past its approved end (C4) or with no end on record, and names the two decisions (*Close: temporary change removed*, *Extend: new review*). Recorded in the history as a close check. Fails closed. |
+| `jira:workflowValidator` | `margin-close-validator` | On *Close* in the MOC workflow: refuses a temporary change past its approved end (C4) or with no end on record, and names the two decisions (*Close: temporary change removed*, *Extend: new review*). After C4, refuses a change whose approval no longer covers it (plant data changed or change edited since) when it would now be refused, and sends it back through Approve. Recorded in the history as a close check. Fails closed. |
 | `jira:issueContext` | `margin-verdict-context` | On every work item in project `MOC` (or any item with a change recorded), with no setup: the verdict as a lozenge on the collapsed glance, and when opened the verdict, what to do next, the change form, "show the maths" (each check's arithmetic, and on demand its formula and version, every input with unit, source and reference, the results and citations) and the verdict history. |
 | `jira:issuePanel` | `margin-verdict-panel` | The same view in the wide main column, arithmetic open. Added per item from the Apps menu, or for all items by a Jira admin (panel menu → *Show for all work items*). |
 | `action` | `check_change` | The same check for Rovo and MCP clients: by work item key, or by equipment tag plus the new values. |
@@ -111,9 +111,12 @@ recorded the first time the panel sees it.
 plant data is not (a register import since), the panel shows *Plant data
 changed since approval* and the plant explorer *Approved on older plant data*,
 each beside the verdict computed on today's data. The approval stays on record,
-and a change the new data makes unsafe shows as refused there. The design-limit
-check runs at Approve, so such an item is only re-gated if it is sent back
-through Approve; the close check covers a temporary change's end date (C4) only.
+and a change the new data makes unsafe shows as refused there. *Close* will not
+let it through: when the plant data or the change has changed since approval
+and the change checks as refused today, Close refuses with what changed and
+today's verdict, and the change goes back through Approve (*Extend: new
+review*). A plant change that leaves the change allowed does not stop the
+close. C4 decides first, as before.
 
 **Where it is stored.** The app's properties in Jira
 (`/rest/forge/1/app/properties`, see `backend/appStore.ts` and

@@ -1,15 +1,23 @@
 /**
  * jira:workflowValidator on the MOC workflow's Close transition.
  *
- * The design limits were checked on Approve; here only the temporary-change
- * clock (C4) decides. A temporary change past its approved end is refused:
- * the person takes "Close: temporary change removed" or "Extend: new review"
- * instead, so the decision is on record. The run is stored in the verdict
- * history like every other, and anything unexpected refuses (fail closed).
+ * The temporary-change clock (C4) decides first. A temporary change past its
+ * approved end is refused: the person takes "Close: temporary change removed"
+ * or "Extend: new review" instead, so the decision is on record.
+ *
+ * The design limits were checked on Approve, and that approval stands unless
+ * it no longer covers the change: the plant data changed since (a register
+ * import) or the change itself was edited. Then, if the change as it is now
+ * would be refused, Close refuses too and the change goes back through
+ * Approve. The run is stored in the verdict history like every other, and
+ * anything unexpected refuses (fail closed), a history that cannot be read
+ * included.
  */
 
 import { checkIssueAndRecord } from "./check.ts";
+import { approvalState } from "./core/history.ts";
 import { closeGate } from "./core/mocWorkflow.ts";
+import { listRecords } from "./store.ts";
 import { type ValidatorEvent, type InvocationContext, type ValidatorResult, transitioner } from "./validator.ts";
 
 export async function run(event: ValidatorEvent, context?: InvocationContext): Promise<ValidatorResult> {
@@ -18,12 +26,16 @@ export async function run(event: ValidatorEvent, context?: InvocationContext): P
   try {
     const accountId = transitioner(event, context);
     const transition = { from: event.transition?.from?.id, to: event.transition?.to?.id };
-    const { assessment, recordError } = await checkIssueAndRecord(key, "app", {
-      surface: "close-validator",
-      who: accountId ? { accountId } : {},
-      transition,
-    });
-    const d = closeGate(assessment);
+    // The approval is read from the history as it was before this run; a close record is never an approval.
+    const [{ assessment, record, recordError }, records] = await Promise.all([
+      checkIssueAndRecord(key, "app", {
+        surface: "close-validator",
+        who: accountId ? { accountId } : {},
+        transition,
+      }),
+      listRecords(key),
+    ]);
+    const d = closeGate(assessment, approvalState(records, record.changeHash, record.plantHash));
     console.log(`close-validator ${key}: ${d.allowed ? "allowed" : "refused"} (${assessment.status})${recordError ? " [not recorded]" : ""}`);
     if (!d.allowed) return { result: false, errorMessage: d.message };
     if (recordError) {
