@@ -9,7 +9,7 @@
  *    work items, links, and a datasheet page per equipment in Confluence.
  * 2. Finds or creates the Margin MOC workflow (backend/mocSetup.ts), attaches
  *    Margin's validators: on that workflow, the design-limit check on Approve
- *    and the temporary-change close check on Close; on the project's other
+ *    and the close check on Close; on the project's other
  *    workflows, the design-limit check on every transition into a DONE status.
  * 2b. Moves the change work type of the MOC project onto the MOC workflow, if
  *    the project still has the template workflow it was created with.
