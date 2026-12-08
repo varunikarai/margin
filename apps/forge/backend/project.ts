@@ -16,6 +16,19 @@ export function mocProjectKey(): string {
   return key;
 }
 
+/**
+ * Why an agent tool refuses a work item key, or null when the key is in the MOC
+ * project. Read from the key's prefix alone, with no Jira call, so a key from
+ * another project (or a slip of one letter, MOX-1) is refused before anything is
+ * read, recorded or written. An issue id (digits only) is refused the same way:
+ * it does not say which project it is in.
+ */
+export function notMocKey(issueKey: string): string | null {
+  const project = mocProjectKey();
+  if (issueKey.split("-")[0] === project) return null;
+  return `${issueKey} is not a ${project} work item. Margin's tools take ${project} keys only, for example ${project}-3.`;
+}
+
 /** At most this many items are read, and the caller says so past it: on the Explorer each item with a change costs a history read, and a resolver has 25 s. */
 export const MAX_ITEMS = 200;
 /** History reads in flight at once (each one lists the app's properties). */
