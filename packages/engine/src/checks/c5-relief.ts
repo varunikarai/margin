@@ -23,13 +23,14 @@ import {
   type Measured,
   type Status,
   type TextInput,
+  EngineInputError,
   STATUS_SEVERITY,
 } from "../contracts.ts";
 import { C2 } from "./c2-shutoff.ts";
 import { type Quantity, DIM, compare, fmt, q, sameDim, to } from "../units.ts";
 
 export const C5_ID = "C5";
-export const C5_VERSION = "C5-1.0.0";
+export const C5_VERSION = "C5-1.0.1";
 export const C5_FORMULA =
   "p_max ≥ P_design  ⇒  relief basis must list 'blocked outlet: <pump>'  ∧  Q_pump(relieving) ≤ Q_rated(PSV);  P_set ≤ P_design";
 
@@ -205,6 +206,15 @@ export const C5: Check = {
       if (!sameDim(qCap.dim, DIM.volumeFlow) || !sameDim(qFlow.dim, DIM.volumeFlow)) {
         items.push({ status: "NEEDS_DATA", line: `${head} Capacity and flow must both be volumetric flows (e.g. m3/h).` });
         continue;
+      }
+      // No pump delivers a negative flow and no relief valve has a capacity of
+      // zero or less: a sign slip would read an undersized valve as "OK". Zero
+      // flow is real (shutoff below the relieving pressure) and stays valid.
+      if (qFlow.si < 0) {
+        throw new EngineInputError(`${pump.tag}: flow at relieving pressure cannot be negative (${fmt(qFlow, "m3/h", 2)})`);
+      }
+      if (qCap.si <= 0) {
+        throw new EngineInputError(`${psv.tag}: rated capacity must be positive (${fmt(qCap, "m3/h", 2)})`);
       }
       const recordNote =
         flow.fromRecord && changesHydraulics
