@@ -13,6 +13,7 @@ import {
   planStatuses,
   statusMappings,
 } from "../backend/core/mocWorkflow.ts";
+import { approvalState, buildRecord, changeHash, hashOf } from "../backend/core/history.ts";
 import { loadPlant } from "../backend/core/plant.ts";
 import { checkRaw } from "../backend/core/run.ts";
 import { type ForgeRule, type StatusRead, type WfRead, withValidators } from "../backend/core/workflow.ts";
@@ -212,10 +213,41 @@ describe("closeGate (the real engine, fixed clock)", () => {
     expect(closeGate(checkRaw("MOC-7", temporary, loadPlant(), new Date("2026-11-20T00:00:00Z")))).toEqual({ allowed: true });
   });
 
-  it("lets a permanent change close whatever its design-limit verdict: those were checked on Approve", () => {
+  it("lets a permanent change close on C4 alone when no approval is known", () => {
     const a = checkRaw("MOC-3", permanent, loadPlant(), new Date("2026-12-05T00:00:00Z"));
     expect(a.status).toBe("BLOCK");
     expect(closeGate(a)).toEqual({ allowed: true });
+    expect(closeGate(a, { changeEdited: false, plantChanged: false })).toEqual({ allowed: true });
+  });
+
+  describe("an approval that no longer covers the change", () => {
+    const p102 = DEMO_CHANGES.find((d) => d.slot === "change-2")!.change; // P-102 260 mm, feeds E-102 at 16 barg
+    const at = new Date("2026-12-03T11:00:00Z");
+    const plant = loadPlant();
+    const imported = plant.map((e) =>
+      e.tag === "E-102" ? { ...e, design: { ...e.design, designPressure: { value: 10, unit: "barg", source: "DATASHEET" as const } } } : e,
+    );
+    const rec = buildRecord({ issueKey: "MOC-2", raw: p102, plant, assessment: checkRaw("MOC-2", p102, plant, at), surface: "validator", actor: {} });
+
+    it("refuses P-102 after E-102 drops from 16 to 10 barg, and names the plant data", () => {
+      const now = checkRaw("MOC-2", p102, imported, new Date("2026-12-05T00:00:00Z"));
+      const d = closeGate(now, approvalState([rec], changeHash(p102), hashOf(imported)));
+      expect(d.allowed).toBe(false);
+      expect(d.message).toContain("was approved 2026-12-03 11:00 UTC as NEEDS_MOC, but since then the plant data has changed.");
+      expect(d.message).toContain("It must go back through Approve");
+    });
+
+    it("names both when the plant data changed and the change was edited", () => {
+      const edited = { ...p102, newSpec: { impellerDiameter: { value: 262, unit: "mm" } } };
+      const now = checkRaw("MOC-2", edited, imported, new Date("2026-12-05T00:00:00Z"));
+      const d = closeGate(now, approvalState([rec], changeHash(edited), hashOf(imported)));
+      expect(d.message).toContain("since then the plant data has changed and the change itself was edited.");
+    });
+
+    it("lets it close while the approval still covers it", () => {
+      const now = checkRaw("MOC-2", p102, plant, new Date("2026-12-05T00:00:00Z"));
+      expect(closeGate(now, approvalState([rec], changeHash(p102), hashOf(plant)))).toEqual({ allowed: true });
+    });
   });
 
   it("refuses a temporary change with no end date (fail closed)", () => {
