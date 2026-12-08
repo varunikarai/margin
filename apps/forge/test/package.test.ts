@@ -264,6 +264,15 @@ describe("the MOC package for P-102 (NEEDS_MOC)", () => {
 });
 
 describe("other shapes of input", () => {
+  it("prints a change field named constructor or toString under its own name, with nothing on record", () => {
+    const raw = { assetTag: "P-101", newSpec: { constructor: { value: 1, unit: "m" }, toString: { value: 2, unit: "m" } } };
+    const t = packageBody(input(raw));
+    expect(t).not.toContain("native code");
+    expect(t).not.toContain("function");
+    expect(t).toMatch(/<td>constructor<\/td><td>[^<]*<\/td><td><strong>1 m<\/strong>/);
+    expect(t).toMatch(/<td>toString<\/td><td>[^<]*<\/td><td><strong>2 m<\/strong>/);
+  });
+
   it("a temporary change shows its end date", () => {
     const t = text(packageBody(input(demo("change-5"), {}, "MOC-17")));
     expect(t).toContain("Temporary");

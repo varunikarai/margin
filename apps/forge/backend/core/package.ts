@@ -20,7 +20,7 @@ import { parseChange } from "./change.ts";
 import { CHECK_NAMES } from "./explain.ts";
 import type { EquipmentHistory, HistoryItem } from "./graph.ts";
 import { type VerdictRecord, describeChange, utc } from "./history.ts";
-import { FIELD_LABELS } from "./records.ts";
+import { fieldLabel } from "./records.ts";
 import { type Assessment, nextStep } from "./verdict.ts";
 
 export interface PackageInput {
@@ -168,9 +168,10 @@ function changeSection(i: PackageInput): string {
   const c = parsed;
   const fields = Object.keys(c.newSpec).filter((k) => k !== "notes");
   const rows = fields.map((k) => {
-    const before = c.oldSpec[k] ?? eq?.design[k];
+    // Own keys only, as for the label: oldSpec.constructor would be Object itself.
+    const before = (Object.hasOwn(c.oldSpec, k) ? c.oldSpec[k] : undefined) ?? (eq && Object.hasOwn(eq.design, k) ? eq.design[k] : undefined);
     const after = c.newSpec[k];
-    return [esc(FIELD_LABELS[k] ?? k), esc(shown(before)), `<strong>${esc(shown(after))}</strong>`, esc(sourceOf(after))];
+    return [esc(fieldLabel(k)), esc(shown(before)), `<strong>${esc(shown(after))}</strong>`, esc(sourceOf(after))];
   });
   out.push(rows.length ? table(["Quantity", "On record", "Proposed", "Proposed value from"], rows) : "<p>The change sets no design values.</p>");
   return out.join("");

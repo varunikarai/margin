@@ -264,4 +264,10 @@ describe("describeChange", () => {
       "L-101 permanent: Can be closed in at both ends yes, oddField 1 m",
     );
   });
+
+  it("does not take a label from Object's prototype", () => {
+    expect(describeChange({ assetTag: "P-101", newSpec: { toString: { value: 1, unit: "m" }, constructor: { value: 2, unit: "m" } } })).toBe(
+      "P-101 permanent: toString 1 m, constructor 2 m",
+    );
+  });
 });

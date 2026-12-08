@@ -331,5 +331,5 @@ export function describeChange(raw: unknown): string {
   const c = raw as { assetTag?: unknown; type?: unknown; expiry?: unknown; newSpec?: unknown };
   const head = `${String(c.assetTag ?? "?")} ${String(c.type ?? "permanent")}${typeof c.expiry === "string" ? ` until ${c.expiry}` : ""}`;
   const spec = c.newSpec && typeof c.newSpec === "object" ? Object.entries(c.newSpec as Record<string, unknown>) : [];
-  return spec.length ? `${head}: ${spec.map(([k, v]) => `${SPEC_LABELS()[k] ?? k} ${value(v)}`).join(", ")}` : head;
+  return spec.length ? `${head}: ${spec.map(([k, v]) => `${Object.hasOwn(SPEC_LABELS(), k) ? SPEC_LABELS()[k] : k} ${value(v)}`).join(", ")}` : head;
 }
