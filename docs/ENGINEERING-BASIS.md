@@ -76,7 +76,9 @@ pattern. Trim guidance is written for cutting an impeller down by small
 amounts; fitting a larger impeller can change ψ₀. So every result built on
 this estimate is flagged `estimate: true`, and the app asks for the vendor
 curve. Sensitivity for the reference case below: exponent 1.9 / 2.0 / 2.1
-gives 10.72 / 10.80 / 10.87 barg.
+gives 10.72 / 10.80 / 10.87 barg. Published work on correcting the trim law
+exists (Šavar et al. 2009; Xu 2026, see [Sources](#c2-sources)); it has not
+been read here, and no number in this check comes from it.
 
 **Cross-check of a vendor value (C2-1.1.0, 25% set by the C2 author, 2026-12-03).**
 A vendor H₀ is compared with the affinity estimate from the reference impeller
@@ -151,6 +153,28 @@ H₀ and p_s; ∂p_max/∂p_s = 1; identity for an unchanged impeller;
 H(kD) = k²H(D) and steps compose; speed enters squared; exactly-at-limit is
 BLOCK; verdict monotonic in the limit; impossible input rejected; missing data
 gives NEEDS_DATA.
+
+<a id="c2-sources"></a>
+### Sources
+Labels as in [C4's sources](#c4): **READ**, **DOI**, **NOT READ**, **Own
+choice**, plus **Own derivation** (worked out in this section from first
+principles) and **Constant of the method** (a fixed value every surface uses).
+
+| Rule or value | Source | Label |
+|---|---|---|
+| p_d = p_s + ρgH₀ at shutoff | steady energy balance across the pump, written out above | Own derivation |
+| H₀ ≈ ψ₀u₂²/g and the square law for a new diameter and speed | Euler's pump equation and the affinity laws, standard results | NOT READ (no text quoted; the derivation above is the basis) |
+| How well the trim law predicts head after a trim | Šavar, Kozmar and Sutlović (2009), "Improving centrifugal pump efficiency by impeller trimming", *Desalination*, doi:10.1016/j.desal.2008.11.018 | DOI (further reading; no number used) |
+| The same, from measured data | Xu (2026), "Data-driven modification of the impeller trimming law for post-trimming head prediction", *Measurement*, doi:10.1016/j.measurement.2026.123999 | DOI (further reading; no number used) |
+| A scaled H₀ is always `estimate: true` and the app asks for the vendor curve | none | Own choice (agreed by both authors, 2026-11-30) |
+| Vendor H₀ more than 25% from the estimate is unconfirmed | none | Own choice (C2 author, 2026-12-03) |
+| Estimate band of 10% of the gauge limit | none | Own choice (site-configurable) |
+| g = 9.81 m/s² | none | Constant of the method |
+| A relief valve sized for a scenario may allow accumulation above MAWP; a scenario it was never sized for gets none | ASME Section VIII Division 1 / Section XIII, as in [C5's sources](#c5) | NOT READ |
+
+No incident in the CSB or OSHA sources read for this project involves a pump
+or impeller change pushing shutoff pressure past a downstream rating, so C2
+cites none.
 
 ---
 
@@ -243,6 +267,10 @@ alarm gives a standing alarm, which operators learn to ignore. A relief valve
 set above design pressure is C5's set-pressure rule, repeated here because a
 setpoint change can cause it without any pump being touched.
 
+This is a cited failure, not a hypothetical one: OSHA's refinery emphasis
+programme lists changes to an alarm set point among the changes it found made
+with no MOC (OSHA 3918, p.25).
+
 ### Rule
 Every pair of values on record, compared in absolute pressure, must keep the
 order
@@ -294,7 +322,9 @@ operating pressure at or below about 90% of the set pressure, so a
 spring-loaded valve does not simmer (leak before it opens). When
 `operatingPressureMax` is above 90% of `setPressure` (gauge), the result
 carries a note to check the valve's certified simmer and reseat data. This is
-manufacturer guidance, not a code limit, and the valve's own data wins.
+manufacturer guidance, not a code limit, and the valve's own data wins. No
+published source for the 90% figure has been found yet, so it is listed as
+uncited in [Sources](#c3-sources).
 
 ### What C3 does not do
 It does not judge whether an alarm or trip is set at a good value, only that
@@ -318,6 +348,20 @@ not applied: C3 uses the single-valve rule, set ≤ design.
 | V-303 alarm 4.0 → 5.0 barg | no trip, no relief device, design 6.0 | PASS, notes: no relief device; trip not on record |
 | V-304 alarm → 6.0 barg | relief basis names PSV-304, no set pressure on record | NEEDS_DATA |
 | V-301 set pressure → 30 barg, proposed on the vessel | set 10.0 barg on PSV-301 | NEEDS_DATA: belongs on PSV-301, not compared |
+
+<a id="c3-sources"></a>
+### Sources
+Labels as in [C4's sources](#c4), plus **Uncited** (used with no source found
+yet, and said so).
+
+| Rule or value | Source | Label |
+|---|---|---|
+| A change to an alarm set point needs MOC; refineries were cited for making one without it | OSHA 3918 (2017), *PSM for Petroleum Refineries: Lessons Learned from the Refinery National Emphasis Program*, p.25 | READ 2026-12-05 |
+| The order operating < alarm < trip < set pressure, and every pair compared | layers of protection acting in turn, as described above; Dowell (1998), "Layer of protection analysis for determining safety integrity level", *ISA Transactions*, doi:10.1016/s0019-0578(98)00018-4, for the idea of independent layers | Own choice for the rule; Dowell DOI (background only) |
+| Set pressure ≤ design pressure for a single valve; 105% and 110% not applied | ASME Section VIII Division 1 / Section XIII, as in [C5's sources](#c5) | NOT READ |
+| Operating above 90% of set pressure is a note to check simmer and reseat data | none found | Uncited: manufacturer guidance as commonly stated, to be confirmed by a practitioner; never a BLOCK |
+| A missing layer is absent and noted; design pressure, and the set pressure of a named PSV, are required | none | Own choice |
+| Equal within one part in 10⁹ breaks a strict `<` | none | Own choice (same tolerance as C2 and C6) |
 
 <a id="c4"></a>
 ## C4: Temporary-change clock
@@ -554,6 +598,14 @@ line is enough to pass a 10 barg design pressure. That is why short closed-in
 sections carry small thermal relief valves. API 521 lists hydraulic (thermal)
 expansion of blocked-in liquid among the causes of overpressure.
 
+It has happened. At Williams Olefins, Geismar (2013), heat reached a reboiler
+shell full of liquid propane while it was isolated from its relief device, and
+the CSB describes "a dramatic pressure rise within the vessel due to liquid
+thermal expansion" (CSB 2016, p.5). The shell failed at an internal pressure
+the CSB estimates at 674 to 1,212 psig (p.14). The CSB quotes CCPS (2012) that
+liquid-full equipment under no-flow conditions is subject to hydraulic
+expansion as it warms and needs overpressure protection (p.16).
+
 ### Why the estimate is conservative
 - **Rigid wall.** The pipe swells a little under pressure and grows with
   temperature, which both make room for the liquid. Leaving them out gives a
@@ -612,7 +664,10 @@ pass the line.
 It does not size a thermal relief valve, model the pipe's elasticity or the
 temperature dependence of β and κ across the range, or handle two-phase or
 gas-filled sections (gas is far more compressible; this formula does not
-apply).
+apply). A vapour space in the section takes up much of the expansion: the CSB's
+Appendix E calculation for two natural gas liquid mixtures notes that the rise
+would have been larger had the start been all liquid. So C6 applies to
+liquid-full sections only, where its estimate is on the high side.
 
 ### Reference cases
 | Section | Data | Expected |
@@ -627,3 +682,22 @@ apply).
 | Same, T_max = T_blocked | | PASS: no warming, 3 barg < 10 |
 | Same, T_max = T_blocked, design pressure derated to 2 barg | | BLOCK: closed in at 3 barg ≥ 2, before any warming |
 | Same, `canBeBlockedIn` not recorded | | NEEDS_DATA |
+
+<a id="c6-sources"></a>
+### Sources
+Labels as in [C4's sources](#c4), plus **Own derivation** (worked out in this
+section) and **Computed** (a value worked out with the method named). CSB
+page numbers are the printed ones.
+
+| Rule or value | Source | Label |
+|---|---|---|
+| Δp = (β/κ)·ΔT for a closed, rigid, liquid-full volume | definitions of β and κ, written out above | Own derivation |
+| Trapped liquid that warms can rupture equipment; the Williams reboiler, isolated from its relief device, failed this way | US CSB (2016), *Williams Geismar Olefins Plant Reboiler Rupture and Fire*, case study 2013-03-I-LA, p.5 (dramatic pressure rise due to liquid thermal expansion), p.14 (failure at an estimated 674 to 1,212 psig) | READ 2026-12-08 |
+| Liquid-full equipment under no-flow conditions needs overpressure protection against heating | CCPS (2012), *Guidelines for Engineering Design for Process Safety*, 2nd ed., as quoted by the CSB (2016), p.16 | CSB READ 2026-12-08; the CCPS original NOT READ |
+| A second case of heat into an exchanger with no open path to its relief device | 2008 Goodyear Tire and Rubber Company explosion, as cited by the CSB (2016), p.15 | READ 2026-12-08 (CSB's account only) |
+| A vapour space tempers the rise; C6 is for liquid-full sections only | US CSB, Appendix E, *Thermal Expansion Estimates, Natural Gas Liquids* (ioMosaic for the CSB, 2018), p.1 | READ 2026-12-05. The appendix does not name its investigation, so it is not tied to an incident here |
+| Hydraulic (thermal) expansion of blocked-in liquid is a cause of overpressure | API Standard 521, *Pressure-relieving and Depressuring Systems* | NOT READ (named only) |
+| Trapped-liquid overpressure, further reading | Ramirez (2010), "Preventing overpressure hazards from trapped liquids", *Process Safety Progress*, doi:10.1002/prs.10413 | DOI |
+| Water at 30 °C: β 3.03 × 10⁻⁴ K⁻¹, κ 4.48 × 10⁻¹⁰ Pa⁻¹; κ lowest near 46 °C at 4.42 × 10⁻¹⁰ Pa⁻¹ | IAPWS-95 via the `iapws` package at 1 atm, and Kell (1975) in `verification/test_c6_properties.py` | Computed 2026-12-05 by the C6 verifier (`verification/c6.py`); agrees to 0.2% |
+| β at T_max and κ at its lowest point make the estimate conservative | reasoning above | Own choice |
+| A thermal relief valve on record with `thermal expansion` in the relief basis passes the line | none | Own choice: C6 does not size the valve |
