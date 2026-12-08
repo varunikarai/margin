@@ -47,6 +47,28 @@ describe("workflow validator", () => {
     expect(r.errorMessage).toContain("no proposed change recorded");
   });
 
+  it("refuses a stored L-101 change whose highest temperature is below the closed-in one, instead of NEEDS_MOC", async () => {
+    // Written over REST: the panel save and check_change by tag refuse this pair; C6 would read it as no warming.
+    const stored = { assetTag: "L-101", type: "permanent", newSpec: { canBeBlockedIn: true, maxTemperature: { value: 20, unit: "degC" } } };
+    read.mockResolvedValue(stored);
+    const r = await validate(event("MOC-30"));
+    expect(r.result).toBe(false);
+    expect(r.errorMessage).toMatch(/^Margin: NEEDS_DATA\. MOC-30: L-101: highest liquid temperature 20 °C is below the temperature it is closed in at \(25 °C on record\)/);
+    expect(save.mock.calls[0]![0]).toMatchObject({ issueKey: "MOC-30", status: "NEEDS_DATA" });
+    // By key through the agent tool too: a refusal, not the NEEDS_MOC (allowed) it read as before.
+    expect(await checkChange({ issueKey: "MOC-30" })).toMatchObject({
+      verdict: "NEEDS_DATA",
+      allowedOnApproval: false,
+      headline: expect.stringContaining("is below the temperature it is closed in at"),
+    });
+    // The closed-in temperature named in the change itself counts as well.
+    read.mockResolvedValue({ ...stored, newSpec: { ...stored.newSpec, maxTemperature: { value: 30, unit: "degC" }, blockedInTemperature: { value: 35, unit: "degC" } } });
+    expect(await checkChange({ issueKey: "MOC-30" })).toMatchObject({ verdict: "NEEDS_DATA", headline: expect.stringContaining("(35 °C in this change)") });
+    // A highest temperature above the closed-in one is checked as before.
+    read.mockResolvedValue({ ...stored, newSpec: { ...stored.newSpec, maxTemperature: { value: 30, unit: "degC" } } });
+    expect(await checkChange({ issueKey: "MOC-30" })).toMatchObject({ verdict: "BLOCK" });
+  });
+
   it("refuses malformed change data instead of guessing", async () => {
     read.mockResolvedValue({ assetTag: "P-101", newSpec: { impellerDiameter: { value: "260", unit: "mm" } } });
     const r = await validate(event("MOC-9"));
