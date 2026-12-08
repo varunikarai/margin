@@ -10,7 +10,7 @@ its verifier before it is merged.
 
 | File | Check | Vectors |
 |---|---|---|
-| `c1-rik.json` | C1 replacement in kind | 7 |
+| `c1-rik.json` | C1 replacement in kind | 13 |
 | `c2-shutoff.json` | C2 pump shutoff pressure | 11 |
 | `c3-setpoints.json` | C3 setpoint ordering | 13 |
 | `c4-clock.json` | C4 temporary-change clock | 6 |
