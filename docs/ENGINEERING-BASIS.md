@@ -9,7 +9,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 
 | Check | Status | Author | Verifier |
 |---|---|---|---|
-| [C1 Replacement in kind](#c1) | written, engine done; verifier written, open G1 and G2 for the author ([verification](../verification/README.md)) | Aeshvarya | Varunika |
+| [C1 Replacement in kind](#c1) | written, engine done (C1-1.1.0), vectors c1-001..013; verifier written, open G1 and G2 for the author ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.1.1), vectors c2-001..011; verifier done and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | written, engine done (C3-1.2.0), vectors c3-001..013; verifier written, open G1 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C4 Temporary-change clock](#c4) | written, engine done (C4-1.1.0), vectors c4-001..006; verifier written and agrees ([verification](../verification/README.md)) | Aeshvarya | Varunika |
@@ -181,7 +181,17 @@ cites none.
 <a id="c1"></a>
 ## C1: Replacement in kind
 
-**Version:** C1-1.0.0 (draft, awaiting verifier sign-off)
+**Version:** C1-1.1.0 (draft, awaiting verifier sign-off)
+
+**Changes:** C1-1.1.0 (2026-12-08): the old value of a field is the plant
+record's whenever the record has the field. A change's `oldSpec` only fills a
+gap, and is shown as user-given; an `oldSpec` that disagrees with the record
+gives NEEDS_DATA. Field names are read as the record's and the change's own
+keys, so `constructor`, `toString` or `valueOf` are unknown fields like any
+other. Before, `oldSpec` outranked the record, so a stored change whose
+`oldSpec` repeated its `newSpec` read as a replacement in kind (a speed change
+3500 rpm against 2950 rpm on record gave PASS), and an inherited name read as
+a differing field (NEEDS_MOC) instead of a missing one (NEEDS_DATA).
 
 ### Question
 Is this change a *replacement in kind*, which process safety management lets
@@ -206,13 +216,20 @@ design specification.
 ### Verdict
 | Condition | Status |
 |---|---|
+| A design-relevant field in `newSpec` has an old value in `oldSpec` that differs from the plant record's | **NEEDS_DATA**, whatever the other rows say: the change describes equipment the record does not, so neither can stand as the design specification until one is corrected |
 | Change type is `temporary` | **NEEDS_MOC** (a temporary change is still a change; C4 tracks its clock) |
 | Any design-relevant field in `newSpec` differs from its old value | **NEEDS_MOC**, listing every differing field with old → new |
 | A design-relevant field in `newSpec` has no old value (not in `oldSpec`, not in the equipment's design data) | **NEEDS_DATA**: we cannot show it satisfies the design specification |
 | Every field in `newSpec` matches its old value, or differs only in administrative fields | **PASS**, reported as "replacement in kind" |
 
-Old values come from `oldSpec` first, then from the equipment's design data.
-Numbers compare after conversion to SI, equal within one part in 10⁹; text
+Old values come from the plant record (the equipment's design data) whenever
+it has the field. A value in the change's `oldSpec` is used only where the
+record has none, and the result shows it as user-given (source `USER`, with a
+note), since the person proposing the change wrote it. Only the record's and
+the change's own field names count: a name every object inherits
+(`constructor`, `toString`, `valueOf`) is not a field on record. Administrative
+fields are ignored here too: an `oldSpec` supplier that differs from the
+record's is not a disagreement. Numbers compare after conversion to SI, equal within one part in 10⁹; text
 compares exactly after trimming whitespace.
 
 ### What a NEEDS_MOC means
@@ -228,6 +245,11 @@ that review has to look at.
 | P-103 seal, same part number, new supplier only (administrative) | PASS, replacement in kind |
 | P-103 seal, new part number, no old part number on record | NEEDS_DATA |
 | V-201 temporary bypass | NEEDS_MOC |
+| P-101 seal type "single", no seal type on the record or in the change (c1-008) | NEEDS_DATA |
+| Same, with old seal type "single" given in the change (c1-009) | PASS; the old value is shown as user-given |
+| P-101 speed 2950 → 3500 rpm (c1-010) | NEEDS_MOC |
+| Same, with old speed 3500 rpm in the change, against 2950 rpm on the record (c1-011) | NEEDS_DATA: the change's old value disagrees with the record |
+| P-101 field named `constructor`, or `toString` and `valueOf` (c1-012, c1-013) | NEEDS_DATA: no old value on record |
 
 <a id="c3"></a>
 ## C3: Setpoint ordering
