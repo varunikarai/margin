@@ -42,6 +42,25 @@ describe("parseChange", () => {
     expect(() => parseChange("X", raw)).toThrow(ChangeDataError);
     expect(() => parseChange("X", raw)).toThrow(msg);
   });
+
+  it("refuses a permanent change written over REST whose newSpec holds only notes, with buildChange's wording", () => {
+    const notesOnly = { assetTag: "E-101", type: "permanent", newSpec: { notes: "raise the alarm to 9.5 barg" } };
+    expect(() => parseChange("MOC-40", notesOnly)).toThrow(ChangeDataError);
+    expect(() => parseChange("MOC-40", notesOnly)).toThrow(/^the change sets no design value; newSpec.notes is recorded, never checked/);
+    // The type defaults to permanent, so a change without one is refused the same way.
+    expect(() => parseChange("MOC-40", { assetTag: "E-101", newSpec: { notes: "x" } })).toThrow(/sets no design value/);
+  });
+
+  it("keeps a temporary change with notes only (C4 checks its end date) and notes beside a design value", () => {
+    expect(parseChange("MOC-41", { assetTag: "E-101", type: "temporary", expiry: "2026-12-31", newSpec: { notes: "bypass" } }).newSpec).toEqual({ notes: "bypass" });
+    expect(parseChange("MOC-42", { assetTag: "E-101", newSpec: { notes: "x", alarmHigh: { value: 9.5, unit: "barg" } } }).newSpec).toHaveProperty("alarmHigh");
+  });
+
+  it("answers NEEDS_DATA, not PASS, for the notes-only change by key", () => {
+    const a = checkRaw("MOC-40", { assetTag: "E-101", type: "permanent", newSpec: { notes: "raise the alarm to 9.5 barg" } }, loadPlant());
+    expect(a.status).toBe("NEEDS_DATA");
+    expect(a.allowed).toBe(false);
+  });
 });
 
 describe("assess on the demo plant", () => {
