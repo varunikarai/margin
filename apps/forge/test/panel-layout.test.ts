@@ -70,3 +70,23 @@ describe("the verdict history groups runs but hides no record", () => {
     expect(run).toContain("Details");
   });
 });
+
+describe("a single history entry reads like the grouped ones", () => {
+  // Found by hand on MOC-16 and MOC-18 (dev 8.15.0): a lone entry was titled "New version seen",
+  // which an approver cannot read, and printed "Input #… · plant data #… · engine … · formulas …"
+  // in the open, while a grouped entry keeps those behind Details.
+  const entry = src.slice(src.indexOf("const HistoryEntry"), src.indexOf("const HistoryRun"));
+
+  it("names a run the panel recorded on opening in plain words", () => {
+    expect(src).not.toContain('"New version seen"');
+    expect(src).toContain('"panel-view": "Checked when the panel first saw this change"');
+  });
+
+  it("keeps the hashes behind the entry's own toggle, open only inside a group's Details", () => {
+    const hashes = entry.indexOf("`Input #${h.changeHash}");
+    expect(hashes).toBeGreaterThan(-1);
+    expect(entry.slice(hashes - 40, hashes)).toMatch(/\{inRun \|\| maths \? /);
+    expect(entry).toContain('"Arithmetic and record"');
+    expect(src).toMatch(/<HistoryEntry key=\{r\.id\} h=\{r\} inRun \/>/);
+  });
+});
