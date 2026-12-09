@@ -16,7 +16,7 @@ describe("the verdict comes first", () => {
     const next = verdict.indexOf("{data.next}");
     expect(status).toBeGreaterThan(-1);
     expect(next).toBeGreaterThan(status);
-    expect(verdict.indexOf("{data.clock ?")).toBeGreaterThan(next);
+    expect(verdict.indexOf("{data.clock && clock ?")).toBeGreaterThan(next);
     expect(verdict.indexOf("{data.notice ?")).toBeGreaterThan(next);
   });
 });

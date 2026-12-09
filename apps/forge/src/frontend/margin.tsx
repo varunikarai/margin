@@ -38,7 +38,7 @@ import { gauge } from "./gauge";
 import { type HistoryGroup, groupBy, groupRuns, groupSpan, groupSurfaces } from "./historyGroups";
 import { magnitudeWarning } from "./magnitude";
 import { NEEDED_TEXT, editAction, neededFields, savedNote, shutoffHeadHelper } from "./next";
-import { SOURCE_LOOK, approvalText, plainError, utc, type Source, type Status } from "./look";
+import { SOURCE_LOOK, approvalText, clockNotice, plainError, utc, type Source, type Status } from "./look";
 import { Failure, Loading, NumberHelp, StatusLozenge } from "./parts";
 
 interface Assessment {
@@ -602,6 +602,7 @@ const Verdict = ({
   const a = data.assessment!;
   const edit = editAction(a);
   const [showMaths, setShowMaths] = useState(mode === "panel");
+  const clock = data.clock ? clockNotice(data.clock, data.proposal?.expiry) : undefined;
   return (
     <Stack space="space.200">
       <Stack space="space.050">
@@ -625,14 +626,10 @@ const Verdict = ({
         </SectionMessage>
       ) : null}
       {/* The verdict and what to do come first; the clock flag and the approval notice explain them. */}
-      {data.clock ? (
-        <SectionMessage appearance={data.clock.stillOverdue ? "error" : "information"} title={data.clock.stillOverdue ? "Overdue: flagged by the daily C4 clock" : "Flagged overdue by the daily C4 clock"}>
-          <Text>
-            {`${data.clock.line} Flagged ${data.clock.at.slice(0, 10)} ${data.clock.at.slice(11, 16)} UTC.` +
-              (data.clock.stillOverdue
-                ? " Take the temporary change out, or extend it through a new review."
-                : " It checks as within its period now, so the next daily run clears the flag.")}
-          </Text>
+      {data.clock && clock ? (
+        <SectionMessage appearance={data.clock.stillOverdue ? "error" : "information"} title={clock.title}>
+          <Text>{clock.text}</Text>
+          <Text>{clock.record}</Text>
         </SectionMessage>
       ) : null}
       {data.notice ? (

@@ -116,3 +116,30 @@ export function plainError(e: unknown): string {
   if (!clean || clean === "[object Object]") return "No reason was given.";
   return clean.length > MAX_ERROR ? `${clean.slice(0, MAX_ERROR - 3).trimEnd()}...` : clean;
 }
+
+/**
+ * The daily clock's flag as the panel says it: a plain sentence first (approved until when, how
+ * long overdue, when the clock flagged it), then the clock's own line as the record. The day count
+ * is read from the clock's line, never recomputed here; the advice stays in the verdict's Next line.
+ */
+export function clockNotice(
+  clock: { at: string; line: string; stillOverdue: boolean },
+  expiry: string | undefined,
+): { title: string; text: string; record: string } {
+  const flagged = `The daily check flagged it on ${utc(clock.at)}.`;
+  const record = `Clock record: ${clock.line}`;
+  if (!clock.stillOverdue) {
+    return {
+      title: "Flagged overdue by the daily check",
+      text: `${flagged} It checks as within its approved period now${expiry ? ` (until ${expiry})` : ""}, so the next daily run clears the flag.`,
+      record,
+    };
+  }
+  const days = /(\d+) days? overdue/.exec(clock.line)?.[1];
+  const late = days ? `, now ${days} ${days === "1" ? "day" : "days"} overdue` : "";
+  return {
+    title: "Past its approved end",
+    text: `${expiry ? `Approved until ${expiry}${late}.` : "Past the end it was approved for."} ${flagged}`,
+    record,
+  };
+}
