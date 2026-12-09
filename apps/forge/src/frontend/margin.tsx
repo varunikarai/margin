@@ -168,6 +168,9 @@ const CHECK_NAMES: Record<string, string> = {
   INPUT: "Input",
 };
 
+/** "Replacement in kind (C1)": the name first, the code in brackets for the auditor, as the gauge titles have it. */
+const checkTitle = (id: string) => (CHECK_NAMES[id] && id !== "INPUT" ? `${CHECK_NAMES[id]} (${id})` : (CHECK_NAMES[id] ?? id));
+
 // Mirrors PROPOSAL_FIELDS in backend/core/proposal.ts (the frontend bundle does not import the backend).
 const PROTECTED_KINDS = ["vessel", "exchanger", "line"];
 const FIELDS: { key: string; label: string; kinds: string[] }[] = [
@@ -479,7 +482,7 @@ const CheckMaths = ({ c }: { c: Assessment["checks"][number] }) => {
   return (
     <Box>
       <Inline space="space.100" alignBlock="center">
-        <Heading size="xsmall">{`${c.checkId} · ${CHECK_NAMES[c.checkId] ?? c.checkId}`}</Heading>
+        <Heading size="xsmall">{checkTitle(c.checkId)}</Heading>
         <StatusLozenge status={c.status} />
         {c.estimate ? <Lozenge>estimate</Lozenge> : null}
       </Inline>
@@ -506,7 +509,7 @@ const Arithmetic = ({ a }: { a: Assessment }) => (
     {a.checks.map((c) => (
       <CheckMaths key={c.checkId} c={c} />
     ))}
-    <Text>{`Engine ${a.engineVersion} · computed ${a.computedAt}`}</Text>
+    <Text>{`Engine ${a.engineVersion} · computed ${utc(a.computedAt)}`}</Text>
   </Stack>
 );
 
@@ -743,7 +746,7 @@ const HistoryEntry = ({ h }: { h: HistoryRow }) => {
               <Box key={c.checkId}>
                 <Inline space="space.100" alignBlock="center">
                   <Text>
-                    <Strong>{`${c.checkId} · ${CHECK_NAMES[c.checkId] ?? c.checkId}`}</Strong>
+                    <Strong>{checkTitle(c.checkId)}</Strong>
                   </Text>
                   <StatusLozenge status={c.status} />
                   {c.estimate ? <Lozenge>estimate</Lozenge> : null}

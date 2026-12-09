@@ -55,7 +55,7 @@ export function groupSpan(g: HistoryGroup<GroupableRow>): string {
   const oldest = g.rows[g.rows.length - 1]!.at;
   const day = (s: string) => s.slice(0, 10);
   const time = (s: string) => s.slice(11, 16);
-  if (oldest === newest) return `${day(oldest)} ${time(oldest)} UTC`;
+  if (day(oldest) === day(newest) && time(oldest) === time(newest)) return `${day(oldest)} ${time(oldest)} UTC`;
   return day(oldest) === day(newest)
     ? `${day(oldest)} ${time(oldest)}–${time(newest)} UTC`
     : `${day(oldest)} ${time(oldest)} UTC – ${day(newest)} ${time(newest)} UTC`;
