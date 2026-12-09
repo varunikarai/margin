@@ -52,7 +52,10 @@ Screenshots from the development site, 2026-12-05.
   records a decision: removed, or extended through a new review. Close also
   refuses a change that would now be refused when the plant data (a register
   import) or the change itself has changed since its approval: it goes back
-  through Approve first.
+  through Approve first. A change recorded on a work item that sets no design
+  value (only notes, for a permanent change) or gives a line's highest liquid
+  temperature below the one it is closed in at checks as NEEDS_DATA, so
+  Approve refuses it, however it was written.
 - **Panel:** the verdict on every MOC work item, a gauge for each limit with a one-line
   explanation of barg, pump shutoff pressure and design pressure, what to do next, a form to
   propose a change (pump, setpoints, or a line that can now be closed in; a value ten times off its design value gets "Check the unit" under it, and so does a suction or closed-in pressure a tenth of it; a value it cannot read as a number, such as `9,5` or `260 mm`, is named before it is saved), the verdict history, and "show the maths": for each check the arithmetic, the
@@ -96,7 +99,9 @@ Screenshots from the development site, 2026-12-05.
   verdict unchanged: three checks (`check_change` for a pump,
   `check_pressure_change` for a setpoint, design or set pressure,
   `check_line_change` for a line that can be closed in), `explain_verdict` and
-  `draft_moc_package`. The checks also list any value ten times or more off the
+  `draft_moc_package`. Every tool takes a work item key from the MOC project
+  only, and refuses any other key (`HR-5`, `MOX-1`) before reading anything.
+  The checks also list any value ten times or more off the
   record, as the form does beside the field, and refuse a value for a field
   the equipment does not have, as the form's save does, or an input whose name
   is a near miss of a field (`densityKgM3`, `density_max_kg_m3`) rather than checking without it, or a

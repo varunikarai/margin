@@ -65,8 +65,8 @@ change's description.
 
 Margin writes short operational lines to Forge's app log: what setup did
 (work item and page keys, and the account ID of the admin it made lead of a
-new project), each `check_change` call's work item key or equipment tag with
-its verdict, and the error message when a step fails. Atlassian decides when
+new project), each check tool call's work item key or equipment tag with its
+verdict (all three check tools log as `check_change`), and the error message when a step fails. Atlassian decides when
 these logs are visible to us, under its log-access rules for Forge apps.
 
 ## Where the data lives
