@@ -270,6 +270,18 @@ and show the arithmetic.* Margin returns BLOCK: 10.80 barg at shutoff against
 E-101's 10.00 barg. If a tool call is refused as "not allowed to expose its
 tools", the switch above is off on one of the installations.
 
+Every tool takes the key of a work item in the `MOC` project only (or the
+project named in `MARGIN_PROJECT_KEY`). Any other key, such as `HR-5`, a
+slip such as `MOX-1`, a lower-case `moc-3` or a bare issue id, is refused
+before anything is read, recorded or written: "MOX-1 is not a MOC work item.
+Margin's tools take MOC keys only, for example MOC-3."
+
+A change recorded on a work item is held to the same rules as the panel's
+save, however it was written (over REST, for example): a permanent change
+that sets no design value (only `newSpec.notes`), or a line's highest liquid
+temperature below the one it is closed in at, checks as NEEDS_DATA, so
+*Approve* refuses it and the check tools by key return NEEDS_DATA.
+
 The check tools answer ERROR, never a verdict, when a work item key comes
 with new values or an equipment tag: with a key they check the change
 recorded on that item, so the values would go unchecked. Called with an
