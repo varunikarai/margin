@@ -13,7 +13,7 @@ import { checkIssueAndRecord, checkRaw } from "./check.ts";
 import { getPlant } from "./plantSource.ts";
 import type { Actor as Who } from "./core/history.ts";
 import { explain } from "./core/explain.ts";
-import { type ProposalInput, buildChange, fieldsNotFor, misnamedInputs, temperatureOrderError, unitSuspectsForChange } from "./core/proposal.ts";
+import { type ProposalInput, buildChange, fieldsNotFor, inputsBesideKey, misnamedInputs, temperatureOrderError, unitSuspectsForChange } from "./core/proposal.ts";
 import type { Assessment } from "./core/verdict.ts";
 import { writePackage } from "./package.ts";
 import { notMocKey } from "./project.ts";
@@ -75,6 +75,15 @@ export async function checkChange(payload: CheckChangeInput & { context?: unknow
     if (issueKey) {
       const outside = notMocKey(issueKey);
       if (outside) return { verdict: "ERROR", error: outside, allowedOnApproval: false };
+      // The key checks the change recorded on the item; values beside it would be dropped.
+      const beside = inputsBesideKey(payload as Record<string, unknown>);
+      if (beside.length > 0) {
+        return {
+          verdict: "ERROR",
+          error: `${beside.join(", ")}: given with issueKey ${issueKey}, so not checked. With a work item key the check runs on the change recorded on that item. Call again with issueKey alone to check that change, or with assetTag and the new values (no issueKey) to check those.`,
+          allowedOnApproval: false,
+        };
+      }
       const a = (await checkIssueAndRecord(issueKey, "user", { surface: "check_change", who: caller(payload, context) })).assessment;
       console.log(`check_change ${issueKey}: ${a.status}`);
       return toolOutput(a);

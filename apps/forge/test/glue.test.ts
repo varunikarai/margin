@@ -166,6 +166,40 @@ describe("check_change action / MCP tool", () => {
     expect(save.mock.calls[0]![0]).toMatchObject({ issueKey: "MOC-3", surface: "check_change", status: "BLOCK" });
   });
 
+  it("refuses new values given with a work item key instead of returning the stored change's verdict", async () => {
+    // MOC-4 records P-102 at 260 mm (allowed). Asked with 300 mm, the key used to win
+    // and return NEEDS_MOC, allowed; 300 mm exceeds the casing and is refused by tag.
+    read.mockResolvedValue(change("change-2"));
+    expect(await checkChange({ assetTag: "P-102", impellerDiameterMm: 300 })).toMatchObject({ verdict: "NEEDS_DATA", allowedOnApproval: false });
+    const out = (await checkChange({ issueKey: "MOC-4", impellerDiameterMm: 300 })) as { verdict: string; error: string; allowedOnApproval: boolean };
+    expect(out).toMatchObject({ verdict: "ERROR", allowedOnApproval: false });
+    expect(out.error).toContain("impellerDiameterMm: given with issueKey MOC-4, so not checked");
+    expect(read).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("names every input given beside a key: tag, line and pressure fields, type and a near-miss name", async () => {
+    const out = (await checkChange({
+      issueKey: "MOC-3", assetTag: "L-101", canBeBlockedIn: false, alarmHighBarg: "9.5", changeType: "temporary", density_max_kg_m3: 1300,
+    } as Record<string, unknown>)) as { verdict: string; error: string };
+    expect(out.verdict).toBe("ERROR");
+    for (const name of ["assetTag", "canBeBlockedIn", "alarmHighBarg", "changeType", "density_max_kg_m3"]) expect(out.error).toContain(name);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("refuses an end date with no change type instead of checking it as permanent (C4 skipped)", async () => {
+    expect(await checkChange({ assetTag: "P-102", impellerDiameterMm: 250, changeType: "temporary", expiry: "2020-01-01" })).toMatchObject({ verdict: "BLOCK" });
+    const out = (await checkChange({ assetTag: "P-102", impellerDiameterMm: 250, expiry: "2020-01-01" })) as { verdict: string; error: string; allowedOnApproval: boolean };
+    expect(out).toMatchObject({ verdict: "ERROR", allowedOnApproval: false });
+    expect(out.error).toContain("no change type");
+    expect(await checkChange({ assetTag: "P-102", impellerDiameterMm: 250 })).toMatchObject({ verdict: "NEEDS_MOC" });
+  });
+
+  it("still checks by key when the other inputs are blank, as some clients send them", async () => {
+    read.mockResolvedValue(change("change-1"));
+    expect(await checkChange({ issueKey: "MOC-3", assetTag: "", impellerDiameterMm: " ", description: undefined })).toMatchObject({ verdict: "BLOCK" });
+  });
+
   it("records the caller of a check by key when the invocation names them", async () => {
     read.mockResolvedValue(change("change-1"));
     await checkChange({ issueKey: "MOC-3" }, { principal: { accountId: "acc-agent-user" } });

@@ -109,6 +109,19 @@ export function misnamedInputs(payload: Record<string, unknown>): { given: strin
   return out;
 }
 
+/**
+ * Inputs given beside `issueKey`. With a key the check runs on the change
+ * recorded on that work item, so a value given with it was dropped and the
+ * stored change's verdict returned as if the value had been checked:
+ * MOC-4 (P-102, 260 mm, allowed) asked with a 300 mm impeller came back
+ * NEEDS_MOC, allowed, though 300 mm exceeds the casing and is refused by tag.
+ * Near-miss names count too (they name a field the caller meant to set).
+ */
+export function inputsBesideKey(payload: Record<string, unknown>): string[] {
+  const given = INPUT_NAMES.filter((k) => k !== "issueKey" && !blank(payload[k]));
+  return [...given, ...misnamedInputs(payload).map((m) => m.given)];
+}
+
 /** "yes" / "no" / true / false → boolean; blank → undefined; anything else is refused, not guessed. */
 function yesNo(x: unknown): boolean | undefined {
   if (blank(x)) return undefined;
@@ -138,6 +151,14 @@ export function buildChange(input: ProposalInput): Record<string, unknown> {
   }
   const blockable = yesNo(input.canBeBlockedIn);
   if (blockable !== undefined) newSpec[BLOCKABLE_FIELD.field] = blockable;
+  // An end date with no type was checked as permanent, so C4 never saw it: P-102 at
+  // 250 mm "until 2020-01-01" came back NEEDS_MOC, allowed, where temporary is BLOCK
+  // (past its end). The panel always sends a type; an agent may not.
+  if (blank(input.changeType) && !blank(input.expiry)) {
+    throw new ChangeDataError(
+      'an end date (expiry) was given with no change type. Give changeType "temporary" to check it as a temporary change with that end date, or leave out the expiry for a permanent change',
+    );
+  }
   const type = blank(input.changeType) ? "permanent" : input.changeType;
   // A permanent change with only a description would be checked against nothing and
   // come back PASS ("within the limits checked"), whatever the description says. A
