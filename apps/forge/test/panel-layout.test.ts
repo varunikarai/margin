@@ -84,6 +84,8 @@ describe("times and check names read the same everywhere in the panel", () => {
     expect(src).not.toContain("`${c.checkId} · ${CHECK_NAMES[c.checkId] ?? c.checkId}`");
     expect(src).toMatch(/const checkTitle = /);
     expect(src.match(/checkTitle\(c\.checkId\)/g)?.length).toBe(2);
+  });
+});
 
 describe("a single history entry reads like the grouped ones", () => {
   // Found by hand on MOC-16 and MOC-18 (dev 8.15.0): a lone entry was titled "New version seen",
