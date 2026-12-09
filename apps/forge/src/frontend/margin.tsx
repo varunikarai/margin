@@ -33,11 +33,11 @@ import {
   User,
   xcss,
 } from "@forge/react";
-import { events, invoke } from "@forge/bridge";
+import { events, invoke, requestJira, view } from "@forge/bridge";
 import { gauge } from "./gauge";
 import { type HistoryGroup, groupBy, groupRuns, groupSpan, groupSurfaces } from "./historyGroups";
 import { magnitudeWarning } from "./magnitude";
-import { NEEDED_TEXT, editAction, neededFields, savedNote, shutoffHeadHelper } from "./next";
+import { NEEDED_TEXT, editAction, isIncidentItem, neededFields, savedNote, shutoffHeadHelper } from "./next";
 import { SOURCE_LOOK, approvalText, clockNotice, plainError, utc, type Source, type Status } from "./look";
 import { Failure, Loading, NumberHelp, StatusLozenge } from "./parts";
 
@@ -352,7 +352,8 @@ const SURFACES: Record<string, string> = {
   "close-validator": "Close check",
   "panel-save": "Saved in the panel",
   "panel-recheck": "Re-check",
-  "panel-view": "New version seen",
+  // A version of the change saved outside the panel (REST, the seed), recorded the first time the panel opened on it.
+  "panel-view": "Checked when the panel first saw this change",
   check_change: "Rovo / MCP check",
   explain_verdict: "Rovo / MCP explain",
   "moc-package": "MOC package",
@@ -700,7 +701,8 @@ const ReplayAnswer = ({ r }: { r: ReplayResult }) => {
 const runName = (h: { surface: string; allowed: boolean }) =>
   h.surface === "validator" ? `Workflow transition ${h.allowed ? "allowed" : "refused"}` : (SURFACES[h.surface] ?? h.surface);
 
-const HistoryEntry = ({ h }: { h: HistoryRow }) => {
+/** One run. Alone, its hashes sit behind "Arithmetic and record"; inside a group's Details (inRun) they show at once. */
+const HistoryEntry = ({ h, inRun = false }: { h: HistoryRow; inRun?: boolean }) => {
   const [replaying, setReplaying] = useState(false);
   const [maths, setMaths] = useState(false);
   const [result, setResult] = useState<ReplayResult | undefined>();
@@ -732,13 +734,13 @@ const HistoryEntry = ({ h }: { h: HistoryRow }) => {
         {h.limits.map((l) => (
           <Text key={`${l.checkId}-${l.name}`}>{limitText(l)}</Text>
         ))}
-        <Text>{`Input #${h.changeHash} · plant data #${h.plantHash} · engine ${h.engineVersion || "-"} · formulas ${h.formulas}`}</Text>
+        {inRun || maths ? <Text>{`Input #${h.changeHash} · plant data #${h.plantHash} · engine ${h.engineVersion || "-"} · formulas ${h.formulas}`}</Text> : null}
         <ButtonGroup>
           <LoadingButton appearance="subtle" spacing="compact" isLoading={replaying} onClick={run}>
             Replay
           </LoadingButton>
           <Button appearance="subtle" spacing="compact" onClick={() => setMaths(!maths)}>
-            {maths ? "Hide arithmetic" : "Arithmetic"}
+            {maths ? "Hide arithmetic and record" : "Arithmetic and record"}
           </Button>
         </ButtonGroup>
         {maths
@@ -798,7 +800,7 @@ const HistoryRun = ({ g }: { g: HistoryGroup<HistoryRow> }) => {
         {open ? (
           <Stack space="space.050">
             {g.rows.map((r) => (
-              <HistoryEntry key={r.id} h={r} />
+              <HistoryEntry key={r.id} h={r} inRun />
             ))}
           </Stack>
         ) : null}
@@ -988,6 +990,31 @@ const EquipmentHistory = ({ tag }: { tag?: string }) => {
 
 type Mode = "panel" | "context";
 
+/**
+ * Whether this work item records an incident (next.ts isIncidentItem), read only when it has no
+ * change. Unknown or unreadable counts as not an incident, so the panel still offers a change.
+ */
+const useIncident = (ask: boolean): boolean => {
+  const [incident, setIncident] = useState(false);
+  useEffect(() => {
+    if (!ask) return;
+    let live = true;
+    (async () => {
+      const ctx = (await view.getContext()) as { extension?: { issue?: { key?: string } } };
+      const key = ctx.extension?.issue?.key;
+      if (!key) return;
+      const r = await requestJira(`/rest/api/3/issue/${encodeURIComponent(key)}?fields=summary,issuetype`);
+      if (!r.ok) return;
+      const j = (await r.json()) as { fields?: { summary?: string; issuetype?: { name?: string } } };
+      if (live) setIncident(isIncidentItem({ type: j.fields?.issuetype?.name, summary: j.fields?.summary }));
+    })().catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [ask]);
+  return incident;
+};
+
 const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 export const Margin = ({ mode }: { mode: Mode }) => {
@@ -995,6 +1022,7 @@ export const Margin = ({ mode }: { mode: Mode }) => {
   const [editing, setEditing] = useState(false);
   const [rechecking, setRechecking] = useState(false);
   const [saved, setSaved] = useState<string | undefined>();
+  const incident = useIncident(!!data && !data.error && !data.assessment);
 
   const load = () =>
     invoke("getPanel").then(
@@ -1065,17 +1093,29 @@ export const Margin = ({ mode }: { mode: Mode }) => {
   if (!data.assessment) {
     return (
       <Stack space="space.200">
-        <EmptyState
-          header="No plant change recorded"
-          description={`Describe the change on this work item. Margin checks it against the design limits of the equipment it affects, from ${
-            equipment.length ? `the ${equipment.length}-item equipment register` : "the equipment register"
-          }, before anyone can approve it.`}
-          primaryAction={
-            <Button appearance="primary" onClick={() => setEditing(true)}>
-              Propose a change
-            </Button>
-          }
-        />
+        {incident ? (
+          <EmptyState
+            header="An incident, not a change"
+            description="This work item records an incident. Margin checks plant changes, so there is nothing to check here; the incident shows in the equipment history of every change to the equipment it names. Propose the change that answers it on its own work item."
+            secondaryAction={
+              <Button appearance="subtle" onClick={() => setEditing(true)}>
+                Record a change here anyway
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            header="No plant change recorded"
+            description={`Describe the change on this work item. Margin checks it against the design limits of the equipment it affects, from ${
+              equipment.length ? `the ${equipment.length}-item equipment register` : "the equipment register"
+            }, before anyone can approve it.`}
+            primaryAction={
+              <Button appearance="primary" onClick={() => setEditing(true)}>
+                Propose a change
+              </Button>
+            }
+          />
+        )}
         {warnings}
         {history}
         <EquipmentHistory />
