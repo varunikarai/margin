@@ -349,7 +349,8 @@ const SURFACES: Record<string, string> = {
   "close-validator": "Close check",
   "panel-save": "Saved in the panel",
   "panel-recheck": "Re-check",
-  "panel-view": "New version seen",
+  // A version of the change saved outside the panel (REST, the seed), recorded the first time the panel opened on it.
+  "panel-view": "Checked when the panel first saw this change",
   check_change: "Rovo / MCP check",
   explain_verdict: "Rovo / MCP explain",
   "moc-package": "MOC package",
@@ -697,7 +698,8 @@ const ReplayAnswer = ({ r }: { r: ReplayResult }) => {
 const runName = (h: { surface: string; allowed: boolean }) =>
   h.surface === "validator" ? `Workflow transition ${h.allowed ? "allowed" : "refused"}` : (SURFACES[h.surface] ?? h.surface);
 
-const HistoryEntry = ({ h }: { h: HistoryRow }) => {
+/** One run. Alone, its hashes sit behind "Arithmetic and record"; inside a group's Details (inRun) they show at once. */
+const HistoryEntry = ({ h, inRun = false }: { h: HistoryRow; inRun?: boolean }) => {
   const [replaying, setReplaying] = useState(false);
   const [maths, setMaths] = useState(false);
   const [result, setResult] = useState<ReplayResult | undefined>();
@@ -729,13 +731,13 @@ const HistoryEntry = ({ h }: { h: HistoryRow }) => {
         {h.limits.map((l) => (
           <Text key={`${l.checkId}-${l.name}`}>{limitText(l)}</Text>
         ))}
-        <Text>{`Input #${h.changeHash} · plant data #${h.plantHash} · engine ${h.engineVersion || "-"} · formulas ${h.formulas}`}</Text>
+        {inRun || maths ? <Text>{`Input #${h.changeHash} · plant data #${h.plantHash} · engine ${h.engineVersion || "-"} · formulas ${h.formulas}`}</Text> : null}
         <ButtonGroup>
           <LoadingButton appearance="subtle" spacing="compact" isLoading={replaying} onClick={run}>
             Replay
           </LoadingButton>
           <Button appearance="subtle" spacing="compact" onClick={() => setMaths(!maths)}>
-            {maths ? "Hide arithmetic" : "Arithmetic"}
+            {maths ? "Hide arithmetic and record" : "Arithmetic and record"}
           </Button>
         </ButtonGroup>
         {maths
@@ -795,7 +797,7 @@ const HistoryRun = ({ g }: { g: HistoryGroup<HistoryRow> }) => {
         {open ? (
           <Stack space="space.050">
             {g.rows.map((r) => (
-              <HistoryEntry key={r.id} h={r} />
+              <HistoryEntry key={r.id} h={r} inRun />
             ))}
           </Stack>
         ) : null}

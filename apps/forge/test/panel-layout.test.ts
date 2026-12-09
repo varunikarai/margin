@@ -66,7 +66,7 @@ describe("the verdict history groups runs but hides no record", () => {
   // still reaches each record, with its hashes and Replay, under Details.
   it("lists every row of a group as a full history entry under Details", () => {
     const run = src.slice(src.indexOf("const HistoryRun"), src.indexOf("const History = ("));
-    expect(run).toMatch(/g\.rows\.map\(\(r\) => \(\s*<HistoryEntry key=\{r\.id\} h=\{r\} \/>/);
+    expect(run).toMatch(/g\.rows\.map\(\(r\) => \(\s*<HistoryEntry key=\{r\.id\} h=\{r\} inRun \/>/);
     expect(run).toContain("Details");
   });
 });
