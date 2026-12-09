@@ -109,6 +109,19 @@ export function misnamedInputs(payload: Record<string, unknown>): { given: strin
   return out;
 }
 
+/**
+ * Inputs given beside `issueKey`. With a key the check runs on the change
+ * recorded on that work item, so a value given with it was dropped and the
+ * stored change's verdict returned as if the value had been checked:
+ * MOC-4 (P-102, 260 mm, allowed) asked with a 300 mm impeller came back
+ * NEEDS_MOC, allowed, though 300 mm exceeds the casing and is refused by tag.
+ * Near-miss names count too (they name a field the caller meant to set).
+ */
+export function inputsBesideKey(payload: Record<string, unknown>): string[] {
+  const given = INPUT_NAMES.filter((k) => k !== "issueKey" && !blank(payload[k]));
+  return [...given, ...misnamedInputs(payload).map((m) => m.given)];
+}
+
 /** "yes" / "no" / true / false → boolean; blank → undefined; anything else is refused, not guessed. */
 function yesNo(x: unknown): boolean | undefined {
   if (blank(x)) return undefined;

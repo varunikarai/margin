@@ -270,7 +270,10 @@ and show the arithmetic.* Margin returns BLOCK: 10.80 barg at shutoff against
 E-101's 10.00 barg. If a tool call is refused as "not allowed to expose its
 tools", the switch above is off on one of the installations.
 
-`check_change` with an equipment tag answers ERROR, never a verdict, when a
+The check tools answer ERROR, never a verdict, when a work item key comes
+with new values or an equipment tag: with a key they check the change
+recorded on that item, so the values would go unchecked. Called with an
+equipment tag, they also answer ERROR when a
 value would otherwise go unchecked: a field the equipment does not have (a set
 pressure on a pump), an input whose name is a near miss of a field
 (`densityKgM3` or `density_max_kg_m3` for `densityMaxKgM3`), a permanent change given only as a
@@ -278,11 +281,11 @@ description, or a line's highest liquid temperature below the one it is
 closed in at on record (C6 would read no warming; the panel save refuses it
 too). It still gives the verdict when a value is ten times or more off
 the record, and adds `unitCheck` listing those values, so the client can ask
-whether the unit is right. Its declared inputs are four pump fields (impeller
-diameter, speed, vendor shutoff head, worst-case suction); a client that sends
-other field names, such as `densityMaxKgM3`, is still read. For an alarm, trip,
-operating limit, design or set pressure, or a line's closed-in values, enter
-the change in the Margin panel on a work item and check it by its key.
+whether the unit is right. The three check tools run the same function and
+read any field a client sends; each declares the inputs for its kind of change
+(`check_change` four pump fields, with density read but not declared, `check_pressure_change` the operating limit,
+alarm, trip, design and set pressure, `check_line_change` the closed-in
+values).
 
 A copy deployed from source uses its own app id. A copy running in a Forge
 development environment shows each tool with `_development` added to its
