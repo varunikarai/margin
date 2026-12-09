@@ -23,8 +23,8 @@ Most questions are answered in the install guide,
 - **No project or demo items after install.** Setup could not create the
   project. The guide lists the two causes and the fix (§2).
 - **An MCP client says Margin's tools are not allowed on this site.** A site
-  admin has to turn on *Expose tools to MCP-compatible apps* for Margin, and
-  check it again after accepting an update that adds permissions (§4).
+  admin has to turn on *Expose tools to MCP-compatible apps* for Margin, on
+  both of its installations (Jira and Confluence), and check them again after accepting an update that adds permissions (§4).
 - **The equipment history shows no datasheets.** Datasheet pages are written
   only when Margin is also installed in Confluence on the same site; the rest
   of the history works without it.
