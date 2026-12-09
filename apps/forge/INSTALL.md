@@ -277,7 +277,8 @@ equipment tag, they also answer ERROR when a
 value would otherwise go unchecked: a field the equipment does not have (a set
 pressure on a pump), an input whose name is a near miss of a field
 (`densityKgM3` or `density_max_kg_m3` for `densityMaxKgM3`), a permanent change given only as a
-description, or a line's highest liquid temperature below the one it is
+description, an end date (`expiry`) with no `changeType` (it would be checked
+as permanent and C4 skipped), or a line's highest liquid temperature below the one it is
 closed in at on record (C6 would read no warming; the panel save refuses it
 too). It still gives the verdict when a value is ten times or more off
 the record, and adds `unitCheck` listing those values, so the client can ask

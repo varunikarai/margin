@@ -151,6 +151,14 @@ export function buildChange(input: ProposalInput): Record<string, unknown> {
   }
   const blockable = yesNo(input.canBeBlockedIn);
   if (blockable !== undefined) newSpec[BLOCKABLE_FIELD.field] = blockable;
+  // An end date with no type was checked as permanent, so C4 never saw it: P-102 at
+  // 250 mm "until 2020-01-01" came back NEEDS_MOC, allowed, where temporary is BLOCK
+  // (past its end). The panel always sends a type; an agent may not.
+  if (blank(input.changeType) && !blank(input.expiry)) {
+    throw new ChangeDataError(
+      'an end date (expiry) was given with no change type. Give changeType "temporary" to check it as a temporary change with that end date, or leave out the expiry for a permanent change',
+    );
+  }
   const type = blank(input.changeType) ? "permanent" : input.changeType;
   // A permanent change with only a description would be checked against nothing and
   // come back PASS ("within the limits checked"), whatever the description says. A
