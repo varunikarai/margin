@@ -63,7 +63,7 @@ modules:
           title: Work item key
           type: string
           required: false
-          description: Key of a work item that records the change, for example MOC-3
+          description: Key of a MOC work item that records the change, for example MOC-3. Give this, or assetTag plus new values
         assetTag:
           title: Equipment tag
           type: string
@@ -221,7 +221,7 @@ modules:
           title: Work item key
           type: string
           required: true
-          description: Key of a work item that records the change, for example MOC-3
+          description: Key of a MOC work item that records the change, for example MOC-3
     - key: draft_moc_package
       name: Write the MOC package for a plant change
       function: draft-moc-package-fn
@@ -232,7 +232,7 @@ modules:
           title: Work item key
           type: string
           required: true
-          description: Key of a work item that records the change, for example MOC-13
+          description: Key of a MOC work item that records the change, for example MOC-13
   rovo:skill:
     - key: review-plant-change
       source:
