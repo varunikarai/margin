@@ -76,7 +76,7 @@ describe("magnitudeWarning", () => {
     expect(magnitudeWarning("impellerDiameterMm", "260", "240 mm")).toBeNull();
     expect(magnitudeWarning("densityMaxKgM3", "", "850 kg/m3")).toBeNull();
     expect(magnitudeWarning("densityMaxKgM3", "0.85", undefined)).toBeNull();
-    expect(magnitudeWarning("densityMaxKgM3", "-1", "850 kg/m3")).toBeNull();
+    expect(magnitudeWarning("densityMaxKgM3", "-1", "850 kg/m3")).toContain("not a possible density"); // named by the sign rule, not the unit rule
   });
 
   it("never flags a gauge pressure or °C for being small where lower is the safe way, since a right value can sit near zero", () => {
@@ -122,6 +122,31 @@ describe("magnitudeWarning", () => {
     // And a value warned about is one the check refuses.
     const raw = buildChange({ assetTag: "P-101", impellerDiameterMm: "9,5" });
     expect(checkRaw("X", raw, loadPlant()).status).toBe("NEEDS_DATA");
+  });
+
+  // Found by hand on PLANT-6 (dev 8.15.0): "-245" in the impeller field showed no warning (the
+  // save comes back NEEDS_DATA "impeller diameter must be positive"), and "0,245" was offered as
+  // "0.245 or 0245", a thousands reading no one means.
+  it("names a zero or negative value the check refuses, before it is saved", () => {
+    expect(magnitudeWarning("impellerDiameterMm", "-245", "240 mm")).toBe(
+      "-245 is not a possible impeller diameter: it must be more than zero. Saved like this, the check returns NEEDS_DATA.",
+    );
+    expect(magnitudeWarning("speedRpm", "0", "2950 rpm")).toContain("is not a possible speed: it must be more than zero");
+    expect(magnitudeWarning("densityMaxKgM3", "0", "850 kg/m3")).toContain("is not a possible density");
+    expect(magnitudeWarning("shutoffHeadM", "-98", "95 m")).toBe(
+      "-98 is not a possible shutoff head: it cannot be negative. Saved like this, the check returns NEEDS_DATA.",
+    );
+    // A gauge pressure below zero is a vacuum, which is real: no warning.
+    expect(magnitudeWarning("suctionPressureMaxBarg", "-0.5", "1.5 barg")).toBeNull();
+    // And each one warned about is one the check refuses.
+    for (const [k, v] of [["impellerDiameterMm", "-245"], ["speedRpm", "0"], ["densityMaxKgM3", "0"], ["shutoffHeadM", "-98"]] as const) {
+      expect(checkRaw("X", buildChange({ assetTag: "P-101", [k]: v }), loadPlant()).status, `${k} ${v}`).toBe("NEEDS_DATA");
+    }
+  });
+
+  it("offers the thousands reading only where one is plausible", () => {
+    expect(numberWarning("0,245")).toBe("Not a number the check can read: write it with a decimal point and no thousands separator (0.245).");
+    expect(numberWarning("2,950")).toContain("(2.950 or 2950)");
   });
 
   it("is shown beside each field in the panel form", () => {
