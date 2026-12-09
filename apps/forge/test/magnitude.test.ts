@@ -76,7 +76,7 @@ describe("magnitudeWarning", () => {
     expect(magnitudeWarning("impellerDiameterMm", "260", "240 mm")).toBeNull();
     expect(magnitudeWarning("densityMaxKgM3", "", "850 kg/m3")).toBeNull();
     expect(magnitudeWarning("densityMaxKgM3", "0.85", undefined)).toBeNull();
-    expect(magnitudeWarning("densityMaxKgM3", "-1", "850 kg/m3")).toBeNull();
+    expect(magnitudeWarning("densityMaxKgM3", "-1", "850 kg/m3")).toContain("not a possible density"); // named by the sign rule, not the unit rule
   });
 
   it("never flags a gauge pressure or °C for being small where lower is the safe way, since a right value can sit near zero", () => {

@@ -56,7 +56,8 @@ export function numberWarning(typed: string | undefined): string | null {
   if (text === "" || Number.isFinite(Number(text))) return null;
   if (/^[+-]?\d+,\d+$/.test(text)) {
     const point = text.replace(",", ".");
-    const either = /,\d{3}$/.test(text) ? `${point} or ${text.replace(",", "")}` : point;
+    // "2,950" may be a thousands separator; "0,245" never is.
+    const either = /^[+-]?[1-9]\d{0,2},\d{3}$/.test(text) ? `${point} or ${text.replace(",", "")}` : point;
     return `Not a number the check can read: write it with a decimal point and no thousands separator (${either}).`;
   }
   const lead = /^([+-]?(\d+\.?\d*|\.\d+))\s*[^\d\s.,+-]/.exec(text);
@@ -64,9 +65,30 @@ export function numberWarning(typed: string | undefined): string | null {
   return "Not a number the check can read. Saved like this, the check returns NEEDS_DATA.";
 }
 
+/** The pump values the check refuses at zero or below (shutoff head only below zero), with the name the check uses. */
+const POSITIVE: Record<string, { noun: string; zeroOk: boolean }> = {
+  impellerDiameterMm: { noun: "impeller diameter", zeroOk: false },
+  speedRpm: { noun: "speed", zeroOk: false },
+  densityMaxKgM3: { noun: "density", zeroOk: false },
+  shutoffHeadM: { noun: "shutoff head", zeroOk: true },
+};
+
+/** A zero or negative value the check refuses (the same rule the engine applies), named while it is typed. */
+function signWarning(key: string, text: string, t: number): string | null {
+  const rule = POSITIVE[key];
+  if (!rule || t > 0 || (rule.zeroOk && t === 0)) return null;
+  const why = rule.zeroOk ? "it cannot be negative" : "it must be more than zero";
+  return `${text} is not a possible ${rule.noun}: ${why}. Saved like this, the check returns NEEDS_DATA.`;
+}
+
 export function magnitudeWarning(key: string, typed: string | undefined, current: string | undefined): string | null {
   const nan = numberWarning(typed);
   if (nan) return nan;
+  const typedText = (typed ?? "").trim();
+  if (typedText !== "") {
+    const sign = signWarning(key, typedText, Number(typedText));
+    if (sign) return sign;
+  }
   if (!RATIO_FIELDS.has(key) && !GAUGE_FIELDS.has(key)) return null;
   const text = (typed ?? "").trim();
   if (text === "") return null;
