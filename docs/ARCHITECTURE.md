@@ -17,7 +17,7 @@ flowchart LR
   end
   subgraph Agents
     RV[Rovo skill + actions]
-    MCP[rovo:mcp tools<br/>check_change, explain_verdict,<br/>draft_moc_package]
+    MCP[rovo:mcp tools<br/>check_change, check_pressure_change,<br/>check_line_change, explain_verdict,<br/>draft_moc_package]
   end
   WI --> CK
   WV --> CK
@@ -141,7 +141,7 @@ on; nothing is deleted, so a reinstall reuses what is there. See
 Every module in `apps/forge/manifest.yml`, with what it does, is in the table
 in [apps/forge/README.md](../apps/forge/README.md#what-is-in-it): two workflow
 validators, the issue panel and context panel, the admin page and the global
-page, three actions, the Rovo skill, the MCP module, the SQL register, the
+page, five actions (three checks sharing one function), the Rovo skill, the MCP module, the SQL register, the
 setup trigger and its queue consumer, and the daily scheduled trigger.
 
 ## Layout

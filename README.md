@@ -92,15 +92,17 @@ Screenshots from the development site, 2026-12-05.
   review record for a change to Confluence: the change, the verdict, each
   check's arithmetic, the limits, the equipment history, the hash trail and an
   empty sign-off table. Written again, it updates the same page.
-- **Agents:** a Rovo skill and three MCP tools (`check_change`,
-  `explain_verdict`, `draft_moc_package`) that pass on the engine's verdict
-  unchanged; `check_change` also lists any value ten times or more off the
-  record, as the form does beside the field, and refuses a value for a field
+- **Agents:** a Rovo skill and five MCP tools that pass on the engine's
+  verdict unchanged: three checks (`check_change` for a pump,
+  `check_pressure_change` for a setpoint, design or set pressure,
+  `check_line_change` for a line that can be closed in), `explain_verdict` and
+  `draft_moc_package`. The checks also list any value ten times or more off the
+  record, as the form does beside the field, and refuse a value for a field
   the equipment does not have, as the form's save does, or an input whose name
   is a near miss of a field (`densityKgM3`, `density_max_kg_m3`) rather than checking without it, or a
   permanent change given only as a description. A Rovo Studio agent built from the skill:
   [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 166 engine, 572 Forge app and 252 independent Python verifier
+- **Tests:** 166 engine, 597 Forge app and 252 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
