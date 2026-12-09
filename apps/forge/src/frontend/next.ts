@@ -62,3 +62,12 @@ export function savedNote(before: { status: Status } | null | undefined, after: 
   if (before.status === after.status) return `Saved and checked again: still ${now}.`;
   return `Saved and checked again: ${before.status} → ${now}.`;
 }
+
+/**
+ * Whether a work item records an incident rather than a change: the same rule the equipment
+ * history uses (isIncident in backend/core/graph.ts), an incident type or a summary that opens
+ * with "Incident". Its empty panel then does not offer "Propose a change" first.
+ */
+export function isIncidentItem(i: { type?: string; summary?: string }): boolean {
+  return /incident/i.test(i.type ?? "") || /^\s*incident\b/i.test(i.summary ?? "");
+}
