@@ -59,7 +59,7 @@ repository root first so they run. On main a49b34c (2026-12-07) this printed
 | `c3.py` | C3 verifier, written from the engineering basis and vectors without reading the TypeScript check |
 | `test_c3_vectors.py` | Every C3 vector must match the verifier, broken-pair wording and note counts included |
 | `test_c3_properties.py` | C3 rules on random setpoint arrangements (Hypothesis): every pair, absent layers, required values, the 90% note, the wrong item, the worst item decides, units, the 1e-9 equality |
-| `test_c3_differential.py` | 3,000 seeded random setpoint changes on the demo plant through both; must agree, and disagree only on gaps G1 and G2. Skipped without Node |
+| `test_c3_differential.py` | 3,000 seeded random setpoint changes on the demo plant through both; must agree, and disagree only on gap G1 (G2 was fixed in C3-1.2.0). Skipped without Node |
 | `c6.py` | C6 verifier, written from the engineering basis and vectors without reading the TypeScript check |
 | `test_c6_vectors.py` | Every C6 vector must match the verifier, outputs included |
 | `test_c6_properties.py` | C6 rules on random lines (Hypothesis): rule order, the 1e-9 design comparison, monotonic in warming, rejected β and κ, a pressure or temperature below absolute zero, units, where it applies; the basis's water data against Kell (1975) |
