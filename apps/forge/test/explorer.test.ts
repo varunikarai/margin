@@ -9,7 +9,7 @@ vi.mock("../backend/clock.ts", () => ({ lastClockRun: vi.fn(async () => undefine
 import { jiraJson, readChangeProperty, writeChangeProperty } from "../backend/jira.ts";
 import { listRecords, saveRecord } from "../backend/store.ts";
 import { getExplorer } from "../backend/explorer.ts";
-import { MAX_ITEMS, mocProjectKey } from "../backend/project.ts";
+import { MAX_ITEMS, mocProjectKey, projectItems } from "../backend/project.ts";
 import { type ExplorerIssue, countRows, explorerRow, matches } from "../backend/core/explorer.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { approvalState, buildRecord, changeHash, hashOf, type VerdictRecord } from "../backend/core/history.ts";
@@ -226,5 +226,11 @@ describe("getExplorer", () => {
     expect(mocProjectKey()).toBe("PLANT");
     process.env["MARGIN_PROJECT_KEY"] = 'MOC" OR project = "HR';
     expect(() => mocProjectKey()).toThrow("not a Jira project key");
+  });
+
+  it("refuses to write anything but a project key into the JQL, before any search", async () => {
+    search.mockReset();
+    await expect(projectItems('MOC" OR project = "HR')).rejects.toThrow("not a Jira project key");
+    expect(search).not.toHaveBeenCalled();
   });
 });
