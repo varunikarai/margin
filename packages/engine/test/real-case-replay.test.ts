@@ -1,0 +1,169 @@
+/**
+ * Published incidents replayed through C1 to C6 (replay/real-cases.json).
+ * Every input in the fixture comes from the report named next to it; an
+ * input no report gives is left out. Method and results:
+ * docs/REAL-CASE-REPLAY.md.
+ *
+ * These tests pin what the engine says today. They do not change it.
+ */
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { type Change, type EngineConfig, type Equipment, type Measured, evaluate } from "../src/index.ts";
+
+interface ReplayCase {
+  id: string;
+  plant: Equipment[];
+  change: Change;
+  config: EngineConfig;
+  expected: {
+    status: string;
+    checks: Record<string, string>;
+    c6Missing?: string[];
+    c4DaysLeft?: number;
+  };
+}
+
+interface Fixture {
+  cases: ReplayCase[];
+  sensitivity: { caseId: string; thresholdBarPerK: number; beta: Measured };
+  screened: { id: string; result: string }[];
+}
+
+const fixture: Fixture = JSON.parse(
+  readFileSync(new URL("../../../replay/real-cases.json", import.meta.url), "utf8"),
+);
+const byId = (id: string) => fixture.cases.find((c) => c.id === id)!;
+const run = (c: ReplayCase) => evaluate(c.change, c.plant, c.config);
+
+describe("real-case replay: every case gives the verdict recorded in the fixture", () => {
+  for (const c of fixture.cases) {
+    it(`${c.id}: ${c.expected.status}`, () => {
+      const v = run(c);
+      expect(v.status).toBe(c.expected.status);
+      const got = Object.fromEntries(v.results.map((r) => [r.checkId, r.status]));
+      expect(got).toEqual(c.expected.checks);
+    });
+  }
+});
+
+describe("real-case replay: the reasons behind each verdict", () => {
+  it("R1 Williams: C6 asks for exactly β and κ, the two values no public source gives", () => {
+    const c = byId("R1-williams-2001-reboiler-valves");
+    const c6 = run(c).results.find((r) => r.checkId === "C6")!;
+    for (const m of c.expected.c6Missing!) expect(c6.arithmetic.join(" ")).toContain(m);
+    // The published values were read: pressure, both temperatures, design pressure.
+    expect(c6.arithmetic.join(" ")).not.toMatch(/blocked-in pressure|blocked-in temperature|maximum temperature|design pressure/);
+  });
+
+  it("R1 Williams: C1 reads the valve change as not a replacement in kind", () => {
+    const c1 = run(byId("R1-williams-2001-reboiler-valves")).results.find((r) => r.checkId === "C1")!;
+    expect(c1.arithmetic.join(" ")).toContain("canBeBlockedIn: false → true");
+  });
+
+  it("R2 Texas City stack: C1 overrules the replacement-in-kind label on the diameter", () => {
+    const c1 = run(byId("R2-texas-city-1997-blowdown-stack")).results.find((r) => r.checkId === "C1")!;
+    expect(c1.arithmetic.join(" ")).toContain("stackInsideDiameter: 36 in → 34 in");
+  });
+
+  it("R2 Texas City stack: the verdict holds for every inside diameter the report allows (below 34 in)", () => {
+    const c = byId("R2-texas-city-1997-blowdown-stack");
+    for (const d of [20, 30, 32.9, 33.999]) {
+      const change = { ...c.change, newSpec: { stackInsideDiameter: { value: d, unit: "in", source: "USER" as const } } };
+      expect(evaluate(change, c.plant, c.config).status).toBe("NEEDS_MOC");
+    }
+  });
+
+  it("R3 Texas City trailer: C4 passes it with 38 days left on the day of the explosion (a miss)", () => {
+    const c4 = run(byId("R3-texas-city-2004-temporary-trailer")).results.find((r) => r.checkId === "C4")!;
+    expect(c4.outputs["daysLeft"]).toEqual({ value: byId("R3-texas-city-2004-temporary-trailer").expected.c4DaysLeft, unit: "d" });
+  });
+
+  it("R3 Texas City trailer: 38 days left at any hour of 2005-03-23", () => {
+    const c = byId("R3-texas-city-2004-temporary-trailer");
+    for (const t of ["2005-03-23T00:00:00Z", "2005-03-23T19:20:00Z", "2005-03-23T23:59:59Z"]) {
+      const c4 = evaluate(c.change, c.plant, { ...c.config, now: t }).results.find((r) => r.checkId === "C4")!;
+      expect(c4.outputs["daysLeft"]?.value).toBe(38);
+    }
+  });
+
+  it("R4 Flixborough: the verdict holds for every bypass diameter the report allows (at most 20 in)", () => {
+    const c = byId("R4-flixborough-1974-reactor-bypass");
+    for (const d of [18, 19.25, 20]) {
+      const change = { ...c.change, newSpec: { internalDiameter: { value: d, unit: "in", source: "USER" as const } } };
+      expect(evaluate(change, c.plant, c.config).status).toBe("NEEDS_MOC");
+    }
+  });
+});
+
+describe("real-case replay: sensitivity of R1 (not plant data)", () => {
+  const s = fixture.sensitivity;
+  const c = byId(s.caseId);
+  const withRatio = (factor: number) => {
+    const ratioPaPerK = s.thresholdBarPerK * 1e5 * factor;
+    const kappa = s.beta.value / ratioPaPerK;
+    const change: Change = {
+      ...c.change,
+      newSpec: {
+        ...c.change.newSpec,
+        thermalExpansionCoeff: s.beta,
+        compressibility: { value: kappa, unit: "1/Pa", source: "ESTIMATE", ref: "sensitivity sweep, not plant data" },
+      },
+    };
+    return evaluate(change, c.plant, c.config).results.find((r) => r.checkId === "C6")!;
+  };
+
+  it("the stated threshold is the published numbers' own arithmetic: 176 psi over 61.111 K", () => {
+    const psi = 6894.757293168361;
+    const dT = (187 - 77) * (5 / 9);
+    expect(((300 - 124) * psi) / dT / 1e5).toBeCloseTo(s.thresholdBarPerK, 4);
+  });
+
+  it("β/κ 1% above the threshold: BLOCK", () => {
+    expect(withRatio(1.01).status).toBe("BLOCK");
+  });
+
+  it("β/κ 1% below the threshold: PASS", () => {
+    expect(withRatio(0.99).status).toBe("PASS");
+  });
+});
+
+describe("real-case replay: findings for the check authors (tests that fail today, kept as markers)", () => {
+  // F1. C6 reads its inputs on a 'line' only. The Williams reboiler is an
+  // exchanger, and the case the basis cites for C6. Entered as its real kind,
+  // with the same published data, C6 does not run and the verdict is C1's
+  // NEEDS_MOC alone, which the approval gate lets through. Whether C6 should
+  // cover a closed-in exchanger shell is the C6 author's call; until then this
+  // test fails, so it.fails keeps CI green and flips red the day C6 covers it.
+  it.fails("F1: C6 runs on the Williams reboiler entered as an exchanger", () => {
+    const c = byId("R1-williams-2001-reboiler-valves");
+    const plant = c.plant.map((e) => ({ ...e, kind: "exchanger" as const }));
+    const checks = evaluate(c.change, plant, c.config).results.map((r) => r.checkId);
+    expect(checks).toContain("C6");
+  });
+
+  // F2. C1 notes a requester's label it ignored, matching "in kind" with a
+  // space. The CSB's own spelling, "replacement-in-kind", has a hyphen and is
+  // not noted. The verdict is unaffected (C1 never uses the label); only the
+  // note is missing.
+  it.fails("F2: C1 notes the label when it is written replacement-in-kind", () => {
+    const c1 = run(byId("R2-texas-city-1997-blowdown-stack")).results.find((r) => r.checkId === "C1")!;
+    expect(c1.notes.join(" ")).toContain("was not used: only the specification decides");
+  });
+});
+
+describe("real-case replay: the fixture keeps its own rules", () => {
+  it("every screened item is NEEDS_DATA or EXCLUDED, never a verdict without a run", () => {
+    for (const s of fixture.screened) expect(["NEEDS_DATA", "EXCLUDED"]).toContain(s.result);
+  });
+
+  it("every number the engine reads carries a reference", () => {
+    for (const c of fixture.cases) {
+      const values = [
+        ...c.plant.flatMap((e) => Object.values(e.design)),
+        ...Object.values(c.change.oldSpec),
+        ...Object.values(c.change.newSpec),
+      ].filter((v): v is Measured => typeof v === "object" && v !== null && "value" in v);
+      for (const v of values) expect(v.ref, `${c.id}: ${JSON.stringify(v)}`).toBeTruthy();
+    }
+  });
+});
