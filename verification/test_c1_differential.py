@@ -36,11 +36,15 @@ def _m(value, unit, source="DATASHEET"):
 
 
 def _pick_old(rng, design, old_spec, name, value):
-    """Put the old value in oldSpec, in design data, or in both (oldSpec wins)."""
+    """Put the old value in oldSpec, in design data, or in both (C1-1.1.0: the
+    record decides; an oldSpec that disagrees with it is NEEDS_DATA)."""
     where = rng.random()
     if where < 0.4:
         old_spec[name] = value
     elif where < 0.8:
+        design[name] = value
+    elif where < 0.9:
+        old_spec[name] = value
         design[name] = value
     else:
         old_spec[name] = value
@@ -85,6 +89,8 @@ def random_case(rng: random.Random, i: int, silent: bool = False) -> dict:
             new_spec["casingDesignPressure"] = rng.choice([_m(16, "mm"), 16])
     elif rng.random() < 0.15:
         new_spec["unrecordedField"] = "value"          # no old value anywhere: NEEDS_DATA
+    elif rng.random() < 0.05:
+        new_spec[rng.choice(["constructor", "toString", "valueOf"])] = "single"   # inherited names: unknown too
     if rng.random() < 0.3:
         old_spec["supplier"] = "Acme"
         new_spec["supplier"] = rng.choice(["Acme", "Bharat Seals"])
@@ -108,11 +114,12 @@ def random_case(rng: random.Random, i: int, silent: bool = False) -> dict:
 
 
 def basis_is_silent(case: dict) -> bool:
-    """A permanent change with one field missing its old value and another differing."""
+    """A permanent change with one field missing its old value and another
+    differing, and no oldSpec disagreeing with the record (which decides)."""
     if case["change"]["type"] == "temporary":
         return False
     r = verify(case)
-    return bool(r.missing_old and r.differs)
+    return bool(r.missing_old and r.differs and not r.conflicts)
 
 
 def _engine(cases: list[dict]) -> dict:
@@ -157,7 +164,12 @@ def test_engine_and_verifier_agree_where_the_basis_decides():
     assert len(cases) > 0.9 * N_CASES
     statuses = {_python(c).get("status") for c in cases}
     assert {"PASS", "NEEDS_MOC", "NEEDS_DATA"} <= statuses, "generator does not reach every C1 status"
+    results = [verify(c) for c in cases]
+    assert sum(bool(r.conflicts) for r in results) > 100, "generator rarely puts a disagreeing oldSpec"
+    assert sum(bool(r.user_given) for r in results) > 100, "generator rarely leaves oldSpec to fill a gap"
     bad = _compare(cases)
+    print(f"C1 differential: {len(cases) - len(bad)}/{len(cases)} agree, "
+          f"{sum(bool(r.conflicts) for r in results)} with an oldSpec that disagrees with the record")
     assert not bad, f"{len(bad)} of {len(cases)} cases disagree; first 3: {bad[:3]}"
 
 
