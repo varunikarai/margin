@@ -132,6 +132,26 @@ describe("C5", () => {
     expect(r2.status).toBe("PASS");
     expect(r2.notes.join(" ")).toContain("design-record value");
   });
+
+  it("refuses a negative flow or a capacity of zero or less where it compares them, as input (C5-1.0.1)", () => {
+    const covered = (flow: number, cap = 30) =>
+      plant.map((e) => {
+        if (e.tag === "E-101") return { ...e, reliefBasis: { psvTag: "PSV-101", scenariosCovered: ["blocked outlet: P-101"] } };
+        if (e.tag === "PSV-101") return { ...e, design: { ...e.design, ratedCapacity: { value: cap, unit: "m3/h", source: "DATASHEET" as const } } };
+        if (e.tag === "P-101") return { ...e, design: { ...e.design, flowAtRelievingPressure: { value: flow, unit: "m3/h", source: "VENDOR" as const } } };
+        return e;
+      });
+    // On the record as well as in the change.
+    expect(() => C5.run(swap("P-101"), covered(-22), DEFAULT_CONFIG)).toThrow(EngineInputError);
+    expect(() => C5.run(swap("P-101"), covered(22, 0), DEFAULT_CONFIG)).toThrow(/PSV-101: rated capacity must be positive/);
+    expect(() => evaluate(swap("P-101"), covered(-22))).toThrow(/flow at relieving pressure cannot be negative/);
+    expect(C5.run(swap("P-101"), covered(0), DEFAULT_CONFIG).status).toBe("PASS");
+    // P-102's swap stays below E-102's design pressure: C5 never reads the flow, so it is not refused.
+    const p102 = plant.map((e) =>
+      e.tag === "P-102" ? { ...e, design: { ...e.design, flowAtRelievingPressure: { value: -5, unit: "m3/h", source: "VENDOR" as const } } } : e,
+    );
+    expect(C5.run(swap("P-102"), p102, DEFAULT_CONFIG).status).toBe("PASS");
+  });
 });
 
 describe("evaluate() on the demo plant with C4 and C5 registered", () => {

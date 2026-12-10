@@ -1,6 +1,6 @@
 {
  "check": "C5",
- "formulaVersion": "C5-1.0.0",
+ "formulaVersion": "C5-1.0.1",
  "tolerance": {
   "relative": 1e-09
  },
@@ -1570,6 +1570,649 @@
     "status": "BLOCK",
     "estimate": true,
     "arithmeticContains": "must not exceed design pressure"
+   }
+  },
+  {
+   "id": "c5-010",
+   "description": "P-201A impeller 330 mm, vendor shutoff head 230 m (p_max 22.31 barg >= E-201 design 20.0 barg); PSV-202 rated 200 m3/h covers blocked outlet: P-201A (E-202 left out); flow 180 m3/h from the record",
+   "plant": [
+    {
+     "tag": "P-201A",
+     "kind": "pump",
+     "name": "Crude charge pump P-201A",
+     "design": {
+      "suctionPressureMax": {
+       "value": 2.0,
+       "unit": "barg",
+       "source": "DATASHEET",
+       "ref": "upstream vessel PSV set + max liquid level"
+      },
+      "densityMax": {
+       "value": 900,
+       "unit": "kg/m3",
+       "source": "DATASHEET",
+       "ref": "process datasheet, minimum operating temperature"
+      },
+      "shutoffHead": {
+       "value": 160.0,
+       "unit": "m",
+       "source": "VENDOR",
+       "ref": "vendor curve, 300 mm impeller"
+      },
+      "impellerDiameter": {
+       "value": 300,
+       "unit": "mm",
+       "source": "VENDOR"
+      },
+      "impellerDiameterMaxForCasing": {
+       "value": 330,
+       "unit": "mm",
+       "source": "VENDOR"
+      },
+      "speed": {
+       "value": 2950,
+       "unit": "rpm",
+       "source": "VENDOR"
+      },
+      "flowAtRelievingPressure": {
+       "value": 180,
+       "unit": "m3/h",
+       "source": "VENDOR",
+       "ref": "vendor curve at relieving pressure"
+      }
+     },
+     "downstream": [
+      "E-201"
+     ]
+    },
+    {
+     "tag": "E-201",
+     "kind": "exchanger",
+     "name": "Crude preheat exchanger E-201",
+     "design": {
+      "designPressure": {
+       "value": 20.0,
+       "unit": "barg",
+       "source": "DATASHEET",
+       "ref": "nameplate"
+      }
+     },
+     "reliefBasis": {
+      "psvTag": "PSV-202",
+      "scenariosCovered": [
+       "fire",
+       "blocked outlet: P-201A",
+       "blocked outlet: P-201B"
+      ]
+     }
+    },
+    {
+     "tag": "PSV-202",
+     "kind": "psv",
+     "design": {
+      "setPressure": {
+       "value": 20.0,
+       "unit": "barg",
+       "source": "DATASHEET",
+       "ref": "PSV datasheet"
+      },
+      "ratedCapacity": {
+       "value": 200,
+       "unit": "m3/h",
+       "source": "DATASHEET",
+       "ref": "PSV datasheet, certified capacity"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-510",
+    "assetTag": "P-201A",
+    "type": "permanent",
+    "oldSpec": {},
+    "newSpec": {
+     "impellerDiameter": {
+      "value": 330,
+      "unit": "mm",
+      "source": "USER"
+     },
+     "shutoffHead": {
+      "value": 230,
+      "unit": "m",
+      "source": "VENDOR",
+      "ref": "vendor curve, 330 mm impeller"
+     }
+    }
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1
+   },
+   "expected": {
+    "status": "PASS",
+    "estimate": false
+   }
+  },
+  {
+   "id": "c5-011",
+   "description": "P-201A impeller 330 mm, vendor shutoff head 230 m (p_max 22.31 barg >= E-201 design 20.0 barg); PSV-202 rated 200 m3/h covers blocked outlet: P-201A (E-202 left out); flow 250 m3/h in the change: undersized",
+   "plant": [
+    {
+     "tag": "P-201A",
+     "kind": "pump",
+     "name": "Crude charge pump P-201A",
+     "design": {
+      "suctionPressureMax": {
+       "value": 2.0,
+       "unit": "barg",
+       "source": "DATASHEET",
+       "ref": "upstream vessel PSV set + max liquid level"
+      },
+      "densityMax": {
+       "value": 900,
+       "unit": "kg/m3",
+       "source": "DATASHEET",
+       "ref": "process datasheet, minimum operating temperature"
+      },
+      "shutoffHead": {
+       "value": 160.0,
+       "unit": "m",
+       "source": "VENDOR",
+       "ref": "vendor curve, 300 mm impeller"
+      },
+      "impellerDiameter": {
+       "value": 300,
+       "unit": "mm",
+       "source": "VENDOR"
+      },
+      "impellerDiameterMaxForCasing": {
+       "value": 330,
+       "unit": "mm",
+       "source": "VENDOR"
+      },
+      "speed": {
+       "value": 2950,
+       "unit": "rpm",
+       "source": "VENDOR"
+      },
+      "flowAtRelievingPressure": {
+       "value": 180,
+       "unit": "m3/h",
+       "source": "VENDOR",
+       "ref": "vendor curve at relieving pressure"
+      }
+     },
+     "downstream": [
+      "E-201"
+     ]
+    },
+    {
+     "tag": "E-201",
+     "kind": "exchanger",
+     "name": "Crude preheat exchanger E-201",
+     "design": {
+      "designPressure": {
+       "value": 20.0,
+       "unit": "barg",
+       "source": "DATASHEET",
+       "ref": "nameplate"
+      }
+     },
+     "reliefBasis": {
+      "psvTag": "PSV-202",
+      "scenariosCovered": [
+       "fire",
+       "blocked outlet: P-201A",
+       "blocked outlet: P-201B"
+      ]
+     }
+    },
+    {
+     "tag": "PSV-202",
+     "kind": "psv",
+     "design": {
+      "setPressure": {
+       "value": 20.0,
+       "unit": "barg",
+       "source": "DATASHEET",
+       "ref": "PSV datasheet"
+      },
+      "ratedCapacity": {
+       "value": 200,
+       "unit": "m3/h",
+       "source": "DATASHEET",
+       "ref": "PSV datasheet, certified capacity"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-511",
+    "assetTag": "P-201A",
+    "type": "permanent",
+    "oldSpec": {},
+    "newSpec": {
+     "impellerDiameter": {
+      "value": 330,
+      "unit": "mm",
+      "source": "USER"
+     },
+     "shutoffHead": {
+      "value": 230,
+      "unit": "m",
+      "source": "VENDOR",
+      "ref": "vendor curve, 330 mm impeller"
+     },
+     "flowAtRelievingPressure": {
+      "value": 250,
+      "unit": "m3/h",
+      "source": "USER"
+     }
+    }
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1
+   },
+   "expected": {
+    "status": "BLOCK",
+    "estimate": false,
+    "arithmeticContains": "undersized"
+   }
+  },
+  {
+   "id": "c5-012",
+   "description": "P-201A impeller 330 mm, vendor shutoff head 230 m (p_max 22.31 barg >= E-201 design 20.0 barg); PSV-202 rated 200 m3/h covers blocked outlet: P-201A (E-202 left out); flow 0 m3/h in the change (shutoff below relieving pressure) is valid",
+   "plant": [
+    {
+     "tag": "P-201A",
+     "kind": "pump",
+     "name": "Crude charge pump P-201A",
+     "design": {
+      "suctionPressureMax": {
+       "value": 2.0,
+       "unit": "barg",
+       "source": "DATASHEET",
+       "ref": "upstream vessel PSV set + max liquid level"
+      },
+      "densityMax": {
+       "value": 900,
+       "unit": "kg/m3",
+       "source": "DATASHEET",
+       "ref": "process datasheet, minimum operating temperature"
+      },
+      "shutoffHead": {
+       "value": 160.0,
+       "unit": "m",
+       "source": "VENDOR",
+       "ref": "vendor curve, 300 mm impeller"
+      },
+      "impellerDiameter": {
+       "value": 300,
+       "unit": "mm",
+       "source": "VENDOR"
+      },
+      "impellerDiameterMaxForCasing": {
+       "value": 330,
+       "unit": "mm",
+       "source": "VENDOR"
+      },
+      "speed": {
+       "value": 2950,
+       "unit": "rpm",
+       "source": "VENDOR"
+      },
+      "flowAtRelievingPressure": {
+       "value": 180,
+       "unit": "m3/h",
+       "source": "VENDOR",
+       "ref": "vendor curve at relieving pressure"
+      }
+     },
+     "downstream": [
+      "E-201"
+     ]
+    },
+    {
+     "tag": "E-201",
+     "kind": "exchanger",
+     "name": "Crude preheat exchanger E-201",
+     "design": {
+      "designPressure": {
+       "value": 20.0,
+       "unit": "barg",
+       "source": "DATASHEET",
+       "ref": "nameplate"
+      }
+     },
+     "reliefBasis": {
+      "psvTag": "PSV-202",
+      "scenariosCovered": [
+       "fire",
+       "blocked outlet: P-201A",
+       "blocked outlet: P-201B"
+      ]
+     }
+    },
+    {
+     "tag": "PSV-202",
+     "kind": "psv",
+     "design": {
+      "setPressure": {
+       "value": 20.0,
+       "unit": "barg",
+       "source": "DATASHEET",
+       "ref": "PSV datasheet"
+      },
+      "ratedCapacity": {
+       "value": 200,
+       "unit": "m3/h",
+       "source": "DATASHEET",
+       "ref": "PSV datasheet, certified capacity"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-512",
+    "assetTag": "P-201A",
+    "type": "permanent",
+    "oldSpec": {},
+    "newSpec": {
+     "impellerDiameter": {
+      "value": 330,
+      "unit": "mm",
+      "source": "USER"
+     },
+     "shutoffHead": {
+      "value": 230,
+      "unit": "m",
+      "source": "VENDOR",
+      "ref": "vendor curve, 330 mm impeller"
+     },
+     "flowAtRelievingPressure": {
+      "value": 0,
+      "unit": "m3/h",
+      "source": "USER"
+     }
+    }
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1
+   },
+   "expected": {
+    "status": "PASS",
+    "estimate": false
+   }
+  },
+  {
+   "id": "c5-013",
+   "description": "P-201A impeller 330 mm, vendor shutoff head 230 m (p_max 22.31 barg >= E-201 design 20.0 barg); PSV-202 rated 200 m3/h covers blocked outlet: P-201A (E-202 left out); flow -250 m3/h in the change is refused as input",
+   "plant": [
+    {
+     "tag": "P-201A",
+     "kind": "pump",
+     "name": "Crude charge pump P-201A",
+     "design": {
+      "suctionPressureMax": {
+       "value": 2.0,
+       "unit": "barg",
+       "source": "DATASHEET",
+       "ref": "upstream vessel PSV set + max liquid level"
+      },
+      "densityMax": {
+       "value": 900,
+       "unit": "kg/m3",
+       "source": "DATASHEET",
+       "ref": "process datasheet, minimum operating temperature"
+      },
+      "shutoffHead": {
+       "value": 160.0,
+       "unit": "m",
+       "source": "VENDOR",
+       "ref": "vendor curve, 300 mm impeller"
+      },
+      "impellerDiameter": {
+       "value": 300,
+       "unit": "mm",
+       "source": "VENDOR"
+      },
+      "impellerDiameterMaxForCasing": {
+       "value": 330,
+       "unit": "mm",
+       "source": "VENDOR"
+      },
+      "speed": {
+       "value": 2950,
+       "unit": "rpm",
+       "source": "VENDOR"
+      },
+      "flowAtRelievingPressure": {
+       "value": 180,
+       "unit": "m3/h",
+       "source": "VENDOR",
+       "ref": "vendor curve at relieving pressure"
+      }
+     },
+     "downstream": [
+      "E-201"
+     ]
+    },
+    {
+     "tag": "E-201",
+     "kind": "exchanger",
+     "name": "Crude preheat exchanger E-201",
+     "design": {
+      "designPressure": {
+       "value": 20.0,
+       "unit": "barg",
+       "source": "DATASHEET",
+       "ref": "nameplate"
+      }
+     },
+     "reliefBasis": {
+      "psvTag": "PSV-202",
+      "scenariosCovered": [
+       "fire",
+       "blocked outlet: P-201A",
+       "blocked outlet: P-201B"
+      ]
+     }
+    },
+    {
+     "tag": "PSV-202",
+     "kind": "psv",
+     "design": {
+      "setPressure": {
+       "value": 20.0,
+       "unit": "barg",
+       "source": "DATASHEET",
+       "ref": "PSV datasheet"
+      },
+      "ratedCapacity": {
+       "value": 200,
+       "unit": "m3/h",
+       "source": "DATASHEET",
+       "ref": "PSV datasheet, certified capacity"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-513",
+    "assetTag": "P-201A",
+    "type": "permanent",
+    "oldSpec": {},
+    "newSpec": {
+     "impellerDiameter": {
+      "value": 330,
+      "unit": "mm",
+      "source": "USER"
+     },
+     "shutoffHead": {
+      "value": 230,
+      "unit": "m",
+      "source": "VENDOR",
+      "ref": "vendor curve, 330 mm impeller"
+     },
+     "flowAtRelievingPressure": {
+      "value": -250,
+      "unit": "m3/h",
+      "source": "USER"
+     }
+    }
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1
+   },
+   "expected": {
+    "status": "NEEDS_DATA",
+    "rejected": true,
+    "estimate": false
+   }
+  },
+  {
+   "id": "c5-014",
+   "description": "P-201A impeller 330 mm, vendor shutoff head 230 m (p_max 22.31 barg >= E-201 design 20.0 barg); PSV-202 rated 200 m3/h covers blocked outlet: P-201A (E-202 left out); PSV-202 rated capacity 0 m3/h is refused as input",
+   "plant": [
+    {
+     "tag": "P-201A",
+     "kind": "pump",
+     "name": "Crude charge pump P-201A",
+     "design": {
+      "suctionPressureMax": {
+       "value": 2.0,
+       "unit": "barg",
+       "source": "DATASHEET",
+       "ref": "upstream vessel PSV set + max liquid level"
+      },
+      "densityMax": {
+       "value": 900,
+       "unit": "kg/m3",
+       "source": "DATASHEET",
+       "ref": "process datasheet, minimum operating temperature"
+      },
+      "shutoffHead": {
+       "value": 160.0,
+       "unit": "m",
+       "source": "VENDOR",
+       "ref": "vendor curve, 300 mm impeller"
+      },
+      "impellerDiameter": {
+       "value": 300,
+       "unit": "mm",
+       "source": "VENDOR"
+      },
+      "impellerDiameterMaxForCasing": {
+       "value": 330,
+       "unit": "mm",
+       "source": "VENDOR"
+      },
+      "speed": {
+       "value": 2950,
+       "unit": "rpm",
+       "source": "VENDOR"
+      },
+      "flowAtRelievingPressure": {
+       "value": 180,
+       "unit": "m3/h",
+       "source": "VENDOR",
+       "ref": "vendor curve at relieving pressure"
+      }
+     },
+     "downstream": [
+      "E-201"
+     ]
+    },
+    {
+     "tag": "E-201",
+     "kind": "exchanger",
+     "name": "Crude preheat exchanger E-201",
+     "design": {
+      "designPressure": {
+       "value": 20.0,
+       "unit": "barg",
+       "source": "DATASHEET",
+       "ref": "nameplate"
+      }
+     },
+     "reliefBasis": {
+      "psvTag": "PSV-202",
+      "scenariosCovered": [
+       "fire",
+       "blocked outlet: P-201A",
+       "blocked outlet: P-201B"
+      ]
+     }
+    },
+    {
+     "tag": "PSV-202",
+     "kind": "psv",
+     "design": {
+      "setPressure": {
+       "value": 20.0,
+       "unit": "barg",
+       "source": "DATASHEET",
+       "ref": "PSV datasheet"
+      },
+      "ratedCapacity": {
+       "value": 0,
+       "unit": "m3/h",
+       "source": "DATASHEET",
+       "ref": "PSV datasheet, certified capacity"
+      }
+     }
+    }
+   ],
+   "change": {
+    "id": "CHG-514",
+    "assetTag": "P-201A",
+    "type": "permanent",
+    "oldSpec": {},
+    "newSpec": {
+     "impellerDiameter": {
+      "value": 330,
+      "unit": "mm",
+      "source": "USER"
+     },
+     "shutoffHead": {
+      "value": 230,
+      "unit": "m",
+      "source": "VENDOR",
+      "ref": "vendor curve, 330 mm impeller"
+     }
+    }
+   },
+   "config": {
+    "g": {
+     "value": 9.81,
+     "unit": "m/s2",
+     "source": "USER"
+    },
+    "estimateBand": 0.1
+   },
+   "expected": {
+    "status": "NEEDS_DATA",
+    "rejected": true,
+    "estimate": false
    }
   }
  ]
