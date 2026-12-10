@@ -76,3 +76,11 @@ describe("what a group says", () => {
     ]);
   });
 });
+
+describe("the span of a run, to the minute", () => {
+  // Found by hand on MOC-14 (dev 8.15.0): two runs seconds apart read "2026-12-04 19:50–19:50 UTC".
+  it("prints one time when the runs fall in the same minute", () => {
+    const g = { rows: [{ at: "2026-12-04T19:50:41.000Z" }, { at: "2026-12-04T19:50:02.000Z" }] } as never;
+    expect(groupSpan(g)).toBe("2026-12-04 19:50 UTC");
+  });
+});
