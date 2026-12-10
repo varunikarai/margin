@@ -1,5 +1,7 @@
 # Margin
 
+[![CI](https://github.com/varunikarai/margin/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/varunikarai/margin/actions/workflows/ci.yml)
+
 **The engineering check every plant change has to pass before Jira lets it through.**
 
 Ravi logs a bigger impeller on pump P-101 as like-for-like. Margin does the
@@ -15,9 +17,32 @@ exchanger is rated 16 barg, goes through.
 > field-name and gauge-or-absolute checks and the agent tool's unit and field
 > checks, which go out with the next deploy.
 
-**Install it:** [apps/forge/INSTALL.md](apps/forge/INSTALL.md). It works on a
-site with no setup: the app creates its project, six demo changes and the
-approval check.
+## Try it in five minutes
+1. **Install, nothing to set up.** Install from the link in
+   [apps/forge/INSTALL.md](apps/forge/INSTALL.md), in Jira and then in
+   Confluence on the same site. Within a minute or two the app creates the
+   **Plant Changes** project (key `MOC`), puts it on its MOC workflow with
+   Margin's checks on *Approve* and *Close*, and adds six demo changes and
+   the equipment records. Refresh the project.
+2. **The refusal.** Open *P-101: replace impeller 240 mm → 260 mm*, move it
+   through Technical review and Hazard review, and choose *Approve*. Jira
+   refuses it: 10.80 barg at shutoff against E-101's 10.00 barg design
+   pressure. *Show the maths* in the Margin panel gives every step. *P-102*
+   with the same impeller goes through.
+3. **What the approver does next.** The 10.80 barg is an estimate from the
+   affinity law. *P-101: 260 mm impeller, vendor curve attached* is the same
+   change with the vendor's shutoff head (100 m): 9.84 barg, below the limit,
+   so it goes on to MOC review.
+4. **NEEDS_DATA.** *P-101: replace impeller 240 mm → 245 mm* has no vendor
+   curve, and its estimate, 9.76 barg, is within 10% of E-101's design
+   pressure, so Margin will not call it safe: NEEDS_DATA, and *Approve*
+   refuses it.
+5. **The Close re-check.** Approve *P-101: replacement impeller from a new
+   supplier (240 mm, same spec)* (PASS) and move it to *Implemented (PSSR)*.
+   In its panel, *Propose a change* with a 260 mm impeller and *Save and
+   check*. *Close* is now refused: the change was edited after its approval
+   and checks as BLOCK today, so it goes back through Approve.
+
 Privacy: [PRIVACY.md](PRIVACY.md). Help: [SUPPORT.md](SUPPORT.md).
 
 ## See it
@@ -107,8 +132,9 @@ Screenshots from the development site, 2026-12-05.
   is a near miss of a field (`densityKgM3`, `density_max_kg_m3`) rather than checking without it, or a
   permanent change given only as a description, an end date with no change
   type, or new values given with a work item key (the key checks the change
-  stored on that item). A Rovo Studio agent built from the skill:
-  [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
+  stored on that item). The skill's instructions, which tool to call for
+  what: [SKILL.md](apps/forge/skills/review-plant-change/SKILL.md). A Rovo
+  Studio agent built from the skill: [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
 - **Tests:** 166 engine, 601 Forge app and 252 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
