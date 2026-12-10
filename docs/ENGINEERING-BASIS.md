@@ -16,6 +16,26 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | [C5 Relief basis](#c5) | written, engine done (C5-1.0.1) except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..014; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.2.1), vectors c6-001..010; verifier written, open G1, G3, G4 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 
+<a id="coverage"></a>
+### What the checks cover, and what they do not
+Margin checks the engineering of a change against the limits on record. It is
+not a site's MOC procedure. Against the rule and the findings this document
+cites, as the engine stands (**full** means every case the item names is
+checked; **partial** says what is left out):
+
+| Requirement or finding | What Margin does | Coverage |
+|---|---|---|
+| 1910.119(l)(2)(i), (ii): the technical basis of a change and its impact on safety and health | C1 to C6 check the limits each one names, on the equipment in the register | Partial: six checks, not a hazard review |
+| 1910.119(l)(2)(iv): the time period for the change | C4: a temporary change with no end date is NEEDS_DATA, past it BLOCK; *Close* refuses it until a decision is recorded | Full, for temporary changes |
+| 1910.119(l)(2)(v): authorization | *Approve* refuses BLOCK and NEEDS_DATA; *Close* refuses a change its approval no longer covers | Partial: who may approve is Jira's permissions, not Margin |
+| 1910.119(l)(2)(iii), (l)(3) to (l)(5): operating procedures, informing and training, updating process safety information | nothing | Not covered |
+| 1910.119(i): pre-startup safety review | a workflow status, *Implemented (PSSR)* | A status only: no PSSR checks |
+| OSHA 3918 p.25: alarm set points changed with no MOC | C1 sends a changed setpoint to MOC review (NEEDS_MOC, or NEEDS_DATA when the old value is not on record); C3 checks the order on vessels, exchangers, lines and relief valves | Partial: C3 does not check a setpoint carried on a transmitter or a pump (C3 G1 in [verification](../verification/README.md)) |
+| OSHA 3918 p.25, p.27: temporary changes past their time limit | C4 | Full |
+| OSHA 3918 p.4, p.8: missing relief devices, no relief basis on record | C5, for the blocked outlet of a pump being changed | Partial: a pump's blocked outlet only; no other relief scenario is checked |
+| OSHA 3918 p.4: undersized relief valves | C5 compares the pump's flow at relieving pressure with the valve's rated capacity | Partial: a pump's blocked outlet only, and C5 sizes nothing |
+| OSHA 3918 p.4: incorrect relief valve set points | C3: a set pressure above the trip and at or below design pressure | Partial: no MAWP rule and no 105% / 110% allowances ([C5](#c5)) |
+
 ---
 
 <a id="c2"></a>
@@ -269,7 +289,9 @@ setpoint change can cause it without any pump being touched.
 
 This is a cited failure, not a hypothetical one: OSHA's refinery emphasis
 programme lists changes to an alarm set point among the changes it found made
-with no MOC (OSHA 3918, p.25).
+with no MOC (OSHA 3918, p.25). C3 covers it in part: it checks the values on
+vessels, exchangers, lines and relief valves, and not yet a setpoint carried
+on a transmitter or a pump (open G1 in [verification](../verification/README.md)).
 
 ### Rule
 Every pair of values on record, compared in absolute pressure, must keep the
@@ -563,7 +585,7 @@ choice**. OSHA 3918 pages are its printed page numbers.
 | Pump flow at relieving pressure above the rated capacity is BLOCK (undersized) | OSHA 3918 p.4 (undersized safety relief valves) | READ 2026-12-06 |
 | C5 compares capacities and does not size relief valves; sizing stays with the relief engineer | API Standard 520 Part I, sizing and selection of pressure-relieving devices | NOT READ |
 | Set pressure against MAWP (one valve; 105 % for an additional valve; 110 % for a supplementary fire valve) and the accumulation allowances in Background | ASME Boiler and Pressure Vessel Code, Section VIII Division 1; Section XIII since the 2021 edition | NOT READ: the values are as commonly stated, to be checked against the code text or by a practitioner. The rule is not applied by the engine or the verifier |
-| Wrong set pressures and missing relief protection are common findings | OSHA 3918 p.4 (incorrect relief valve set points); Berwanger et al. (1999): about 40 % of equipment items had at least one relief deficiency; the most common installation problem was a set pressure too high | READ as above. Berwanger: 1999, an audit firm, per equipment item and not per valve |
+| Wrong set pressures and missing relief protection are common findings | OSHA 3918 p.4 (incorrect relief valve set points); Berwanger et al. (1999): about 40 % of equipment items had at least one relief deficiency; the most common installation problem was a set pressure too high | READ as above. Berwanger: 1999, an audit firm, per equipment item and not per valve. Covered in part: C3 checks a set pressure against the trip and the design pressure; the MAWP rule above is not applied |
 | A scenario matches only as `blocked outlet: <pump tag>`; the worst item decides; capacities are compared volumetrically after conversion to SI | none | Own choice |
 | Relief analysis as part of management of change | Hellemans (2022), "Management of change and pressure relief analysis", in *Overpressure Protection in the Process Industry*, doi:10.1016/b978-0-323-90956-3.00015-0 | DOI (further reading) |
 

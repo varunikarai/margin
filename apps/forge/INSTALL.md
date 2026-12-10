@@ -60,8 +60,9 @@ Margin's setup runs once, right after the install, as the app:
    made is recorded on the project (property `margin.records`). The panel's
    *Equipment history* reads these back from the Teamwork Graph.
 4. **MOC workflow.** It creates a global workflow, **Margin MOC workflow**,
-   a management-of-change lifecycle for OSHA 29 CFR 1910.119(l), with the
-   pre-startup safety review of 1910.119(i) as *Implemented (PSSR)*:
+   a management-of-change lifecycle modelled on OSHA 29 CFR 1910.119(l), with
+   a status for the pre-startup safety review of 1910.119(i), *Implemented
+   (PSSR)* (a status only: Margin runs no PSSR checks):
 
    ```
    Draft → Technical review → Hazard review → Approved → Implemented (PSSR) → Closed
