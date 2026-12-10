@@ -10,9 +10,9 @@ site.
 | `changes.json` | 40 invented MOC requests on that plant, with a fixed clock. |
 | `measure.ts` | Runs every request through the app's own path and writes [`docs/MEASURED.md`](../docs/MEASURED.md). `--check` fails if the page or the README sentence is stale. |
 
-Area 100 (P-101, P-102, E-101, E-102, PSV-101) is the original slice. The six
-changes seeded on install are pinned against it (`apps/forge/test/demo.test.ts`),
-so it does not change.
+Area 100 (P-101, P-102, E-101, E-102, PSV-101) is the original slice. Six of
+the seven changes seeded on install are pinned against it, the seventh
+against L-101 (`apps/forge/test/demo.test.ts`), so neither changes.
 
 The numbers are chosen to be plausible: every pump's present shutoff pressure
 is below the design pressure of what it feeds, and the water properties are
