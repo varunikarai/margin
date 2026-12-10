@@ -44,8 +44,11 @@ Screenshots from the development site, 2026-12-05.
   result carries its inputs, units, sources and each arithmetic step.
 - **MOC workflow:** setup creates a management-of-change lifecycle in Jira
   (Draft → Technical review → Hazard review → Approved → Implemented (PSSR)
-  → Closed: management of change under OSHA 29 CFR 1910.119(l), with the
-  pre-startup safety review of 1910.119(i)) and puts the demo project on it.
+  → Closed, modelled on management of change under OSHA 29 CFR 1910.119(l),
+  with a status for the pre-startup safety review of 1910.119(i)) and puts
+  the demo project on it. It checks the engineering of a change; the rest of
+  what (l) asks, such as updating procedures and training, stays with the
+  site.
 - **Approval gate:** a Jira workflow validator on *Approve* refuses a BLOCK or
   NEEDS_DATA change and shows the arithmetic. It fails closed. On *Close*, a
   temporary change past its approved end (C4) is refused until someone
@@ -137,7 +140,11 @@ differential tests call the engine through Node and are skipped without it.
 | C6 | Trapped-liquid thermal expansion | Can heated, blocked-in liquid overpressure a line? |
 
 The physics behind each check, with derivations, assumptions and limits:
-[docs/ENGINEERING-BASIS.md](docs/ENGINEERING-BASIS.md).
+[docs/ENGINEERING-BASIS.md](docs/ENGINEERING-BASIS.md). How much of OSHA
+1910.119(l) and of the OSHA 3918 refinery findings the checks cover, and
+where it is partial (C3 skips setpoints on transmitters and pumps; C5 has no
+MAWP or set-pressure rule and covers a pump's blocked outlet only):
+[what the checks cover](docs/ENGINEERING-BASIS.md#coverage).
 
 ## Independent verification
 Every check has an author and an independent verifier. The verifier re-derives
