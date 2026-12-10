@@ -35,7 +35,7 @@ import {
 } from "@forge/react";
 import { events, invoke, requestJira, view } from "@forge/bridge";
 import { gauge } from "./gauge";
-import { type HistoryGroup, groupBy, groupRuns, groupSpan, groupSurfaces } from "./historyGroups";
+import { type HistoryGroup, groupBy, groupRuns, groupSpan, groupSurfaces, splitReason } from "./historyGroups";
 import { magnitudeWarning } from "./magnitude";
 import { NEEDED_TEXT, editAction, isIncidentItem, neededFields, savedNote, shutoffHeadHelper } from "./next";
 import { SOURCE_LOOK, approvalText, clockNotice, plainError, utc, type Source, type Status } from "./look";
@@ -702,7 +702,7 @@ const runName = (h: { surface: string; allowed: boolean }) =>
   h.surface === "validator" ? `Workflow transition ${h.allowed ? "allowed" : "refused"}` : (SURFACES[h.surface] ?? h.surface);
 
 /** One run. Alone, its hashes sit behind "Arithmetic and record"; inside a group's Details (inRun) they show at once. */
-const HistoryEntry = ({ h, inRun = false }: { h: HistoryRow; inRun?: boolean }) => {
+const HistoryEntry = ({ h, inRun = false, split }: { h: HistoryRow; inRun?: boolean; split?: string }) => {
   const [replaying, setReplaying] = useState(false);
   const [maths, setMaths] = useState(false);
   const [result, setResult] = useState<ReplayResult | undefined>();
@@ -734,6 +734,7 @@ const HistoryEntry = ({ h, inRun = false }: { h: HistoryRow; inRun?: boolean }) 
         {h.limits.map((l) => (
           <Text key={`${l.checkId}-${l.name}`}>{limitText(l)}</Text>
         ))}
+        {split ? <Text>{split}</Text> : null}
         {inRun || maths ? <Text>{`Input #${h.changeHash} · plant data #${h.plantHash} · engine ${h.engineVersion || "-"} · formulas ${h.formulas}`}</Text> : null}
         <ButtonGroup>
           <LoadingButton appearance="subtle" spacing="compact" isLoading={replaying} onClick={run}>
@@ -772,7 +773,7 @@ const HistoryEntry = ({ h, inRun = false }: { h: HistoryRow; inRun?: boolean }) 
  * people and from where. "Details" lists every run in it, each with its hashes, engine and
  * formula versions and Replay, so the auditor still reaches every record.
  */
-const HistoryRun = ({ g }: { g: HistoryGroup<HistoryRow> }) => {
+const HistoryRun = ({ g, split }: { g: HistoryGroup<HistoryRow>; split?: string }) => {
   const [open, setOpen] = useState(false);
   const h = g.rows[0]!;
   return (
@@ -792,6 +793,7 @@ const HistoryRun = ({ g }: { g: HistoryGroup<HistoryRow> }) => {
         <Text>{`From: ${groupSurfaces(g, runName)
           .map(([name, n]) => `${name} (${n})`)
           .join(", ")}`}</Text>
+        {split ? <Text>{split}</Text> : null}
         <Inline>
           <Button appearance="subtle" spacing="compact" onClick={() => setOpen(!open)}>
             {open ? "Hide details" : `Details: each of the ${g.rows.length} runs, with hashes and Replay`}
@@ -828,7 +830,14 @@ const History = ({ rows, mode }: { rows: HistoryRow[]; mode: Mode }) => {
           </Text>
         </Box>
       ) : null}
-      {shown.map((g) => (g.rows.length === 1 ? <HistoryEntry key={g.rows[0]!.id} h={g.rows[0]!} /> : <HistoryRun key={g.rows[0]!.id} g={g} />))}
+      {shown.map((g, i) => {
+        const split = splitReason(g.rows[g.rows.length - 1]!, groups[i + 1]?.rows[0]);
+        return g.rows.length === 1 ? (
+          <HistoryEntry key={g.rows[0]!.id} h={g.rows[0]!} split={split} />
+        ) : (
+          <HistoryRun key={g.rows[0]!.id} g={g} split={split} />
+        );
+      })}
       {groups.length > limit ? (
         <Inline>
           <Button appearance="subtle" onClick={() => setAll(!all)}>

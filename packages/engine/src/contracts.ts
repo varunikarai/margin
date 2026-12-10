@@ -110,9 +110,20 @@ export interface EngineConfig {
   /**
    * The time the verdict is computed for, ISO 8601. evaluate() sets it from its
    * own clock argument, so every check (C4's expiry test in particular) reads
-   * the same instant and stays a pure function of its inputs.
+   * the same instant and stays a pure function of its inputs. It must carry a
+   * UTC offset (Z or ±HH:MM): evaluate() refuses one without, and C4 called
+   * alone is NEEDS_DATA, rather than read it in the server's time zone.
    */
   now?: string;
+  /**
+   * The site's UTC offset, "±HH:MM" between -12:00 and +14:00 (India: "+05:30").
+   * C4 ends a date-only expiry at local midnight here, and reads an expiry time
+   * written with no offset here. Unset: UTC+14:00, the earliest a date ends
+   * anywhere, so the clock blocks early rather than late. A site that changes
+   * its clocks for summer gives its summer offset (never late; up to an hour
+   * early in winter). An offset C4 cannot read makes it NEEDS_DATA.
+   */
+  siteUtcOffset?: string;
 }
 
 export const DEFAULT_CONFIG: EngineConfig = {

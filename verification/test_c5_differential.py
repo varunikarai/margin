@@ -126,3 +126,48 @@ def test_engine_and_verifier_agree_on_random_relief_arrangements():
             "relief basis invalidated", "capacity or flow missing", "undersized", "capacity sufficient"} <= reasons
     bad = compare(cases)
     assert not bad, f"{len(bad)} of {len(cases)} cases disagree; first 2: {bad[:2]}"
+
+
+N_SIGN = 600
+
+
+def sign_case(rng: random.Random, i: int) -> dict:
+    """A random arrangement where C5 compares flow with capacity for at least
+    one item, then the pump flow or that item's PSV capacity set negative, to
+    zero, or just either side of zero, in the change or on the record."""
+    j = 0
+    while True:
+        c = random_case(rng, 100_000 + 1_000 * i + j)
+        j += 1
+        compared = [it.tag for it in verify(c).items if it.reason in ("capacity sufficient", "undersized")]
+        if compared:
+            break
+    c["id"] = f"c5-sign-{i}"
+    plant = {e["tag"]: e for e in c["plant"]}
+    pump = c["plant"][0]
+    value = rng.choice([-250.0, -1.0, -1e-6, 0.0, 1e-6, 1.0, rng.uniform(-80, 80)])
+    unit = rng.choice(["m3/h", "m3/s"])
+    if rng.random() < 0.5:
+        # The change's flow wins over the record's, so set it where it is read.
+        where = c["change"]["newSpec"] if "flowAtRelievingPressure" in c["change"]["newSpec"] else pump["design"]
+        where["flowAtRelievingPressure"] = _m(value, unit, "USER")
+    else:
+        psv = plant[plant[rng.choice(compared)]["reliefBasis"]["psvTag"]]
+        psv["design"]["ratedCapacity"] = _m(value, unit)
+    return c
+
+
+@needs_node
+def test_both_refuse_or_both_compute_a_non_positive_flow_or_capacity():
+    rng = random.Random(SEED + 8)
+    cases = [sign_case(rng, i) for i in range(N_SIGN)]
+    refused = 0
+    for c in cases:
+        try:
+            verify(c)
+        except Rejected:
+            refused += 1
+    assert refused > N_SIGN // 3, "generator rarely reaches the refusal"
+    bad = compare(cases)
+    print(f"C5 sign differential: {N_SIGN - len(bad)}/{N_SIGN} agree, {refused} refused by the verifier")
+    assert not bad, f"{len(bad)} of {N_SIGN} cases disagree; first 2: {bad[:2]}"

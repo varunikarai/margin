@@ -1,7 +1,12 @@
 """Independent verifier for check C1: replacement in kind.
 
 Written from docs/ENGINEERING-BASIS.md (C1-1.0.0) and the shared vectors only,
-without reading the TypeScript check.
+without reading the TypeScript check. C1-1.1.0 (2026-12-08) is mirrored from
+the basis's new rule on old values: the plant record's value whenever the
+record has the field; the change's oldSpec only fills a gap (user-given); an
+oldSpec that disagrees with the record is NEEDS_DATA, ahead of every other row.
+Field names are a dict's own keys here, so `constructor` or `toString` are
+unknown fields like any other, as the engine now reads them too.
 
 OSHA 29 CFR 1910.119(b): a replacement in kind is "a replacement which
 satisfies the design specification". So the question is field by field: does
@@ -35,7 +40,7 @@ from typing import Any
 
 from quantities import dimension, to_si
 
-FORMULA_VERSION = "C1-1.0.0"
+FORMULA_VERSION = "C1-1.1.0"
 EQUAL_REL = 1e-9  # numbers equal within one part in 1e9, after conversion to SI
 
 # Basis: "supplier name or purchase order number" (gap G1 above). Default-deny:
@@ -54,6 +59,8 @@ class C1Result:
     differs: tuple[str, ...] = field(default_factory=tuple)
     missing_old: tuple[str, ...] = field(default_factory=tuple)
     temporary: bool = False
+    conflicts: tuple[str, ...] = field(default_factory=tuple)  # oldSpec disagrees with the record
+    user_given: tuple[str, ...] = field(default_factory=tuple)  # old value only in oldSpec
 
 
 def _is_measurement(v: Any) -> bool:
@@ -90,14 +97,19 @@ def verify(vector: dict[str, Any]) -> C1Result:
 
     differs: list[str] = []
     missing: list[str] = []
+    conflicts: list[str] = []
+    user_given: list[str] = []
     for name, new in new_spec.items():
         if name in ADMINISTRATIVE:
             continue
-        # Old values come from oldSpec first, then the equipment's design data.
-        if name in old_spec:
-            old = old_spec[name]
-        elif name in design:
+        # C1-1.1.0: the plant record first; oldSpec only where the record has no value.
+        if name in design:
             old = design[name]
+            if name in old_spec and not same_value(old, old_spec[name]):
+                conflicts.append(name)
+        elif name in old_spec:
+            old = old_spec[name]
+            user_given.append(name)
         else:
             missing.append(name)
             continue
@@ -105,7 +117,9 @@ def verify(vector: dict[str, Any]) -> C1Result:
             differs.append(name)
 
     temporary = change.get("type") == "temporary"
-    if temporary:
+    if conflicts:
+        status = "NEEDS_DATA"
+    elif temporary:
         status = "NEEDS_MOC"
     elif missing:
         status = "NEEDS_DATA"
@@ -113,4 +127,7 @@ def verify(vector: dict[str, Any]) -> C1Result:
         status = "NEEDS_MOC"
     else:
         status = "PASS"
-    return C1Result(status=status, differs=tuple(differs), missing_old=tuple(missing), temporary=temporary)
+    return C1Result(
+        status=status, differs=tuple(differs), missing_old=tuple(missing), temporary=temporary,
+        conflicts=tuple(conflicts), user_given=tuple(user_given),
+    )

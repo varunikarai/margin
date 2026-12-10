@@ -1,6 +1,6 @@
 {
   "check": "C1",
-  "formulaVersion": "C1-1.0.0",
+  "formulaVersion": "C1-1.1.0",
   "tolerance": {
     "relative": 1e-09
   },
@@ -298,6 +298,437 @@
       },
       "expected": {
         "status": "NEEDS_MOC"
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      }
+    },
+    {
+      "id": "c1-008",
+      "description": "P-101 seal type set, no seal type on the record and none in the change",
+      "plant": [
+        {
+          "tag": "P-101",
+          "kind": "pump",
+          "name": "Feed pump P-101",
+          "design": {
+            "suctionPressureMax": {
+              "value": 1.5,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "upstream vessel PSV set + max liquid level"
+            },
+            "densityMax": {
+              "value": 850,
+              "unit": "kg/m3",
+              "source": "DATASHEET",
+              "ref": "process datasheet, minimum operating temperature"
+            },
+            "shutoffHead": {
+              "value": 95.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 240 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 240,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 270,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            }
+          },
+          "downstream": [
+            "E-101"
+          ]
+        }
+      ],
+      "change": {
+        "id": "CHG-8",
+        "assetTag": "P-101",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "sealType": "single"
+        }
+      },
+      "expected": {
+        "status": "NEEDS_DATA"
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      }
+    },
+    {
+      "id": "c1-009",
+      "description": "P-101 seal type set, old value given only in the change: it fills the gap, shown as user-given",
+      "plant": [
+        {
+          "tag": "P-101",
+          "kind": "pump",
+          "name": "Feed pump P-101",
+          "design": {
+            "suctionPressureMax": {
+              "value": 1.5,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "upstream vessel PSV set + max liquid level"
+            },
+            "densityMax": {
+              "value": 850,
+              "unit": "kg/m3",
+              "source": "DATASHEET",
+              "ref": "process datasheet, minimum operating temperature"
+            },
+            "shutoffHead": {
+              "value": 95.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 240 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 240,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 270,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            }
+          },
+          "downstream": [
+            "E-101"
+          ]
+        }
+      ],
+      "change": {
+        "id": "CHG-9",
+        "assetTag": "P-101",
+        "type": "permanent",
+        "oldSpec": {
+          "sealType": "single"
+        },
+        "newSpec": {
+          "sealType": "single"
+        }
+      },
+      "expected": {
+        "status": "PASS"
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      }
+    },
+    {
+      "id": "c1-010",
+      "description": "P-101 speed 2950 -> 3500 rpm on the record",
+      "plant": [
+        {
+          "tag": "P-101",
+          "kind": "pump",
+          "name": "Feed pump P-101",
+          "design": {
+            "suctionPressureMax": {
+              "value": 1.5,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "upstream vessel PSV set + max liquid level"
+            },
+            "densityMax": {
+              "value": 850,
+              "unit": "kg/m3",
+              "source": "DATASHEET",
+              "ref": "process datasheet, minimum operating temperature"
+            },
+            "shutoffHead": {
+              "value": 95.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 240 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 240,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 270,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            }
+          },
+          "downstream": [
+            "E-101"
+          ]
+        }
+      ],
+      "change": {
+        "id": "CHG-10",
+        "assetTag": "P-101",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "speed": {
+            "value": 3500,
+            "unit": "rpm",
+            "source": "USER"
+          }
+        }
+      },
+      "expected": {
+        "status": "NEEDS_MOC"
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      }
+    },
+    {
+      "id": "c1-011",
+      "description": "P-101 speed 3500 rpm with an old value of 3500 rpm in the change: disagrees with 2950 rpm on the record",
+      "plant": [
+        {
+          "tag": "P-101",
+          "kind": "pump",
+          "name": "Feed pump P-101",
+          "design": {
+            "suctionPressureMax": {
+              "value": 1.5,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "upstream vessel PSV set + max liquid level"
+            },
+            "densityMax": {
+              "value": 850,
+              "unit": "kg/m3",
+              "source": "DATASHEET",
+              "ref": "process datasheet, minimum operating temperature"
+            },
+            "shutoffHead": {
+              "value": 95.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 240 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 240,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 270,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            }
+          },
+          "downstream": [
+            "E-101"
+          ]
+        }
+      ],
+      "change": {
+        "id": "CHG-11",
+        "assetTag": "P-101",
+        "type": "permanent",
+        "oldSpec": {
+          "speed": {
+            "value": 3500,
+            "unit": "rpm",
+            "source": "USER"
+          }
+        },
+        "newSpec": {
+          "speed": {
+            "value": 3500,
+            "unit": "rpm",
+            "source": "USER"
+          }
+        }
+      },
+      "expected": {
+        "status": "NEEDS_DATA"
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      }
+    },
+    {
+      "id": "c1-012",
+      "description": "P-101 field named constructor: an inherited name is not on the record, so no old value",
+      "plant": [
+        {
+          "tag": "P-101",
+          "kind": "pump",
+          "name": "Feed pump P-101",
+          "design": {
+            "suctionPressureMax": {
+              "value": 1.5,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "upstream vessel PSV set + max liquid level"
+            },
+            "densityMax": {
+              "value": 850,
+              "unit": "kg/m3",
+              "source": "DATASHEET",
+              "ref": "process datasheet, minimum operating temperature"
+            },
+            "shutoffHead": {
+              "value": 95.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 240 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 240,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 270,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            }
+          },
+          "downstream": [
+            "E-101"
+          ]
+        }
+      ],
+      "change": {
+        "id": "CHG-12",
+        "assetTag": "P-101",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "constructor": "single"
+        }
+      },
+      "expected": {
+        "status": "NEEDS_DATA"
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      }
+    },
+    {
+      "id": "c1-013",
+      "description": "P-101 fields named toString and valueOf: inherited names are not on the record, so no old value",
+      "plant": [
+        {
+          "tag": "P-101",
+          "kind": "pump",
+          "name": "Feed pump P-101",
+          "design": {
+            "suctionPressureMax": {
+              "value": 1.5,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "upstream vessel PSV set + max liquid level"
+            },
+            "densityMax": {
+              "value": 850,
+              "unit": "kg/m3",
+              "source": "DATASHEET",
+              "ref": "process datasheet, minimum operating temperature"
+            },
+            "shutoffHead": {
+              "value": 95.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 240 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 240,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 270,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            }
+          },
+          "downstream": [
+            "E-101"
+          ]
+        }
+      ],
+      "change": {
+        "id": "CHG-13",
+        "assetTag": "P-101",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "toString": "single",
+          "valueOf": "single"
+        }
+      },
+      "expected": {
+        "status": "NEEDS_DATA"
       },
       "config": {
         "g": {

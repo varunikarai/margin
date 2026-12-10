@@ -75,3 +75,25 @@ export function groupSurfaces(g: HistoryGroup<GroupableRow>, name: (r: Groupable
   for (const r of g.rows) counts.set(name(r), (counts.get(name(r)) ?? 0) + 1);
   return [...counts.entries()].sort((a, b) => b[1] - a[1]);
 }
+
+/**
+ * Why an entry is not grouped with the one below it, when the panel would not otherwise show it.
+ * Status, approval and the change are on screen; plant data, engine and formulas sit behind a
+ * toggle, so two entries can look identical yet stay apart (MOC-17: C4-1.0.0 became C4-1.1.0).
+ */
+export function splitReason(newer: GroupableRow, older: GroupableRow | undefined): string | undefined {
+  if (!older || sameRun(newer, older)) return undefined;
+  if (newer.status !== older.status || newer.allowed !== older.allowed || newer.changeHash !== older.changeHash) return undefined;
+  const why: string[] = [];
+  if (newer.plantHash !== older.plantHash) why.push("the plant data differs");
+  if (newer.engineVersion !== older.engineVersion) why.push(`the engine differs (${newer.engineVersion || "-"} here, ${older.engineVersion || "-"} there)`);
+  if (newer.formulas !== older.formulas) {
+    const list = (s: string) => s.split(",").map((f) => f.trim()).filter(Boolean);
+    const a = list(newer.formulas);
+    const b = list(older.formulas);
+    const here = a.filter((f) => !b.includes(f)).join(", ") || "none";
+    const there = b.filter((f) => !a.includes(f)).join(", ") || "none";
+    why.push(`the formulas differ (${here} here, ${there} there)`);
+  }
+  return why.length ? `Not grouped with the entry below: ${why.join(" and ")}.` : undefined;
+}

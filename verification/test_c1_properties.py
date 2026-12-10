@@ -65,10 +65,33 @@ def test_a_temporary_change_is_never_in_kind(part):
     assert verify(case({"sealPartNumber": part}, {"sealPartNumber": part}, ctype="temporary")).status == "NEEDS_MOC"
 
 
-@given(old=TEXT, new=TEXT, design_value=TEXT)
-def test_old_spec_wins_over_design_data(old, new, design_value):
-    r = verify(case({"sealPartNumber": design_value}, {"sealPartNumber": new}, old_spec={"sealPartNumber": old}))
-    assert r.status == ("PASS" if old == new else "NEEDS_MOC")
+# C1-1.1.0: the plant record decides the old value; oldSpec only fills a gap.
+
+@given(given=TEXT, new=TEXT, record=TEXT)
+def test_an_old_spec_that_disagrees_with_the_record_needs_data(given, new, record):
+    r = verify(case({"sealPartNumber": record}, {"sealPartNumber": new}, old_spec={"sealPartNumber": given}))
+    if given == record:
+        assert r.status == ("PASS" if new == record else "NEEDS_MOC") and not r.conflicts
+    else:
+        assert r.status == "NEEDS_DATA" and r.conflicts == ("sealPartNumber",)
+
+
+@given(record=TEXT, new=TEXT, ctype=st.sampled_from(["permanent", "temporary"]))
+def test_writing_the_new_value_as_the_old_one_never_hides_a_difference(record, new, ctype):
+    r = verify(case({"sealPartNumber": record}, {"sealPartNumber": new}, old_spec={"sealPartNumber": new}, ctype=ctype))
+    assert r.status != "PASS" or new == record
+
+
+@given(given=TEXT, new=TEXT)
+def test_an_old_spec_fills_a_gap_in_the_record_as_user_given(given, new):
+    r = verify(case({}, {"sealType": new}, old_spec={"sealType": given}))
+    assert r.user_given == ("sealType",) and r.missing_old == ()
+    assert r.status == ("PASS" if given == new else "NEEDS_MOC")
+
+
+@given(name=st.sampled_from(["constructor", "toString", "valueOf", "__init__", "keys"]), value=TEXT)
+def test_inherited_names_are_unknown_fields(name, value):
+    assert verify(case({}, {name: value})).status == "NEEDS_DATA"
 
 
 @given(a=TEXT, b=TEXT)

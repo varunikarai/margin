@@ -14,13 +14,14 @@ const EXPECTED: Record<string, { status: string; allowed: boolean; checks: strin
   "change-4": { status: "NEEDS_MOC", allowed: true, checks: "C1:NEEDS_MOC C2:PASS C5:PASS" },
   "change-5": { status: "BLOCK", allowed: false, checks: "C1:NEEDS_MOC C4:BLOCK" },
   "change-6": { status: "NEEDS_DATA", allowed: false, checks: "C1:NEEDS_MOC C2:NEEDS_DATA C5:PASS" },
+  "change-7": { status: "BLOCK", allowed: false, checks: "C1:NEEDS_MOC C6:BLOCK" },
 };
 
 describe("seeded demo changes", () => {
-  it("has six, with unique slots and summaries", () => {
-    expect(DEMO_CHANGES).toHaveLength(6);
-    expect(new Set(DEMO_CHANGES.map((d) => d.slot)).size).toBe(6);
-    expect(new Set(DEMO_CHANGES.map((d) => d.summary)).size).toBe(6);
+  it("has seven, with unique slots and summaries", () => {
+    expect(DEMO_CHANGES).toHaveLength(7);
+    expect(new Set(DEMO_CHANGES.map((d) => d.slot)).size).toBe(7);
+    expect(new Set(DEMO_CHANGES.map((d) => d.summary)).size).toBe(7);
   });
 
   for (const d of DEMO_CHANGES) {
@@ -45,5 +46,13 @@ describe("seeded demo changes", () => {
     expect(firm.limits[0]).toMatchObject({ exceeded: false });
     expect(firm.limits[0]!.value).toBeCloseTo(9.8385, 4);
     expect(firm.checks.find((c) => c.checkId === "C2")!.estimate).toBe(false);
+  });
+
+  it("change-7 is the Williams pattern (M-33): L-101 closed in full of water reaches 36.82 barg, above its 10.00 barg design", () => {
+    const a = assess(parseChange("c7", DEMO_CHANGES[6]!.change), loadPlant(), now);
+    expect(DEMO_CHANGES[6]!.change["assetTag"]).toBe("L-101");
+    expect(a.checks.find((c) => c.checkId === "C6")!.status).toBe("BLOCK");
+    expect(a.headline).toContain("36.82 barg");
+    expect(a.headline).toContain("10.00 barg");
   });
 });

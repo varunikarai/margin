@@ -7,7 +7,9 @@
  * an input: only the specification decides.
  *
  * A field is design-relevant unless it is listed as administrative
- * (default-deny). Derivation and cases: docs/ENGINEERING-BASIS.md#c1.
+ * (default-deny). The old value of a field is the plant record's whenever the
+ * record has it; a change's oldSpec only fills a gap, and is shown as
+ * user-given. Derivation and cases: docs/ENGINEERING-BASIS.md#c1.
  */
 
 import {
@@ -23,7 +25,7 @@ import {
 import { UnitError, q, sameDim } from "../units.ts";
 
 export const C1_ID = "C1";
-export const C1_VERSION = "C1-1.0.0";
+export const C1_VERSION = "C1-1.1.0";
 export const C1_FORMULA =
   "replacement in kind  ⇔  type = permanent  ∧  every design-relevant field in newSpec equals its old value";
 
@@ -88,22 +90,60 @@ export interface FieldDiff {
   new: unknown;
 }
 
+/** A field whose old value in the change's oldSpec disagrees with the plant record. */
+export interface OldConflict {
+  field: string;
+  record: unknown;
+  given: unknown;
+}
+
+/** Where a field's old value came from: the plant record, or the change's oldSpec (user-given). */
+export interface OldValue {
+  value: unknown;
+  from: "record" | "change";
+}
+
+// Own properties only: `constructor`, `toString` and `valueOf` are names no
+// record or change has set, so they are unknown like any other.
+function own(o: Record<string, unknown>, key: string): boolean {
+  return Object.hasOwn(o, key) && o[key] !== undefined;
+}
+
+/**
+ * The old value a field is compared with. The plant record wins whenever it
+ * has the field; the change's oldSpec only fills a gap.
+ */
+export function oldValue(change: Change, equipment: Equipment, field: string): OldValue | undefined {
+  if (own(equipment.design, field)) return { value: equipment.design[field], from: "record" };
+  if (own(change.oldSpec, field)) return { value: change.oldSpec[field], from: "change" };
+  return undefined;
+}
+
 /** Classify every field the change sets. */
 export function classify(change: Change, equipment: Equipment, adminFields: readonly string[] = C1_ADMIN_FIELDS) {
   const changed: FieldDiff[] = [];
   const unknownOld: string[] = [];
   const admin: FieldDiff[] = [];
+  const conflicts: OldConflict[] = [];
+  const userGiven: string[] = [];
   for (const [field, next] of Object.entries(change.newSpec)) {
-    const prev = field in change.oldSpec ? change.oldSpec[field] : equipment.design[field];
+    const old = oldValue(change, equipment, field);
+    const prev = old?.value;
     if (adminFields.includes(field)) {
       if (prev === undefined || !sameValue(prev, next)) admin.push({ field, old: prev, new: next });
       continue;
     }
+    if (old?.from === "record" && own(change.oldSpec, field) && !sameValue(prev, change.oldSpec[field])) {
+      conflicts.push({ field, record: prev, given: change.oldSpec[field] });
+    }
+    if (old?.from === "change") userGiven.push(field);
     if (prev === undefined) unknownOld.push(field);
     else if (!sameValue(prev, next)) changed.push({ field, old: prev, new: next });
   }
-  return { changed, unknownOld, admin };
+  return { changed, unknownOld, admin, conflicts, userGiven };
 }
+
+const USER_GIVEN_REF = "old value given in the change, not on the plant record";
 
 export const C1: Check = {
   id: C1_ID,
@@ -118,27 +158,42 @@ export const C1: Check = {
     const equipment = plant.find((e) => e.tag === change.assetTag);
     if (!equipment) throw new EngineInputError(`Unknown equipment ${change.assetTag}`);
 
-    const { changed, unknownOld, admin } = classify(change, equipment);
+    const { changed, unknownOld, admin, conflicts, userGiven } = classify(change, equipment);
     // Every field the change sets, with the old value it is compared with
     // ("impellerDiameter" 240 mm, "impellerDiameter.new" 260 mm). Values that
     // are not numbers with a unit (a material, a supplier) are listed as text.
+    // An old value taken from the change's oldSpec is marked user-given; one
+    // that disagrees with the record is listed beside it ("sealType.given").
     const inputs: Record<string, Measured> = {};
     const textInputs: Record<string, TextInput> = {};
-    const list = (name: string, v: unknown) => {
+    const list = (name: string, v: unknown, userGivenOld = false) => {
       if (v === undefined) return;
-      if (isMeasured(v)) inputs[name] = v;
-      else textInputs[name] = { value: typeof v === "string" ? v.trim() : JSON.stringify(v) };
+      const mark = userGivenOld ? { source: "USER" as const, ref: USER_GIVEN_REF } : {};
+      if (isMeasured(v)) inputs[name] = { ...v, ...mark };
+      else textInputs[name] = { value: typeof v === "string" ? v.trim() : JSON.stringify(v), ...mark };
     };
     for (const [k, v] of Object.entries(change.newSpec)) {
-      list(k, k in change.oldSpec ? change.oldSpec[k] : equipment.design[k]);
+      const old = oldValue(change, equipment, k);
+      list(k, old?.value, old?.from === "change");
       list(`${k}.new`, v);
     }
+    for (const c of conflicts) list(`${c.field}.given`, c.given, true);
 
     const arithmetic: string[] = [];
     const notes: string[] = [];
     let status: Status;
 
-    if (change.type === "temporary") {
+    if (conflicts.length > 0) {
+      // The change describes equipment the record does not: neither can be
+      // trusted as the design specification until one is corrected.
+      status = "NEEDS_DATA";
+      for (const c of conflicts) {
+        arithmetic.push(
+          `${c.field}: old value ${show(c.given)} in the change disagrees with ${show(c.record)} on the plant record`,
+        );
+      }
+      notes.push("Correct the old value in the change or the plant record, so both say what is installed now.");
+    } else if (change.type === "temporary") {
       status = "NEEDS_MOC";
       arithmetic.push(`${change.assetTag}: temporary change, so it is a change, not a replacement in kind.`);
       notes.push("C4 tracks the time limit of this temporary change.");
@@ -157,6 +212,9 @@ export const C1: Check = {
       status = "PASS";
       arithmetic.push(`${change.assetTag}: every design-relevant field matches the design specification.`);
       notes.push("Replacement in kind: no MOC review required by this check.");
+    }
+    for (const f of userGiven) {
+      notes.push(`${f}: old value ${show(oldValue(change, equipment, f)!.value)} is user-given (from the change), not on the plant record.`);
     }
     for (const d of admin) arithmetic.push(`${d.field}: ${show(d.old)} → ${show(d.new)}  (administrative, ignored)`);
     if (change.summary && /like[- ]for[- ]like|same as before|in kind/i.test(change.summary)) {

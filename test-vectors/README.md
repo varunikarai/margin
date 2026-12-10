@@ -10,12 +10,17 @@ its verifier before it is merged.
 
 | File | Check | Vectors |
 |---|---|---|
-| `c1-rik.json` | C1 replacement in kind | 7 |
+| `c1-rik.json` | C1 replacement in kind | 13 |
 | `c2-shutoff.json` | C2 pump shutoff pressure | 11 |
 | `c3-setpoints.json` | C3 setpoint ordering | 13 |
-| `c4-clock.json` | C4 temporary-change clock | 6 |
-| `c5-relief.json` | C5 relief basis | 9 |
+| `c4-clock.json` | C4 temporary-change clock | 13 |
+| `c5-relief.json` | C5 relief basis | 14 |
 | `c6-thermal.json` | C6 trapped-liquid thermal expansion | 10 |
+
+A vector whose input the check refuses outright (a negative flow, say)
+carries `"rejected": true` with `"status": "NEEDS_DATA"`: the check throws
+(the engine's `EngineInputError`, the verifier's `Rejected`), and the whole
+verdict shows NEEDS_DATA on that input. Messages are not compared.
 
 Count them again (the table is updated by hand when a vector is added):
 

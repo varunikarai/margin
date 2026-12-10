@@ -9,11 +9,11 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 
 | Check | Status | Author | Verifier |
 |---|---|---|---|
-| [C1 Replacement in kind](#c1) | written, engine done; verifier written, open G1 and G2 for the author ([verification](../verification/README.md)) | Aeshvarya | Varunika |
+| [C1 Replacement in kind](#c1) | written, engine done (C1-1.1.0), vectors c1-001..013; verifier written, open G1 and G2 for the author ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.1.1), vectors c2-001..011; verifier done and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | written, engine done (C3-1.2.0), vectors c3-001..013; verifier written, open G1 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
-| [C4 Temporary-change clock](#c4) | written, engine done (C4-1.1.0), vectors c4-001..006; verifier written and agrees ([verification](../verification/README.md)) | Aeshvarya | Varunika |
-| [C5 Relief basis](#c5) | written, engine done except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..009; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
+| [C4 Temporary-change clock](#c4) | written, engine done (C4-1.2.0 on top of C4-1.1.0), vectors c4-001..013; verifier written and agrees ([verification](../verification/README.md)); C4-1.2.0 time zone rules await Varunika's sign-off | Aeshvarya | Varunika |
+| [C5 Relief basis](#c5) | written, engine done (C5-1.0.1) except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..014; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.2.1), vectors c6-001..010; verifier written, open G1, G3, G4 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 
 ---
@@ -181,7 +181,17 @@ cites none.
 <a id="c1"></a>
 ## C1: Replacement in kind
 
-**Version:** C1-1.0.0 (draft, awaiting verifier sign-off)
+**Version:** C1-1.1.0 (draft, awaiting verifier sign-off)
+
+**Changes:** C1-1.1.0 (2026-12-08): the old value of a field is the plant
+record's whenever the record has the field. A change's `oldSpec` only fills a
+gap, and is shown as user-given; an `oldSpec` that disagrees with the record
+gives NEEDS_DATA. Field names are read as the record's and the change's own
+keys, so `constructor`, `toString` or `valueOf` are unknown fields like any
+other. Before, `oldSpec` outranked the record, so a stored change whose
+`oldSpec` repeated its `newSpec` read as a replacement in kind (a speed change
+3500 rpm against 2950 rpm on record gave PASS), and an inherited name read as
+a differing field (NEEDS_MOC) instead of a missing one (NEEDS_DATA).
 
 ### Question
 Is this change a *replacement in kind*, which process safety management lets
@@ -206,13 +216,20 @@ design specification.
 ### Verdict
 | Condition | Status |
 |---|---|
+| A design-relevant field in `newSpec` has an old value in `oldSpec` that differs from the plant record's | **NEEDS_DATA**, whatever the other rows say: the change describes equipment the record does not, so neither can stand as the design specification until one is corrected |
 | Change type is `temporary` | **NEEDS_MOC** (a temporary change is still a change; C4 tracks its clock) |
 | Any design-relevant field in `newSpec` differs from its old value | **NEEDS_MOC**, listing every differing field with old → new |
 | A design-relevant field in `newSpec` has no old value (not in `oldSpec`, not in the equipment's design data) | **NEEDS_DATA**: we cannot show it satisfies the design specification |
 | Every field in `newSpec` matches its old value, or differs only in administrative fields | **PASS**, reported as "replacement in kind" |
 
-Old values come from `oldSpec` first, then from the equipment's design data.
-Numbers compare after conversion to SI, equal within one part in 10⁹; text
+Old values come from the plant record (the equipment's design data) whenever
+it has the field. A value in the change's `oldSpec` is used only where the
+record has none, and the result shows it as user-given (source `USER`, with a
+note), since the person proposing the change wrote it. Only the record's and
+the change's own field names count: a name every object inherits
+(`constructor`, `toString`, `valueOf`) is not a field on record. Administrative
+fields are ignored here too: an `oldSpec` supplier that differs from the
+record's is not a disagreement. Numbers compare after conversion to SI, equal within one part in 10⁹; text
 compares exactly after trimming whitespace.
 
 ### What a NEEDS_MOC means
@@ -228,6 +245,11 @@ that review has to look at.
 | P-103 seal, same part number, new supplier only (administrative) | PASS, replacement in kind |
 | P-103 seal, new part number, no old part number on record | NEEDS_DATA |
 | V-201 temporary bypass | NEEDS_MOC |
+| P-101 seal type "single", no seal type on the record or in the change (c1-008) | NEEDS_DATA |
+| Same, with old seal type "single" given in the change (c1-009) | PASS; the old value is shown as user-given |
+| P-101 speed 2950 → 3500 rpm (c1-010) | NEEDS_MOC |
+| Same, with old speed 3500 rpm in the change, against 2950 rpm on the record (c1-011) | NEEDS_DATA: the change's old value disagrees with the record |
+| P-101 field named `constructor`, or `toString` and `valueOf` (c1-012, c1-013) | NEEDS_DATA: no old value on record |
 
 <a id="c3"></a>
 ## C3: Setpoint ordering
@@ -366,7 +388,9 @@ yet, and said so).
 <a id="c4"></a>
 ## C4: Temporary-change clock
 
-**Version:** C4-1.1.0 (draft, awaiting verifier sign-off)
+**Version:** C4-1.2.0 (draft, awaiting verifier sign-off). C4-1.1.0, the day-count
+change, merged first (PR 64); 1.2.0 is the time zone change below, built on it.
+From 1.2.0 the inputs also list the site UTC offset when one is set.
 
 ### Question
 Is a temporary change (a bypass, a temporary hose, a jumper on a trip) still
@@ -405,8 +429,42 @@ compares it with the evaluation time.
 | Otherwise | **PASS** |
 | `type` is `permanent` | check does not apply |
 
-Times are ISO 8601. An expiry given as a date only (`2026-12-10`) means the
-end of that day in the site's time zone (default UTC).
+Times are ISO 8601, extended format.
+
+### Time zones (C4-1.2.0, 2026-12-06)
+A date names no instant until it is placed in a time zone, and the server's
+own zone must never decide a verdict. Three rules, each failing closed:
+
+| Input | Read as |
+|---|---|
+| Evaluation time with an offset (`Z`, `+05:30`) | that instant |
+| Evaluation time with **no** offset (`2026-12-11T03:00`) | **NEEDS_DATA** from C4 called alone; `evaluate()` refuses it as input. It names no instant |
+| Expiry as a date only (`2026-12-10`) | the last millisecond of that day at the site's UTC offset |
+| Expiry time with no offset (`2026-12-10T10:00`) | that wall-clock time at the site's UTC offset |
+| Expiry with an offset | that instant; the site offset is not used |
+| No site offset set | the date-only and offset-less expiries above are read at **UTC+14:00**, the earliest a date ends anywhere |
+| A site offset C4 cannot read | **NEEDS_DATA** |
+
+The site's offset is `EngineConfig.siteUtcOffset`, written `±HH:MM` between
+`-12:00` and `+14:00` (India: `+05:30`). `-00:00` is refused: RFC 3339 uses it
+for "offset unknown". A site that changes its clocks for summer gives its
+summer offset, the larger one: in winter its days then end up to an hour
+early, never late. Zone names (`Asia/Kolkata`) are not accepted, so the
+engine and the verifier need no copy of the time zone database to agree.
+
+Why UTC+14:00 with no setting: the end of a day at UTC+14:00 comes before its
+end at any other offset, so a change can only block early, never pass late.
+The cost is real: a site at UTC ends a date-only expiry 14 hours early, and
+one at UTC-05:00 (New York) 19 hours early, until its offset is set.
+
+Two wrong PASSes this closes, both present in C4-1.0.0 and found in review:
+- **A clock with no offset.** JavaScript reads `2026-12-11T03:00` in the
+  server's time zone. On a server in India that is 21:30Z on Dec 10, so a
+  change approved until 2026-12-10 passed with "0 days left" at 03:00 on
+  Dec 11. The Forge app passes a `Date` and never hit this; a direct engine
+  caller could.
+- **A date-only end read in UTC whatever the site.** A change in India
+  "approved until 2026-12-10" passed until 05:29 IST on Dec 11.
 
 ### What the check reports (C4-1.1.0, 2026-12-05)
 The day counts in the wording are whole days: "N days left" is the time left
@@ -436,7 +494,16 @@ through `evaluate()` C4 always has a time.
 | V-201 bypass, expiry 2026-12-10 | 2026-12-05 | PASS, note: 5 days left |
 | V-201 bypass, expiry 2026-12-31 | 2026-12-05 | PASS |
 | V-201 bypass, no expiry | any | NEEDS_DATA |
-| V-201 bypass, expiry exactly now | 2026-12-10T23:59:59.999 (site tz) | BLOCK |
+| V-201 bypass, expiry exactly now, site +00:00 | 2026-12-10T23:59:59.999Z | BLOCK |
+| V-201 bypass, expiry 2026-12-10, site +05:30 | 2026-12-10T18:30Z (00:00 IST, Dec 11) | BLOCK, 1 day overdue (c4-007) |
+| same | 2026-12-10T18:29:59.998Z | PASS, 0 days left (c4-008) |
+| V-201 bypass, expiry 2026-12-10, no site offset | 2026-12-10T23:00Z (04:30 IST, Dec 11) | BLOCK (c4-009; C4-1.0.0 said PASS) |
+| same | 2026-12-10T09:59:59.998Z | PASS, 0 days left (c4-010) |
+| V-201 bypass, expiry 2026-12-10, site -05:00 | 2026-12-11T04:59:59.998Z | PASS, 0 days left (c4-011) |
+| V-201 bypass, expiry 2026-12-10, site +05:30 | `2026-12-11T03:00` (no offset) | NEEDS_DATA (c4-012) |
+| V-201 bypass, site offset `Asia/Kolkata` | any | NEEDS_DATA (c4-013) |
+
+c4-001 to c4-006 were written for a site at UTC and set `siteUtcOffset: "+00:00"`.
 
 ### Sources
 Labels: **READ**, the primary text was read on the date given. **DOI**, the
@@ -456,13 +523,23 @@ outside source. OSHA 3918 pages are its printed page numbers.
 | Management of change practice, including temporary changes | CCPS (2008), *Guidelines for the Management of Change for Process Safety*, Wiley, doi:10.1002/9780470924969 | DOI |
 | Temporary changes appear among MOC causes in accident records: 15 of the 149 MOC cause attributions in 630 cases, 1990 to 2015 | Piong et al. (2017), *Chemical Engineering Transactions* 56, 1363 to 1368. Attributions, not incidents; the authors call it preliminary | READ 2026-12-03 |
 | Warning window of 7 days | none | Own choice (site-configurable later) |
-| A date-only `expiry` means 23:59:59.999 that day in the site's time zone, UTC by default | none | Own choice (agreed by both authors) |
+| A date-only `expiry` means 23:59:59.999 that day in the site's time zone | none | Own choice (agreed by both authors) |
+| The site's time zone is a UTC offset (`siteUtcOffset`); with none set, UTC+14:00; an evaluation time with no offset is NEEDS_DATA | none; UTC+14:00 is the largest offset in use (Line Islands, Kiribati, in the IANA time zone database as `Pacific/Kiritimati`) | Own choice (C4-1.2.0, awaiting Varunika's sign-off) |
+| `-00:00` means "offset unknown" | IETF RFC 3339 §4.3 | NOT READ (convention named only) |
 | Times are ISO 8601, extended format (the RFC 3339 profile); other date formats are rejected | ISO 8601; IETF RFC 3339 | NOT READ (format named only) |
 
 <a id="c5"></a>
 ## C5: Relief basis
 
-**Version:** C5-1.0.0 (draft, awaiting verifier sign-off)
+**Version:** C5-1.0.1 (draft, awaiting verifier sign-off)
+
+**Changes:** C5-1.0.1 (2026-12-08): a negative pump flow at relieving
+pressure, or a PSV rated capacity of zero or less, is refused as input where
+C5 compares the two, as C2 and C6 refuse a value below absolute zero (PR 77).
+Before, a flow of −250 m³/h read as within a 200 m³/h valve, so a sign slip
+turned an undersized relief valve into "OK" (found by a probe on P-201A).
+Zero flow stays valid: a pump whose shutoff is below the relieving pressure
+delivers none. Output for every physical input is unchanged.
 
 ### Question
 After a change, can every downstream item still be overpressured by a
@@ -514,6 +591,7 @@ sized for one pump's blocked outlet says nothing about a different pump.
 | PSV set pressure above the item's MAWP (one valve, or the first of several); above 105 % of MAWP for an additional valve; above 110 % for a supplementary fire valve | **BLOCK**: set pressure above the code limit. Not applied yet: neither the engine nor the verifier checks this rule |
 | p_max at or above design pressure and `blocked outlet: <pump>` is not in the relief basis | **BLOCK**: new relief scenario, relief basis invalidated, relief review required |
 | Scenario covered, but the rated capacity or the pump flow at relieving pressure is missing | **NEEDS_DATA** |
+| Scenario covered, and the pump flow at relieving pressure is negative or the rated capacity is zero or less | **Refused as input** (NEEDS_DATA on that input for the whole verdict): no pump or valve has such a value. Zero flow is valid |
 | Scenario covered and pump flow at relieving pressure > PSV rated capacity | **BLOCK**: relief valve undersized for this scenario |
 | Scenario covered and capacity sufficient | **PASS** |
 | Missing design pressure or missing C2 result | **NEEDS_DATA** |
@@ -533,6 +611,11 @@ their calculation.
 | P-101 swap, but the basis lists `blocked outlet: P-101`, PSV rated 30 m³/h, pump flow at relieving pressure 22 m³/h | PASS |
 | Same, but pump flow 36 m³/h | BLOCK: undersized for this scenario |
 | Same, but no rated capacity on record | NEEDS_DATA |
+| P-201A impeller 330 mm, vendor shutoff head 230 m: p_max 22.31 barg ≥ E-201 design 20.0 barg; PSV-202 rated 200 m³/h covers `blocked outlet: P-201A`; flow 180 m³/h on record (c5-010) | PASS |
+| Same, flow 250 m³/h in the change (c5-011) | BLOCK: undersized |
+| Same, flow 0 m³/h in the change (c5-012) | PASS |
+| Same, flow −250 m³/h in the change (c5-013) | Refused as input |
+| Same, flow on record, PSV-202 rated 0 m³/h (c5-014) | Refused as input |
 
 ### Sources
 Labels as in [C4's sources](#c4): **READ**, **DOI**, **NOT READ** (named

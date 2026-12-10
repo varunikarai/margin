@@ -32,15 +32,26 @@ const temp = (expiry?: string): Change => ({
 });
 
 describe("parseExpiry", () => {
-  it("reads a date as the end of that day, UTC", () => {
-    expect(parseExpiry("2026-12-10").toISOString()).toBe("2026-12-10T23:59:59.999Z");
+  it("reads a date as the end of that day in the site's UTC offset", () => {
+    expect(parseExpiry("2026-12-10", "+00:00").toISOString()).toBe("2026-12-10T23:59:59.999Z");
+    expect(parseExpiry("2026-12-10", "+05:30").toISOString()).toBe("2026-12-10T18:29:59.999Z");
+    expect(parseExpiry("2026-12-10", "-05:00").toISOString()).toBe("2026-12-11T04:59:59.999Z");
+  });
+  it("with no site offset, ends a date at the earliest moment it ends anywhere (UTC+14:00)", () => {
+    expect(parseExpiry("2026-12-10").toISOString()).toBe("2026-12-10T09:59:59.999Z");
   });
   it("keeps a full timestamp", () => {
     expect(parseExpiry("2026-12-10T08:00:00+05:30").toISOString()).toBe("2026-12-10T02:30:00.000Z");
   });
-  it("reads a time with no offset as UTC, not the server's time zone", () => {
-    expect(parseExpiry("2026-12-10T10:00").toISOString()).toBe("2026-12-10T10:00:00.000Z");
-    expect(parseExpiry("2026-12-10 10:00:30").toISOString()).toBe("2026-12-10T10:00:30.000Z");
+  it("reads a time with no offset in the site's offset, never the server's time zone", () => {
+    expect(parseExpiry("2026-12-10T10:00", "+00:00").toISOString()).toBe("2026-12-10T10:00:00.000Z");
+    expect(parseExpiry("2026-12-10 10:00:30", "+00:00").toISOString()).toBe("2026-12-10T10:00:30.000Z");
+    expect(parseExpiry("2026-12-10T10:00", "+05:30").toISOString()).toBe("2026-12-10T04:30:00.000Z");
+    // No site offset: the earliest instant that wall-clock time occurs (UTC+14:00).
+    expect(parseExpiry("2026-12-10T10:00").toISOString()).toBe("2026-12-09T20:00:00.000Z");
+  });
+  it("an offset written in the expiry wins over the site offset", () => {
+    expect(parseExpiry("2026-12-10T08:00:00+05:30", "-05:00").toISOString()).toBe("2026-12-10T02:30:00.000Z");
   });
   it.each(["soon", "2026-13-01", "2026-02-30", "", "2026-02-30T10:00Z", "2026-12-10T25:00"])("rejects %j", (s) => {
     expect(() => parseExpiry(s)).toThrow(EngineInputError);
@@ -91,6 +102,61 @@ describe("C4", () => {
   });
 });
 
+describe("C4 time zones (C4-1.2.0)", () => {
+  const cfg = (now: string, siteUtcOffset?: string) => ({ ...DEFAULT_CONFIG, now, ...(siteUtcOffset !== undefined ? { siteUtcOffset } : {}) });
+  const run = (expiry: string, now: string, site?: string) => C4.run(temp(expiry), [], cfg(now, site));
+
+  // P1: JavaScript reads "2026-12-11T03:00" in the server's time zone. On a
+  // server in India that is 21:30Z on Dec 10, so a change that ended on
+  // Dec 10 passed. A time with no offset names no instant: refuse it.
+  it.each(["2026-12-11T03:00", "2026-12-11T03:00:00", "2026-12-11 03:00:00.000"])("is NEEDS_DATA for an evaluation time with no offset: %j", (now) => {
+    for (const site of [undefined, "+05:30", "+00:00"]) {
+      const r = run("2026-12-10", now, site);
+      expect(r.status).toBe("NEEDS_DATA");
+      expect(r.arithmetic.join(" ")).toMatch(/no UTC offset/);
+    }
+  });
+  it("evaluate() refuses an evaluation time with no offset, or not in ISO 8601", () => {
+    const p: Equipment[] = [{ tag: "V-201", kind: "vessel", design: {} }];
+    for (const now of ["2026-12-11T03:00", "Dec 11 2026 03:00", "12/11/2026"]) {
+      expect(() => evaluate(temp("2026-12-10"), p, { ...DEFAULT_CONFIG, now })).toThrow(EngineInputError);
+    }
+    expect(evaluate(temp("2026-12-10"), p, { ...DEFAULT_CONFIG, now: "2026-12-11T03:00+05:30" }).status).toBe("BLOCK");
+  });
+  it("refuses an evaluation time that is not ISO 8601 even with a zone in it", () => {
+    expect(() => run("2026-12-10", "Fri, 11 Dec 2026 03:00:00 GMT", "+00:00")).toThrow(EngineInputError);
+  });
+
+  // P2: "approved until 2026-12-10" at a site in India ends at 00:00 IST on Dec 11.
+  it("blocks at local midnight for a site at +05:30", () => {
+    expect(run("2026-12-10", "2026-12-10T18:30:00.000Z", "+05:30").status).toBe("BLOCK");
+    const before = run("2026-12-10", "2026-12-10T18:29:59.998Z", "+05:30");
+    expect(before.status).toBe("PASS");
+    expect(before.arithmetic.join(" ")).toContain("0 days left");
+  });
+  it("with no site offset, blocks a change in India that the UTC reading still passed at 04:30 IST", () => {
+    const r = run("2026-12-10", "2026-12-10T23:00:00.000Z");
+    expect(r.status).toBe("BLOCK");
+    expect(r.arithmetic.join(" ")).toMatch(/UTC\+14:00/);
+    expect(run("2026-12-10", "2026-12-10T09:59:59.998Z").status).toBe("PASS");
+    expect(run("2026-12-10", "2026-12-10T09:59:59.999Z").status).toBe("BLOCK");
+  });
+  it("names the site offset it used", () => {
+    expect(run("2026-12-31", "2026-12-05T00:00:00Z", "+05:30").arithmetic.join(" ")).toMatch(/site UTC offset \+05:30/);
+  });
+  it.each(["Asia/Kolkata", "IST", "+15:00", "-12:30", "+05:60", "5:30", "+0530", ""])("is NEEDS_DATA for a site offset it cannot read: %j", (site) => {
+    const r = run("2026-12-10", "2026-12-05T00:00:00Z", site);
+    expect(r.status).toBe("NEEDS_DATA");
+    expect(r.arithmetic.join(" ")).toMatch(/site UTC offset/);
+  });
+  it("an expiry with its own offset does not depend on the site offset", () => {
+    for (const site of [undefined, "+05:30", "-05:00"]) {
+      expect(run("2026-12-10T00:00:00Z", "2026-12-09T23:59:59.999Z", site).status).toBe("PASS");
+      expect(run("2026-12-10T00:00:00Z", "2026-12-10T00:00:00Z", site).status).toBe("BLOCK");
+    }
+  });
+});
+
 describe("C5", () => {
   it("matches only 'blocked outlet: <this pump>'", () => {
     expect(coversBlockedOutlet(["blocked outlet: P-101"], "P-101")).toBe(true);
@@ -132,6 +198,26 @@ describe("C5", () => {
     expect(r2.status).toBe("PASS");
     expect(r2.notes.join(" ")).toContain("design-record value");
   });
+
+  it("refuses a negative flow or a capacity of zero or less where it compares them, as input (C5-1.0.1)", () => {
+    const covered = (flow: number, cap = 30) =>
+      plant.map((e) => {
+        if (e.tag === "E-101") return { ...e, reliefBasis: { psvTag: "PSV-101", scenariosCovered: ["blocked outlet: P-101"] } };
+        if (e.tag === "PSV-101") return { ...e, design: { ...e.design, ratedCapacity: { value: cap, unit: "m3/h", source: "DATASHEET" as const } } };
+        if (e.tag === "P-101") return { ...e, design: { ...e.design, flowAtRelievingPressure: { value: flow, unit: "m3/h", source: "VENDOR" as const } } };
+        return e;
+      });
+    // On the record as well as in the change.
+    expect(() => C5.run(swap("P-101"), covered(-22), DEFAULT_CONFIG)).toThrow(EngineInputError);
+    expect(() => C5.run(swap("P-101"), covered(22, 0), DEFAULT_CONFIG)).toThrow(/PSV-101: rated capacity must be positive/);
+    expect(() => evaluate(swap("P-101"), covered(-22))).toThrow(/flow at relieving pressure cannot be negative/);
+    expect(C5.run(swap("P-101"), covered(0), DEFAULT_CONFIG).status).toBe("PASS");
+    // P-102's swap stays below E-102's design pressure: C5 never reads the flow, so it is not refused.
+    const p102 = plant.map((e) =>
+      e.tag === "P-102" ? { ...e, design: { ...e.design, flowAtRelievingPressure: { value: -5, unit: "m3/h", source: "VENDOR" as const } } } : e,
+    );
+    expect(C5.run(swap("P-102"), p102, DEFAULT_CONFIG).status).toBe("PASS");
+  });
 });
 
 describe("evaluate() on the demo plant with C4 and C5 registered", () => {
@@ -169,13 +255,27 @@ describe("inputs a reviewer needs to redo C1, C2, C4 and C5 (F5)", () => {
 
   it("C1 lists text fields, old and new, as text", () => {
     const c: Change = { ...swap("P-101", 240), oldSpec: { material: "CS" }, newSpec: { impellerDiameter: { value: 240, unit: "mm" }, material: " SS316 " } };
-    expect(result(c, "C1").textInputs).toEqual({ material: { value: "CS" }, "material.new": { value: "SS316" } });
+    expect(result(c, "C1").textInputs).toEqual({
+      material: { value: "CS", source: "USER", ref: "old value given in the change, not on the plant record" },
+      "material.new": { value: "SS316" },
+    });
   });
 
   it("C4 lists the expiry as entered, the instant it means and the evaluation time", () => {
     const c4 = run(temp("2026-12-01")).results.find((r) => r.checkId === "C4")!;
     expect(c4.textInputs).toEqual({
-      expiry: { value: "2026-12-01", source: "USER", ref: "read as 2026-12-01T23:59:59.999Z" },
+      // No site offset set: the date ends at UTC+14:00 (C4-1.2.0).
+      expiry: { value: "2026-12-01", source: "USER", ref: "read as 2026-12-01T09:59:59.999Z" },
+      now: { value: "2026-12-05T00:00:00.000Z", ref: "evaluation time" },
+    });
+  });
+
+  it("C4 lists the site UTC offset when one is set", () => {
+    const c4 = evaluate(temp("2026-12-01"), plant, { ...DEFAULT_CONFIG, siteUtcOffset: "+05:30" }, undefined, new Date("2026-12-05T00:00:00Z"))
+      .results.find((r) => r.checkId === "C4")!;
+    expect(c4.textInputs).toEqual({
+      expiry: { value: "2026-12-01", source: "USER", ref: "read as 2026-12-01T18:29:59.999Z" },
+      siteUtcOffset: { value: "+05:30", ref: "site UTC offset" },
       now: { value: "2026-12-05T00:00:00.000Z", ref: "evaluation time" },
     });
   });

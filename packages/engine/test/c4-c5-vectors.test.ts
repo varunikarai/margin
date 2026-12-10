@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { type Change, type Check, type EngineConfig, type Equipment, C3, C4, C5, C6 } from "../src/index.ts";
+import { type Change, type Check, type EngineConfig, type Equipment, C3, C4, C5, C6, EngineInputError } from "../src/index.ts";
 
 interface Vector {
   id: string;
@@ -9,7 +9,7 @@ interface Vector {
   config: EngineConfig;
   plant: Equipment[];
   change: Change;
-  expected: { status: string; estimate?: boolean; arithmeticContains?: string; notes?: number; outputs?: Record<string, { value: number; unit: string }> };
+  expected: { status: string; rejected?: boolean; estimate?: boolean; arithmeticContains?: string; notes?: number; outputs?: Record<string, { value: number; unit: string }> };
 }
 
 function load(name: string) {
@@ -26,6 +26,12 @@ function suite(title: string, file: string, check: Check) {
     for (const v of doc.vectors) {
       it(`${v.id}: ${v.description}`, () => {
         expect(check.appliesTo(v.change, v.plant)).toBe(true);
+        if (v.expected.rejected) {
+          // Refused as input: the whole verdict shows NEEDS_DATA on the input.
+          expect(v.expected.status).toBe("NEEDS_DATA");
+          expect(() => check.run(v.change, v.plant, v.config)).toThrow(EngineInputError);
+          return;
+        }
         const r = check.run(v.change, v.plant, v.config);
         expect(r.status).toBe(v.expected.status);
         if (v.expected.estimate !== undefined) expect(r.estimate).toBe(v.expected.estimate);

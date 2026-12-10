@@ -124,10 +124,10 @@ describe("clockRun", () => {
     expect(r.checked).toBe(2);
   });
 
-  it("uses C4's rule as it is: overdue from the end of the expiry day, UTC", () => {
+  it("uses C4's rule as it is: overdue from the end of the expiry day, UTC+14:00 with no site offset set", () => {
     const at = (iso: string) => clockRun("MOC", [{ issue: issue("MOC-5"), raw: overdue }], plant, new Date(iso)).overdue.length;
-    expect(at("2026-12-01T23:59:59.000Z")).toBe(0);
-    expect(at("2026-12-01T23:59:59.999Z")).toBe(1);
+    expect(at("2026-12-01T09:59:59.998Z")).toBe(0);
+    expect(at("2026-12-01T09:59:59.999Z")).toBe(1);
   });
 
   it("says which item the last run flagged", () => {

@@ -18,6 +18,7 @@ covering it. Per item:
     PSV set pressure above design pressure         -> BLOCK
     "blocked outlet: <pump>" not in the basis      -> BLOCK (basis invalidated)
     capacity or pump flow at relieving missing     -> NEEDS_DATA
+    negative pump flow, or capacity <= 0           -> Rejected (C5-1.0.1)
     pump flow above rated capacity                 -> BLOCK (undersized)
     otherwise                                      -> PASS
 
@@ -36,6 +37,12 @@ test reports any disagreement:
 - Pump flow at relieving pressure comes from the change first, then the
   pump's design data. Capacity and flow that are not both volumetric flows
   are NEEDS_DATA.
+
+C5-1.0.1 (2026-12-08), mirrored from the basis change in the same Claude
+session as the engine change: a negative pump flow at relieving pressure, or
+a rated capacity of zero or less, is refused as input where the two are
+compared (after the volumetric row), as C2 and C6 refuse a value below
+absolute zero. Zero flow stays valid (shutoff below the relieving pressure).
 """
 
 from __future__ import annotations
@@ -57,13 +64,13 @@ def _flow_si(field: dict) -> float | None:
         return None
     return ureg.Quantity(float(field["value"]), unit).to("m**3/s").magnitude
 
-FORMULA_VERSION = "C5-1.0.0"
+FORMULA_VERSION = "C5-1.0.1"
 AT_LIMIT_REL = 1e-9
 SEVERITY = {"PASS": 0, "NEEDS_MOC": 1, "NEEDS_DATA": 2, "BLOCK": 3}
 
 
 class Rejected(ValueError):
-    """Input the engine refuses as impossible (passed on from C2)."""
+    """Input the engine refuses as impossible (from C2, or C5's own flow and capacity)."""
 
 
 @dataclass(frozen=True)
@@ -123,6 +130,10 @@ def _item(plant: dict, tag: str, pump_tag: str, p_abs: float | None, flow: dict 
     q_cap, q_flow = _flow_si(cap), _flow_si(flow)
     if q_cap is None or q_flow is None:
         return ItemResult(tag, "NEEDS_DATA", "capacity and flow must be volumetric")
+    if q_flow < 0:
+        raise Rejected(f"{pump_tag}: flow at relieving pressure is negative")
+    if q_cap <= 0:
+        raise Rejected(f"{basis['psvTag']}: rated capacity is not positive")
     if q_flow > q_cap * (1 + AT_LIMIT_REL):
         return ItemResult(tag, "BLOCK", "undersized")
     return ItemResult(tag, "PASS", "capacity sufficient")

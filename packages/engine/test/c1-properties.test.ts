@@ -64,6 +64,49 @@ describe("C1 properties", () => {
     expect(r.status).toBe("PASS");
   });
 
+  it("the plant record outranks the change's oldSpec: an oldSpec equal to the new value cannot hide a difference", () => {
+    fc.assert(
+      fc.property(diameter, fc.double({ min: 1e-6, max: 0.5, noNaN: true }), (d, rel) => {
+        const next = mm(d * (1 + rel));
+        const r = run(change({ impellerDiameter: next }, { oldSpec: { impellerDiameter: next } }), pump({ impellerDiameter: mm(d) }));
+        expect(r.status).toBe("NEEDS_DATA");
+        expect(r.arithmetic[0]).toMatch(/^impellerDiameter: old value .* in the change disagrees with .* on the plant record$/);
+      }),
+    );
+  });
+
+  it("an oldSpec that agrees with the record changes nothing", () => {
+    fc.assert(
+      fc.property(diameter, (d) => {
+        const p = pump({ impellerDiameter: mm(d) });
+        const agreeing = run(change({ impellerDiameter: mm(d) }, { oldSpec: { impellerDiameter: { value: d / 1000, unit: "m", source: "USER" as const } } }), p);
+        expect(agreeing.status).toBe("PASS");
+        expect(agreeing.inputs["impellerDiameter"]!.source).toBe("VENDOR");
+      }),
+    );
+  });
+
+  it("a disagreeing oldSpec gives NEEDS_DATA even on a temporary change", () => {
+    const r = run(change({ speed: { value: 3500, unit: "rpm" } }, { type: "temporary", oldSpec: { speed: { value: 3500, unit: "rpm" } } }), pump({ speed: { value: 2950, unit: "rpm", source: "VENDOR" } }));
+    expect(r.status).toBe("NEEDS_DATA");
+  });
+
+  it("an oldSpec only fills a gap in the record, and is shown as user-given", () => {
+    const r = run(change({ sealType: "single" }, { oldSpec: { sealType: "single" } }), pump({}));
+    expect(r.status).toBe("PASS");
+    expect(r.textInputs!["sealType"]).toEqual({ value: "single", source: "USER", ref: "old value given in the change, not on the plant record" });
+    expect(r.notes).toContain('sealType: old value "single" is user-given (from the change), not on the plant record.');
+  });
+
+  it("inherited names (constructor, toString, valueOf, …) are unknown fields like any other", () => {
+    for (const name of ["constructor", "toString", "valueOf", "hasOwnProperty", "isPrototypeOf"]) {
+      const r = run(change({ [name]: "single" }), pump({}));
+      expect(r.status, name).toBe("NEEDS_DATA");
+      expect(r.arithmetic, name).toEqual([`${name}: new value "single", no old value on record`]);
+      expect(r.textInputs, name).toEqual({ [`${name}.new`]: { value: "single" } });
+    }
+  });
+
   it("the same length in different units compares equal; different dimensions never do", () => {
     expect(sameValue({ value: 0.24, unit: "m" }, { value: 240, unit: "mm" })).toBe(true);
     expect(sameValue({ value: 10, unit: "barg" }, { value: 10, unit: "m" })).toBe(false);
