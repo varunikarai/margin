@@ -127,7 +127,7 @@
       "inputs": [
         { "field": "change.type", "value": "temporary", "source": "CSB-BP-2007", "where": "p.126", "label": "PUBLISHED", "note": "MOC form completed 2004-09-27; the trailer 'would be temporarily sited'." },
         { "field": "change.expiry", "value": "2005-04-30", "source": "CSB-BP-2007", "where": "p.126", "label": "PUBLISHED", "note": "'the intention was to remove it when the project was completed at the end of April 2005'. Entered as the last day of April; C4 reads a date as the end of that day." },
-        { "field": "config.now", "value": "2005-03-23", "source": "CSB-BP-2007", "where": "p.17 (1:20 p.m.)", "label": "PUBLISHED", "note": "The explosion date. C4 gives 38 days left at any hour of that day." }
+        { "field": "config.now", "value": "2005-03-23 1:20 p.m. = 2005-03-23T19:20Z", "source": "CSB-BP-2007", "where": "p.17", "label": "PUBLISHED", "note": "The explosion time, converted at US Central Standard Time (UTC-06:00; daylight time began on 2005-04-03). The site offset is not set, so C4-1.2.0 reads the date-only expiry at its earliest time zone (UTC+14:00): 37 days left. Set to Central time it would be 38. C4 passes at every hour of the day either way." }
       ],
       "notPublished": [
         { "field": "A plant item for the trailer", "why": "The engine's equipment kinds are process items (pump, exchanger, vessel, psv, transmitter, line). A trailer is none of them, so it is not entered and C1 has no asset to compare. Facility siting is outside C1 to C6." }
@@ -142,9 +142,10 @@
         "newSpec": { "siting": "double-wide mobile office trailer between the ISOM and NDU units" },
         "expiry": "2005-04-30"
       },
-      "config": { "g": { "value": 9.81, "unit": "m/s2", "source": "CONSTANT" }, "estimateBand": 0.1, "now": "2005-03-23T00:00:00.000Z" },
-      "expected": { "status": "PASS", "checks": { "C4": "PASS" }, "c4DaysLeft": 38 },
-      "reading": "A miss, reported as one. C4 finds the temporary change inside its approved period (38 days left) and passes it. What went wrong is outside C1 to C6: the trailer was occupied from November 2004 before the MOC was approved, with two PHA action items still open, the siting analysis was never done, and nine more trailers were sited with no MOC at all (p.126 to 127). Margin checks only what is entered, and has no model for building siting.",
+      "config": { "g": { "value": 9.81, "unit": "m/s2", "source": "CONSTANT" }, "estimateBand": 0.1, "now": "2005-03-23T19:20:00.000Z" },
+      "configNote": "No siteUtcOffset: the engine's default reading of a date-only expiry is used, as it would be on a fresh install.",
+      "expected": { "status": "PASS", "checks": { "C4": "PASS" }, "c4DaysLeft": 37 },
+      "reading": "A miss, reported as one. C4 finds the temporary change inside its approved period (37 days left at the time of the explosion) and passes it. What went wrong is outside C1 to C6: the trailer was occupied from November 2004 before the MOC was approved, with two PHA action items still open, the siting analysis was never done, and nine more trailers were sited with no MOC at all (p.126 to 127). Margin checks only what is entered, and has no model for building siting.",
       "whatTheRecordSays": "Occupied since November 2004; the unit superintendent never approved the MOC (p.127)."
     },
     {

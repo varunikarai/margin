@@ -9,7 +9,7 @@ investigation reports print.
 - Verifier test: [`verification/test_real_case_replay.py`](../verification/test_real_case_replay.py)
 
 Labels: **MEASURED** = produced by running the engine or verifier on the
-fixture (2026-12-10, `main` 4cc77d4 plus this change). **CALCULATED** =
+fixture (2026-12-10, `main` 60ac48a plus this change: C1-1.1.0, C2-1.1.1, C3-1.2.0, C4-1.2.0, C5-1.0.1, C6-1.2.1). **CALCULATED** =
 arithmetic on published numbers, shown in full. **PUBLISHED** = printed in
 the report cited.
 
@@ -27,7 +27,7 @@ the report cited.
 4. **Bounds.** Where the report gives a bound ("at least 124 psig", "34 inches
    outside diameter"), the bound is entered, and a test runs the other values
    the report allows to show the verdict does not change.
-5. **Conversions** the engine needs (°F to °C) are exact and shown.
+5. **Conversions** the engine needs (°F to °C, local time to UTC) are exact and shown.
 6. **Run** each case through `evaluate()` and through the independent Python
    verifiers. Both must give the verdicts the fixture records.
 7. **No engine change.** Where a case shows something a check does not do,
@@ -41,7 +41,7 @@ the report cited.
 | | | C6 | **NEEDS_DATA** | The section can now be closed in with liquid in it. Pressure (124 psig), temperatures (77 → 187 °F) and limit (MAWP 300 psig) are published; the liquid's β and κ are not | CSB 2016 p.14 fn 22, p.41, App. B p.67, p.69 |
 | | | overall | **NEEDS_DATA** | The approval gate refuses NEEDS_DATA: the change could not be approved until β and κ, or thermal relief, were recorded | |
 | R2 BP Texas City (2005) | 1997: F-20 blowdown drum and stack replaced, recorded as "replacement-in-kind" | C1 | **NEEDS_MOC** | Stack inside diameter 36 in → below 34 in: the specification differs, whatever the label says | CSB 2007 p.253, p.332 |
-| R3 BP Texas City (2005) | 2004-09-27: temporary trailer sited between ISOM and NDU, removal end of April 2005 | C4 | **PASS** (a miss) | 38 days left on 2005-03-23. The failure (occupied before approval, siting analysis not done, nine trailers with no MOC) is outside C1 to C6 | CSB 2007 p.17, p.126 to 127 |
+| R3 BP Texas City (2005) | 2004-09-27: temporary trailer sited between ISOM and NDU, removal end of April 2005 | C4 | **PASS** (a miss) | 37 days left at 1:20 p.m. on 2005-03-23 (38 if the site's Central time offset is set; PASS at every hour either way). The failure (occupied before approval, siting analysis not done, nine trailers with no MOC) is outside C1 to C6 | CSB 2007 p.17, p.126 to 127 |
 | R4 Flixborough (1974) | Reactor No. 5 removed; Reactors 4 and 6 joined by a 20 inch dog-leg pipe between 28 inch stubs | C1 | **NEEDS_MOC** | Connection diameter 28 in → at most 20 in: not a replacement in kind | Court of Inquiry 1975 paras 41, 61, 62 |
 
 **Counts (MEASURED):**

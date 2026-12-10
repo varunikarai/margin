@@ -73,17 +73,30 @@ describe("real-case replay: the reasons behind each verdict", () => {
     }
   });
 
-  it("R3 Texas City trailer: C4 passes it with 38 days left on the day of the explosion (a miss)", () => {
+  it("R3 Texas City trailer: C4 passes it, 37 days left at the time of the explosion (a miss)", () => {
     const c4 = run(byId("R3-texas-city-2004-temporary-trailer")).results.find((r) => r.checkId === "C4")!;
     expect(c4.outputs["daysLeft"]).toEqual({ value: byId("R3-texas-city-2004-temporary-trailer").expected.c4DaysLeft, unit: "d" });
   });
 
-  it("R3 Texas City trailer: 38 days left at any hour of 2005-03-23", () => {
+  it("R3 Texas City trailer: PASS at any hour of 2005-03-23, with or without the site's offset", () => {
     const c = byId("R3-texas-city-2004-temporary-trailer");
     for (const t of ["2005-03-23T00:00:00Z", "2005-03-23T19:20:00Z", "2005-03-23T23:59:59Z"]) {
-      const c4 = evaluate(c.change, c.plant, { ...c.config, now: t }).results.find((r) => r.checkId === "C4")!;
-      expect(c4.outputs["daysLeft"]?.value).toBe(38);
+      for (const siteUtcOffset of [undefined, "-06:00", "-05:00"]) {
+        const config = { ...c.config, now: t, ...(siteUtcOffset ? { siteUtcOffset } : {}) };
+        const c4 = evaluate(c.change, c.plant, config).results.find((r) => r.checkId === "C4")!;
+        expect(c4.status).toBe("PASS");
+        expect([37, 38, 39]).toContain(c4.outputs["daysLeft"]?.value);
+      }
     }
+  });
+
+  it("R3 Texas City trailer: at the published instant, 37 days with no site offset and 38 at Central time", () => {
+    const c = byId("R3-texas-city-2004-temporary-trailer");
+    const days = (siteUtcOffset?: string) =>
+      evaluate(c.change, c.plant, { ...c.config, ...(siteUtcOffset ? { siteUtcOffset } : {}) }).results.find((r) => r.checkId === "C4")!
+        .outputs["daysLeft"]?.value;
+    expect(days()).toBe(37);
+    expect(days("-05:00")).toBe(38);
   });
 
   it("R4 Flixborough: the verdict holds for every bypass diameter the report allows (at most 20 in)", () => {
