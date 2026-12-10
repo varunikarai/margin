@@ -45,9 +45,9 @@ describe("the Approve refusal flag", () => {
 describe("the Close refusal flag for a temporary change past its end", () => {
   it("opens with how long it is overdue and the two ways on, then the clock's arithmetic", () => {
     const d = closeGate(checkRaw("MOC-17", demo("change-5"), plant, new Date("2026-12-05T10:00:00Z")));
-    expect(first(d.message)).toBe(
+    expect(first(d.message ?? "")).toBe(
       'Refused by Margin: this temporary change is 4 days past its approved end, so it cannot simply be closed. Choose "Close: temporary change removed" once it is out, or "Extend: new review".',
     );
-    expect(d.message.split("\n")[2]).toMatch(/^Margin: C4 BLOCK\. E-101: expiry 2026-12-01T23:59:59\.999Z/);
+    expect((d.message ?? "").split("\n")[2]).toMatch(/^Margin: C4 BLOCK\. E-101: expiry 2026-12-01T23:59:59\.999Z/);
   });
 });

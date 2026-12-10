@@ -204,7 +204,7 @@ describe("closeGate (the real engine, fixed clock)", () => {
   it("refuses to close a temporary change past its end, and names both decisions", () => {
     const d = closeGate(checkRaw("MOC-7", temporary, loadPlant(), new Date("2026-12-05T10:00:00Z")));
     expect(d.allowed).toBe(false);
-    expect(d.message).toMatch(/^Margin: C4 BLOCK\. E-101: .*4 days overdue\./);
+    expect(d.message).toMatch(/^Margin: C4 BLOCK\. E-101: .*4 days overdue\./m);
     expect(d.message).toContain('"Close: temporary change removed"');
     expect(d.message).toContain('"Extend: new review"');
   });

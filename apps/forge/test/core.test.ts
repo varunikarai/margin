@@ -125,7 +125,7 @@ describe("refusalMessage", () => {
 
   it("carries the verdict, the failing checks' arithmetic and the engine version", () => {
     const msg = refusalMessage(assess(parseChange("MOC-3", demo("change-1")), plant));
-    expect(msg.startsWith("Margin: BLOCK. P-101: C2 10.80 barg ≥ E-101 design pressure 10.00 barg.")).toBe(true);
+    expect(msg).toContain("\n\nMargin: BLOCK. P-101: C2 10.80 barg ≥ E-101 design pressure 10.00 barg.\n");
     expect(msg).toContain("p_max = 1.5000 barg + 9.2968 bar = 10.7968 barg");
     expect(msg).toContain("C2 BLOCK (estimate):");
     expect(msg).toMatch(/Engine \d+\.\d+\.\d+/);
