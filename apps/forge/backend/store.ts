@@ -19,6 +19,7 @@
 
 import { kvs, Sort } from "@forge/kvs";
 import type { Equipment } from "@margin/engine";
+import { gunzipSync, gzipSync } from "node:zlib";
 import { getJson, hasKey, listKeys, putJson } from "./appStore.ts";
 import type { VerdictRecord } from "./core/history.ts";
 import type { Stopwatch } from "./timing.ts";
@@ -46,17 +47,48 @@ export async function saveRecord(rec: VerdictRecord, plant: Equipment[]): Promis
   await putJson(runKey(rec), rec);
 }
 
-/** The newest records for a work item, newest first. */
+/**
+ * The newest records for a work item, newest first.
+ *
+ * A stored run is never rewritten (its key carries its time and id, and only
+ * the app writes it), and nothing writes the older Forge storage any more. So
+ * this installation keeps a copy of both in Forge storage (see HistoryCache)
+ * and reads from the shared store only the runs it has not seen. The key
+ * listing is still read every time: it alone says which runs exist, so a run
+ * the copy holds but the store no longer lists is left out, as before.
+ */
 export async function listRecords(issueKey: string, limit = 50, sw?: Stopwatch): Promise<VerdictRecord[]> {
   const time = <T>(label: string, p: Promise<T>) => (sw ? sw.time(label, p) : p);
-  const keys = (await time("keys", listKeys(runPrefix(issueKey)))).sort().reverse().slice(0, limit);
-  const [shared, legacy] = await Promise.all([
-    time("records", Promise.all(keys.map((k) => getJson<VerdictRecord>(k)))),
-    time("legacy", legacyRecords(issueKey, limit)),
+  // The listing, the cached copy and (when the copy has none) the older storage, all at once.
+  const cacheP = limit <= CACHE_LIMIT ? time("cache", readCache(issueKey)) : Promise.resolve(undefined);
+  const legacyP = cacheP.then((c) =>
+    c ? c.legacy.slice(0, limit) : time("legacy", legacyRecords(issueKey, limit <= CACHE_LIMIT ? CACHE_LIMIT : limit)),
+  );
+  const [listed, cache] = await Promise.all([time("keys", listKeys(runPrefix(issueKey))), cacheP]);
+  const sorted = listed.sort().reverse();
+  const newest = sorted.slice(0, CACHE_LIMIT);
+  const keys = sorted.slice(0, limit);
+  const missing = keys.filter((k) => !cache?.runs[k]);
+  const [fetched, legacyAll] = await Promise.all([
+    time("records", Promise.all(missing.map((k) => getJson<VerdictRecord>(k)))),
+    legacyP,
   ]);
+  const got = new Map(missing.map((k, i) => [k, fetched[i]]));
+  const shared = keys.map((k) => cache?.runs[k] ?? got.get(k));
+  const legacy = legacyAll.slice(0, limit);
   const byId = new Map<string, VerdictRecord>();
   for (const r of [...shared, ...legacy]) if (r && !byId.has(r.id)) byId.set(r.id, r);
-  return [...byId.values()].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).slice(0, limit);
+  const out = [...byId.values()].sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)).slice(0, limit);
+
+  if (limit <= CACHE_LIMIT && (!cache || fetched.some(Boolean))) {
+    const runs: Record<string, VerdictRecord> = {};
+    for (const k of newest) {
+      const r = cache?.runs[k] ?? got.get(k);
+      if (r) runs[k] = r;
+    }
+    await time("cache-write", writeCache(issueKey, { runs, legacy: legacyAll }));
+  }
+  return out;
 }
 
 /** One record by id; give the work item to look only among its runs. */
@@ -92,6 +124,49 @@ export async function savePackageRef(issueKey: string, ref: PackageRef): Promise
 
 export async function getPackageRef(issueKey: string): Promise<PackageRef | undefined> {
   return (await getJson<PackageRef>(`${PACKAGE}${issueKey}`)) ?? (await kvs.get<PackageRef>(`package:${issueKey}`));
+}
+
+// This installation's copy of a work item's history, in Forge storage.
+
+/** How many of an item's newest runs the copy holds; every caller reads at most this many. */
+const CACHE_LIMIT = 50;
+const CACHE_PREFIX = "history-cache:";
+/** Forge storage takes values up to 240 KiB; a copy bigger than this is not kept. */
+const MAX_CACHE_BYTES = 200_000;
+/** Bump when the shape changes, so an older copy is ignored rather than misread. */
+const CACHE_VERSION = 1;
+
+/**
+ * Copies of runs already read from the shared store, by their key, and of the
+ * item's runs in the older Forge storage (its newest CACHE_LIMIT). Both are
+ * fixed once written, so a copy is never out of date, only short of runs
+ * recorded since; those are read and added.
+ */
+interface HistoryCache {
+  runs: Record<string, VerdictRecord>;
+  legacy: VerdictRecord[];
+}
+
+async function readCache(issueKey: string): Promise<HistoryCache | undefined> {
+  try {
+    const stored = await kvs.get<{ v: number; z: string }>(`${CACHE_PREFIX}${issueKey}`);
+    if (!stored || stored.v !== CACHE_VERSION || typeof stored.z !== "string") return undefined;
+    return JSON.parse(gunzipSync(Buffer.from(stored.z, "base64")).toString("utf8")) as HistoryCache;
+  } catch (err) {
+    // Only slower: the history is read from the store as before.
+    console.error(`history ${issueKey}: could not read the cached copy: ${err instanceof Error ? err.message : String(err)}`);
+    return undefined;
+  }
+}
+
+async function writeCache(issueKey: string, cache: HistoryCache): Promise<void> {
+  try {
+    const z = gzipSync(JSON.stringify(cache)).toString("base64");
+    if (z.length > MAX_CACHE_BYTES) return;
+    await kvs.set(`${CACHE_PREFIX}${issueKey}`, { v: CACHE_VERSION, z });
+  } catch (err) {
+    console.error(`history ${issueKey}: could not keep a cached copy: ${err instanceof Error ? err.message : String(err)}`);
+  }
 }
 
 // Runs recorded in Forge storage before the shared store: read only.
