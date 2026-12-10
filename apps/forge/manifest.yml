@@ -328,6 +328,14 @@ app:
     memoryMB: 256
     architecture: arm64
   id: ari:cloud:ecosystem::app/36fdee43-6895-4bb2-a518-7bd076fcc4b7
+  rovo:
+    tag: margin
+    description: Checks plant changes against recorded design limits with a deterministic engine.
+    keywords:
+      - plant-change
+      - moc
+      - design-limit
+      - process-safety
   storage:
     entities:
       - name: verdict

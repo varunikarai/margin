@@ -1,5 +1,5 @@
 """C5 properties on random relief arrangements (Hypothesis), straight from the
-basis rules in docs/ENGINEERING-BASIS.md (C5-1.0.0).
+basis rules in docs/ENGINEERING-BASIS.md (C5-1.0.1).
 
 Every case is a pump change with a vendor shutoff head for the new impeller,
 so p_max = p_s,max + rho_max * g * H0 is known here exactly and is never an
@@ -11,7 +11,9 @@ from __future__ import annotations
 
 from hypothesis import assume, given, strategies as st
 
-from c5 import SEVERITY, covers_blocked_outlet, verify
+import pytest
+
+from c5 import SEVERITY, Rejected, covers_blocked_outlet, verify
 
 G = 9.81
 PUMP = "P-1"
@@ -189,3 +191,40 @@ def test_the_scenario_matches_ignoring_case_and_whitespace(a, b, c, upper):
     assert covers_blocked_outlet([words.upper() if upper else words], PUMP)
     assert not covers_blocked_outlet(["blocked outlet"], PUMP)
     assert not covers_blocked_outlet(["blocked outlet: P-2"], PUMP)
+
+
+# Non-positive flow and capacity (C5-1.0.1) -----------------------------------
+
+COVERING = items(design_known=True, relief=True, covered=True, dp_ratio=BELOW, set_ratio=BELOW, cap=st.floats(5, 80))
+
+
+@given(pump=PUMPS, it=COVERING, flow=st.floats(-1000, -1e-6))
+def test_a_negative_pump_flow_is_refused_where_it_is_compared(pump, it, flow):
+    with pytest.raises(Rejected):
+        verify(case(pump, [it], flow))
+
+
+@given(pump=PUMPS, it=COVERING)
+def test_zero_pump_flow_is_valid_and_within_any_positive_capacity(pump, it):
+    assert verify(case(pump, [it], 0.0)).status == "PASS"
+
+
+@given(pump=PUMPS, it=COVERING, cap=st.one_of(st.just(0.0), st.floats(-500, -1e-6)), flow=st.floats(0, 80))
+def test_a_rated_capacity_of_zero_or_less_is_refused(pump, it, cap, flow):
+    with pytest.raises(Rejected):
+        verify(case(pump, [dict(it, cap=cap)], flow))
+
+
+@given(pump=PUMPS, it=items(design_known=True, dp_ratio=ABOVE), flow=st.floats(-1000, -1e-6), cap=st.floats(-500, 0))
+def test_values_c5_never_compares_are_not_refused(pump, it, flow, cap):
+    # Protection by design: C5 never reads capacity or flow for this item.
+    assert verify(case(pump, [dict(it, cap=cap)], flow)).status == "PASS"
+
+
+@given(pump=PUMPS, it=COVERING, flow=st.floats(-1000, -1e-6))
+def test_the_sign_slip_that_used_to_pass_an_undersized_valve_is_refused(pump, it, flow):
+    # The same magnitude, positive, is above the capacity: an undersized valve.
+    assume(abs(flow) > it["cap"] * 1.001)
+    assert verify(case(pump, [it], abs(flow))).status == "BLOCK"
+    with pytest.raises(Rejected):
+        verify(case(pump, [it], flow))

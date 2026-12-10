@@ -21,6 +21,9 @@ def test_file_shape(path):
     assert len(ids) == len(set(ids)), "duplicate vector ids"
     for v in doc["vectors"]:
         assert v["expected"]["status"] in STATUSES
+        if "rejected" in v["expected"]:
+            # Input the check refuses outright; the verdict shows it as NEEDS_DATA.
+            assert v["expected"]["rejected"] is True and v["expected"]["status"] == "NEEDS_DATA"
         assert {"plant", "change", "config", "expected"} <= v.keys()
         for out in v["expected"].get("outputs", {}).values():
             assert isinstance(out["value"], (int, float)) and isinstance(out["unit"], str)

@@ -21,6 +21,7 @@ import ForgeReconciler, {
 import { invoke } from "@forge/bridge";
 import { plainError, utc } from "./look";
 import { Failure, Loading } from "./parts";
+import { splitValueHint } from "./registerHints";
 
 interface RegisterError {
   line: number;
@@ -259,22 +260,25 @@ function Register() {
       {/* Uncontrolled (defaultValue): a controlled UI Kit field round-trips every keystroke through the bridge and drops characters when typing fast. */}
       <Label labelFor="register-csv">Register as CSV, one row per value, comma-separated</Label>
       <TextArea id="register-csv" name="csv" placeholder="tag,kind,name,field,value,unit,source,ref" defaultValue="" onChange={(e) => setCsv(e.target.value)} />
-      <ButtonGroup>
-        <LoadingButton appearance="primary" isLoading={busy === "check"} isDisabled={!csv.trim()} onClick={check}>
-          Check
-        </LoadingButton>
-        <LoadingButton
-          appearance="warning"
-          isLoading={busy === "import"}
-          isDisabled={!ready || !result?.canImport}
-          onClick={doImport}
-        >
-          Import
-        </LoadingButton>
-        <LoadingButton isLoading={busy === "export"} onClick={doExport}>
-          Show the register in use as CSV
-        </LoadingButton>
-      </ButtonGroup>
+      {/* In an Inline so each button keeps its own width, as in the panel. */}
+      <Inline>
+        <ButtonGroup>
+          <LoadingButton appearance="primary" isLoading={busy === "check"} isDisabled={!csv.trim()} onClick={check}>
+            Check
+          </LoadingButton>
+          <LoadingButton
+            appearance="warning"
+            isLoading={busy === "import"}
+            isDisabled={!ready || !result?.canImport}
+            onClick={doImport}
+          >
+            Import
+          </LoadingButton>
+          <LoadingButton isLoading={busy === "export"} onClick={doExport}>
+            Show the register in use as CSV
+          </LoadingButton>
+        </ButtonGroup>
+      </Inline>
       {exported && <CodeBlock language="text" text={exported} />}
       {exported && (
         <Inline>
@@ -304,6 +308,7 @@ function Register() {
               <ListItem key={i}>{`Line ${e.line}: ${e.message}`}</ListItem>
             ))}
           </List>
+          {splitValueHint(result.errors) ? <Text>{splitValueHint(result.errors)}</Text> : null}
         </SectionMessage>
       )}
       {ready && result.suspect && result.suspect.length > 0 && (

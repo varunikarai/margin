@@ -13,7 +13,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.1.1), vectors c2-001..011; verifier done and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | written, engine done (C3-1.2.0), vectors c3-001..013; verifier written, open G1 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C4 Temporary-change clock](#c4) | written, engine done (C4-1.1.0), vectors c4-001..006; verifier written and agrees ([verification](../verification/README.md)) | Aeshvarya | Varunika |
-| [C5 Relief basis](#c5) | written, engine done except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..009; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
+| [C5 Relief basis](#c5) | written, engine done (C5-1.0.1) except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..014; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.2.1), vectors c6-001..010; verifier written, open G1, G3, G4 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 
 ---
@@ -462,7 +462,15 @@ outside source. OSHA 3918 pages are its printed page numbers.
 <a id="c5"></a>
 ## C5: Relief basis
 
-**Version:** C5-1.0.0 (draft, awaiting verifier sign-off)
+**Version:** C5-1.0.1 (draft, awaiting verifier sign-off)
+
+**Changes:** C5-1.0.1 (2026-12-08): a negative pump flow at relieving
+pressure, or a PSV rated capacity of zero or less, is refused as input where
+C5 compares the two, as C2 and C6 refuse a value below absolute zero (PR 77).
+Before, a flow of −250 m³/h read as within a 200 m³/h valve, so a sign slip
+turned an undersized relief valve into "OK" (found by a probe on P-201A).
+Zero flow stays valid: a pump whose shutoff is below the relieving pressure
+delivers none. Output for every physical input is unchanged.
 
 ### Question
 After a change, can every downstream item still be overpressured by a
@@ -514,6 +522,7 @@ sized for one pump's blocked outlet says nothing about a different pump.
 | PSV set pressure above the item's MAWP (one valve, or the first of several); above 105 % of MAWP for an additional valve; above 110 % for a supplementary fire valve | **BLOCK**: set pressure above the code limit. Not applied yet: neither the engine nor the verifier checks this rule |
 | p_max at or above design pressure and `blocked outlet: <pump>` is not in the relief basis | **BLOCK**: new relief scenario, relief basis invalidated, relief review required |
 | Scenario covered, but the rated capacity or the pump flow at relieving pressure is missing | **NEEDS_DATA** |
+| Scenario covered, and the pump flow at relieving pressure is negative or the rated capacity is zero or less | **Refused as input** (NEEDS_DATA on that input for the whole verdict): no pump or valve has such a value. Zero flow is valid |
 | Scenario covered and pump flow at relieving pressure > PSV rated capacity | **BLOCK**: relief valve undersized for this scenario |
 | Scenario covered and capacity sufficient | **PASS** |
 | Missing design pressure or missing C2 result | **NEEDS_DATA** |
@@ -533,6 +542,11 @@ their calculation.
 | P-101 swap, but the basis lists `blocked outlet: P-101`, PSV rated 30 m³/h, pump flow at relieving pressure 22 m³/h | PASS |
 | Same, but pump flow 36 m³/h | BLOCK: undersized for this scenario |
 | Same, but no rated capacity on record | NEEDS_DATA |
+| P-201A impeller 330 mm, vendor shutoff head 230 m: p_max 22.31 barg ≥ E-201 design 20.0 barg; PSV-202 rated 200 m³/h covers `blocked outlet: P-201A`; flow 180 m³/h on record (c5-010) | PASS |
+| Same, flow 250 m³/h in the change (c5-011) | BLOCK: undersized |
+| Same, flow 0 m³/h in the change (c5-012) | PASS |
+| Same, flow −250 m³/h in the change (c5-013) | Refused as input |
+| Same, flow on record, PSV-202 rated 0 m³/h (c5-014) | Refused as input |
 
 ### Sources
 Labels as in [C4's sources](#c4): **READ**, **DOI**, **NOT READ** (named

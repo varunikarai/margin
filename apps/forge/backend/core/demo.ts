@@ -1,8 +1,9 @@
 /**
- * The demo changes seeded on install: six realistic requests on the demo
+ * The demo changes seeded on install: seven realistic requests on the demo
  * plant, each landing on a different outcome, so a reviewer sees the engine
  * decide rather than one scripted path. P-101 feeds E-101 (design 10.0 barg),
- * P-102 feeds E-102 (design 16.0 barg). Expected verdicts are pinned in
+ * P-102 feeds E-102 (design 16.0 barg). L-101, the cooling-water line to
+ * E-101 (design 10.0 barg), gets valves that can close it in full of liquid. Expected verdicts are pinned in
  * test/demo.test.ts.
  */
 
@@ -71,5 +72,12 @@ export const DEMO_CHANGES: DemoChange[] = [
     description:
       "A smaller step on P-101. With no vendor curve for 245 mm, the shutoff head is an estimate, and the result lands close to E-101's design pressure.",
     change: { assetTag: "P-101", type: "permanent", newSpec: { impellerDiameter: { value: 245, unit: "mm" } } },
+  },
+  {
+    slot: "change-7",
+    summary: "L-101: isolation valves added at both ends",
+    description:
+      "Isolation valves at both ends of L-101, the cooling-water line to E-101, so the line can be closed in while full of water. Margin checks the pressure the trapped water would reach as it warms against the line's design pressure.",
+    change: { assetTag: "L-101", type: "permanent", newSpec: { canBeBlockedIn: true } },
   },
 ];

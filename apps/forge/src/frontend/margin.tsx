@@ -35,7 +35,7 @@ import {
 } from "@forge/react";
 import { events, invoke, requestJira, view } from "@forge/bridge";
 import { gauge } from "./gauge";
-import { type HistoryGroup, groupBy, groupRuns, groupSpan, groupSurfaces } from "./historyGroups";
+import { type HistoryGroup, groupBy, groupRuns, groupSpan, groupSurfaces, splitReason } from "./historyGroups";
 import { magnitudeWarning } from "./magnitude";
 import { NEEDED_TEXT, editAction, isIncidentItem, neededFields, savedNote, shutoffHeadHelper } from "./next";
 import { SOURCE_LOOK, approvalText, clockNotice, plainError, utc, type Source, type Status } from "./look";
@@ -167,6 +167,9 @@ const CHECK_NAMES: Record<string, string> = {
   C6: "Trapped-liquid thermal expansion",
   INPUT: "Input",
 };
+
+/** "Replacement in kind (C1)": the name first, the code in brackets for the auditor, as the gauge titles have it. */
+const checkTitle = (id: string) => (CHECK_NAMES[id] && id !== "INPUT" ? `${CHECK_NAMES[id]} (${id})` : (CHECK_NAMES[id] ?? id));
 
 // Mirrors PROPOSAL_FIELDS in backend/core/proposal.ts (the frontend bundle does not import the backend).
 const PROTECTED_KINDS = ["vessel", "exchanger", "line"];
@@ -480,7 +483,7 @@ const CheckMaths = ({ c }: { c: Assessment["checks"][number] }) => {
   return (
     <Box>
       <Inline space="space.100" alignBlock="center">
-        <Heading size="xsmall">{`${c.checkId} · ${CHECK_NAMES[c.checkId] ?? c.checkId}`}</Heading>
+        <Heading size="xsmall">{checkTitle(c.checkId)}</Heading>
         <StatusLozenge status={c.status} />
         {c.estimate ? <Lozenge>estimate</Lozenge> : null}
       </Inline>
@@ -507,7 +510,7 @@ const Arithmetic = ({ a }: { a: Assessment }) => (
     {a.checks.map((c) => (
       <CheckMaths key={c.checkId} c={c} />
     ))}
-    <Text>{`Engine ${a.engineVersion} · computed ${a.computedAt}`}</Text>
+    <Text>{`Engine ${a.engineVersion} · computed ${utc(a.computedAt)}`}</Text>
   </Stack>
 );
 
@@ -699,7 +702,7 @@ const runName = (h: { surface: string; allowed: boolean }) =>
   h.surface === "validator" ? `Workflow transition ${h.allowed ? "allowed" : "refused"}` : (SURFACES[h.surface] ?? h.surface);
 
 /** One run. Alone, its hashes sit behind "Arithmetic and record"; inside a group's Details (inRun) they show at once. */
-const HistoryEntry = ({ h, inRun = false }: { h: HistoryRow; inRun?: boolean }) => {
+const HistoryEntry = ({ h, inRun = false, split }: { h: HistoryRow; inRun?: boolean; split?: string }) => {
   const [replaying, setReplaying] = useState(false);
   const [maths, setMaths] = useState(false);
   const [result, setResult] = useState<ReplayResult | undefined>();
@@ -731,6 +734,7 @@ const HistoryEntry = ({ h, inRun = false }: { h: HistoryRow; inRun?: boolean }) 
         {h.limits.map((l) => (
           <Text key={`${l.checkId}-${l.name}`}>{limitText(l)}</Text>
         ))}
+        {split ? <Text>{split}</Text> : null}
         {inRun || maths ? <Text>{`Input #${h.changeHash} · plant data #${h.plantHash} · engine ${h.engineVersion || "-"} · formulas ${h.formulas}`}</Text> : null}
         <ButtonGroup>
           <LoadingButton appearance="subtle" spacing="compact" isLoading={replaying} onClick={run}>
@@ -745,7 +749,7 @@ const HistoryEntry = ({ h, inRun = false }: { h: HistoryRow; inRun?: boolean }) 
               <Box key={c.checkId}>
                 <Inline space="space.100" alignBlock="center">
                   <Text>
-                    <Strong>{`${c.checkId} · ${CHECK_NAMES[c.checkId] ?? c.checkId}`}</Strong>
+                    <Strong>{checkTitle(c.checkId)}</Strong>
                   </Text>
                   <StatusLozenge status={c.status} />
                   {c.estimate ? <Lozenge>estimate</Lozenge> : null}
@@ -769,7 +773,7 @@ const HistoryEntry = ({ h, inRun = false }: { h: HistoryRow; inRun?: boolean }) 
  * people and from where. "Details" lists every run in it, each with its hashes, engine and
  * formula versions and Replay, so the auditor still reaches every record.
  */
-const HistoryRun = ({ g }: { g: HistoryGroup<HistoryRow> }) => {
+const HistoryRun = ({ g, split }: { g: HistoryGroup<HistoryRow>; split?: string }) => {
   const [open, setOpen] = useState(false);
   const h = g.rows[0]!;
   return (
@@ -789,6 +793,7 @@ const HistoryRun = ({ g }: { g: HistoryGroup<HistoryRow> }) => {
         <Text>{`From: ${groupSurfaces(g, runName)
           .map(([name, n]) => `${name} (${n})`)
           .join(", ")}`}</Text>
+        {split ? <Text>{split}</Text> : null}
         <Inline>
           <Button appearance="subtle" spacing="compact" onClick={() => setOpen(!open)}>
             {open ? "Hide details" : `Details: each of the ${g.rows.length} runs, with hashes and Replay`}
@@ -825,7 +830,14 @@ const History = ({ rows, mode }: { rows: HistoryRow[]; mode: Mode }) => {
           </Text>
         </Box>
       ) : null}
-      {shown.map((g) => (g.rows.length === 1 ? <HistoryEntry key={g.rows[0]!.id} h={g.rows[0]!} /> : <HistoryRun key={g.rows[0]!.id} g={g} />))}
+      {shown.map((g, i) => {
+        const split = splitReason(g.rows[g.rows.length - 1]!, groups[i + 1]?.rows[0]);
+        return g.rows.length === 1 ? (
+          <HistoryEntry key={g.rows[0]!.id} h={g.rows[0]!} split={split} />
+        ) : (
+          <HistoryRun key={g.rows[0]!.id} g={g} split={split} />
+        );
+      })}
       {groups.length > limit ? (
         <Inline>
           <Button appearance="subtle" onClick={() => setAll(!all)}>

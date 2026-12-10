@@ -1,5 +1,6 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { groupBy, groupRuns, groupSpan, groupSurfaces } from "../src/frontend/historyGroups.ts";
+import { groupBy, groupRuns, groupSpan, groupSurfaces, splitReason } from "../src/frontend/historyGroups.ts";
 
 const row = (n: number, over: Record<string, unknown> = {}) => ({
   id: `r${n}`,
@@ -74,5 +75,42 @@ describe("what a group says", () => {
       ["validator", 1],
       ["moc-package", 1],
     ]);
+  });
+});
+
+describe("the span of a run, to the minute", () => {
+  // Found by hand on MOC-14 (dev 8.15.0): two runs seconds apart read "2026-12-04 19:50–19:50 UTC".
+  it("prints one time when the runs fall in the same minute", () => {
+    const g = { rows: [{ at: "2026-12-04T19:50:41.000Z" }, { at: "2026-12-04T19:50:02.000Z" }] } as never;
+    expect(groupSpan(g)).toBe("2026-12-04 19:50 UTC");
+  });
+});
+
+describe("why two neighbouring entries that look alike are kept apart", () => {
+  // Found by hand on MOC-17 (dev 8.16.0): a lone BLOCK "Close check" sat on top of a "BLOCK × 2"
+  // group with the same change and the same words. Only the hashes, behind a toggle, showed the
+  // formulas had moved from C4-1.0.0 to C4-1.1.0.
+  const base = { id: "a", at: "2026-12-09T10:24:00Z", surface: "close-validator", status: "BLOCK", allowed: false, headline: "h", changeHash: "c", plantHash: "p", engineVersion: "0.1.0", formulas: "C1-1.0.0, C4-1.1.0" };
+
+  it("names the formulas that changed", () => {
+    expect(splitReason(base, { ...base, id: "b", formulas: "C1-1.0.0, C4-1.0.0" })).toBe(
+      "Not grouped with the entry below: the formulas differ (C4-1.1.0 here, C4-1.0.0 there).",
+    );
+  });
+
+  it("names a change of plant data or engine", () => {
+    expect(splitReason(base, { ...base, plantHash: "q" })).toBe("Not grouped with the entry below: the plant data differs.");
+    expect(splitReason(base, { ...base, engineVersion: "0.0.9" })).toBe("Not grouped with the entry below: the engine differs (0.1.0 here, 0.0.9 there).");
+  });
+
+  it("says nothing when the difference is already on screen, or there is none below", () => {
+    expect(splitReason(base, { ...base, status: "NEEDS_MOC" })).toBeUndefined();
+    expect(splitReason(base, { ...base, changeHash: "d" })).toBeUndefined();
+    expect(splitReason(base, undefined)).toBeUndefined();
+  });
+
+  it("is shown on each entry in the panel", () => {
+    const src = readFileSync(new URL("../src/frontend/margin.tsx", import.meta.url), "utf8");
+    expect(src).toMatch(/splitReason\(g\.rows\[g\.rows\.length - 1\]!, groups\[i \+ 1\]\?\.rows\[0\]\)/);
   });
 });

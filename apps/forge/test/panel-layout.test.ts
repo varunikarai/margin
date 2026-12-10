@@ -71,6 +71,22 @@ describe("the verdict history groups runs but hides no record", () => {
   });
 });
 
+describe("times and check names read the same everywhere in the panel", () => {
+  // Found by hand on MOC-13 and MOC-18 (dev 8.15.0): the arithmetic ended "computed
+  // 2026-12-09T10:18:12.872Z", and its headings led with the code ("C1 · Replacement in kind")
+  // where the gauge above says "Pump shutoff pressure vs E-101 design pressure (C2)".
+  it("prints the engine's time as UTC to the minute", () => {
+    expect(src).toContain("computed ${utc(a.computedAt)}");
+    expect(src).not.toContain("computed ${a.computedAt}");
+  });
+
+  it("puts the check's name first and its code in brackets", () => {
+    expect(src).not.toContain("`${c.checkId} · ${CHECK_NAMES[c.checkId] ?? c.checkId}`");
+    expect(src).toMatch(/const checkTitle = /);
+    expect(src.match(/checkTitle\(c\.checkId\)/g)?.length).toBe(2);
+  });
+});
+
 describe("a single history entry reads like the grouped ones", () => {
   // Found by hand on MOC-16 and MOC-18 (dev 8.15.0): a lone entry was titled "New version seen",
   // which an approver cannot read, and printed "Input #… · plant data #… · engine … · formulas …"
