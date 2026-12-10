@@ -11,7 +11,7 @@
 import Resolver from "@forge/resolver";
 import { lastClockRun } from "./clock.ts";
 import { overdueFlag } from "./core/clock.ts";
-import { type ExplorerRow, countRows, explorerRow } from "./core/explorer.ts";
+import { type ExplorerRow, countRows, explorerRow, sortRows } from "./core/explorer.ts";
 import { type ApprovalState, approvalState, changeHash, hashOf } from "./core/history.ts";
 import { checkRaw } from "./core/run.ts";
 import { type Assessment, inputProblem } from "./core/verdict.ts";
@@ -36,7 +36,7 @@ export async function getExplorer(now?: Date) {
     return undefined;
   });
   let historyFailures = 0;
-  const rows: ExplorerRow[] = await inBatches(items, async ({ issue, raw }) => {
+  const found: ExplorerRow[] = await inBatches(items, async ({ issue, raw }) => {
     if (raw === undefined) return explorerRow(issue, raw, null, undefined, overdueFlag(clock, issue.key));
     // One change the engine cannot compute shows as NEEDS_DATA on its row instead of
     // failing the whole page (a value near 1e308 overflows to Infinity in the engine).
@@ -57,6 +57,7 @@ export async function getExplorer(now?: Date) {
     }
     return explorerRow(issue, raw, assessment, state, overdueFlag(clock, issue.key));
   });
+  const rows = sortRows(found);
   const warnings: string[] = [];
   if (truncated) warnings.push(`Only the newest ${MAX_ITEMS} work items in ${project} are listed.`);
   if (historyFailures) {

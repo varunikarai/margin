@@ -10,7 +10,7 @@ import { jiraJson, readChangeProperty, writeChangeProperty } from "../backend/ji
 import { listRecords, saveRecord } from "../backend/store.ts";
 import { getExplorer } from "../backend/explorer.ts";
 import { MAX_ITEMS, mocProjectKey, projectItems } from "../backend/project.ts";
-import { type ExplorerIssue, countRows, explorerRow, matches } from "../backend/core/explorer.ts";
+import { type ExplorerIssue, type ExplorerRow, countRows, explorerRow, matches, sortRows } from "../backend/core/explorer.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { approvalState, buildRecord, changeHash, hashOf, type VerdictRecord } from "../backend/core/history.ts";
 import { loadPlant } from "../backend/core/plant.ts";
@@ -155,6 +155,43 @@ afterEach(() => {
   delete process.env["MARGIN_PROJECT_KEY"];
 });
 
+describe("explorer order and approval wording (design pass 2026-12-09)", () => {
+  const row = (key: string, status: ExplorerRow["verdict"] extends infer V ? (V extends { status: infer S } ? S : never) | null : never): ExplorerRow => ({
+    ...explorerRow(issue(key), undefined, null, undefined),
+    verdict: status ? { status, allowed: status === "PASS" || status === "NEEDS_MOC", headline: "" } : null,
+  });
+
+  it("puts changes first, worst verdict first, then items with no change, each by number", () => {
+    const rows = [row("MOC-21", null), row("MOC-20", null), row("MOC-19", null), row("MOC-14", "PASS"), row("MOC-13", "NEEDS_MOC"),
+      row("MOC-12", "NEEDS_DATA"), row("MOC-11", "BLOCK"), row("MOC-3", "BLOCK"), row("MOC-2", null), row("MOC-1", null)];
+    expect(sortRows(rows).map((r) => r.key)).toEqual(["MOC-3", "MOC-11", "MOC-12", "MOC-13", "MOC-14", "MOC-1", "MOC-2", "MOC-19", "MOC-20", "MOC-21"]);
+    expect(rows[0]!.key).toBe("MOC-21");
+  });
+
+  it("orders numbers as numbers, not as text", () => {
+    expect(sortRows([row("MOC-10", "BLOCK"), row("MOC-9", "BLOCK")]).map((r) => r.key)).toEqual(["MOC-9", "MOC-10"]);
+  });
+
+  it("says an approved item was moved back when it is in Draft again (MOC-14 on dev)", () => {
+    const raw = change("change-2");
+    const state = approvalState([approvedRecord("MOC-14", raw)], changeHash(raw), hashOf(plant));
+    const at = (status: string, category: string) => explorerRow(issue("MOC-14", category, status), raw, checkRaw("MOC-14", raw, plant, NOW), state);
+    expect(at("Draft", "new")).toMatchObject({ approval: "approved", movedBack: true });
+    expect(at("Technical review", "indeterminate")).toMatchObject({ approval: "approved", movedBack: true });
+    expect(at("Hazard review", "indeterminate").movedBack).toBe(true);
+    expect(at("Approved", "indeterminate").movedBack).toBeUndefined();
+    expect(at("Implemented (PSSR)", "indeterminate").movedBack).toBeUndefined();
+    expect(at("Closed", "done").movedBack).toBeUndefined();
+  });
+
+  it("never says moved back without an approval on record", () => {
+    const raw = change("change-2");
+    const r = explorerRow(issue("MOC-4", "new", "Draft"), raw, checkRaw("MOC-4", raw, plant, NOW), none);
+    expect(r.approval).toBe("not-approved");
+    expect(r.movedBack).toBeUndefined();
+  });
+});
+
 describe("getExplorer", () => {
   it("lists every item of the MOC project with its verdict, as the user, and records nothing", async () => {
     records.push(approvedRecord("MOC-2", change("change-2")));
@@ -177,10 +214,20 @@ describe("getExplorer", () => {
     expect(listRecords).not.toHaveBeenCalledWith("MOC-9");
   });
 
+  it("returns the rows sorted: changes worst first, incidents with no change last", async () => {
+    pages({ issues: [searchIssue("MOC-21", undefined), searchIssue("MOC-20", undefined), searchIssue("MOC-4", change("change-2")),
+      searchIssue("MOC-3", change("change-1")), searchIssue("MOC-1", undefined)], isLast: true });
+    const p = await getExplorer(NOW);
+    expect(p.rows.map((r) => [r.key, r.verdict?.status ?? null])).toEqual([
+      ["MOC-3", "BLOCK"], ["MOC-4", "NEEDS_MOC"], ["MOC-1", null], ["MOC-20", null], ["MOC-21", null],
+    ]);
+  });
+
   it("follows the search's page token", async () => {
     pages({ issues: [searchIssue("MOC-2", change("change-2"))], nextPageToken: "tok-2", isLast: false }, { issues: [searchIssue("MOC-1", change("change-1"))], isLast: true });
     const p = await getExplorer(NOW);
-    expect(p.rows.map((r) => r.key)).toEqual(["MOC-2", "MOC-1"]);
+    // Both pages are read; the page then sorts them worst verdict first (MOC-1 BLOCK, MOC-2 NEEDS_MOC).
+    expect(p.rows.map((r) => r.key)).toEqual(["MOC-1", "MOC-2"]);
     expect((search.mock.calls[1]![0] as { value: string }).value).toContain("nextPageToken=tok-2");
   });
 

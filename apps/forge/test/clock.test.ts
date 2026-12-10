@@ -186,10 +186,11 @@ describe("overdue in the Explorer and the panel", () => {
   it("the Explorer shows a change the engine cannot compute as NEEDS_DATA on its row and lists the rest", async () => {
     h.issues = [searchIssue("MOC-4", overflow), searchIssue("MOC-5", overdue)];
     const p = await getExplorer(NOW);
-    expect(p.rows.map((r) => r.key)).toEqual(["MOC-4", "MOC-5"]);
-    expect(p.rows[0]).toMatchObject({ key: "MOC-4", verdict: { status: "NEEDS_DATA", allowed: false }, refused: true });
-    expect(p.rows[0]!.verdict!.headline).toMatch(/^MOC-4: the check could not run: .*Non-finite/);
-    expect(p.rows[1]!.overdue).toBe(true);
+    // Sorted worst verdict first: the overdue MOC-5 (BLOCK) before MOC-4 (NEEDS_DATA).
+    expect(p.rows.map((r) => r.key)).toEqual(["MOC-5", "MOC-4"]);
+    expect(p.rows[1]).toMatchObject({ key: "MOC-4", verdict: { status: "NEEDS_DATA", allowed: false }, refused: true });
+    expect(p.rows[1]!.verdict!.headline).toMatch(/^MOC-4: the check could not run: .*Non-finite/);
+    expect(p.rows[0]!.overdue).toBe(true);
   });
 
   it("the Explorer still loads when the clock cannot be read", async () => {
