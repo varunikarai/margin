@@ -1,0 +1,257 @@
+{
+  "about": "Published process-safety incidents in which a change, or the management of that change, was a cause, replayed through the engine's checks C1 to C6. Every input is a number or fact printed in the public report named next to it. An input no public report gives is left out, and the check then says NEEDS_DATA: that is the result, not a gap in the fixture. Method and results table: docs/REAL-CASE-REPLAY.md.",
+  "retrieved": "2026-12-10",
+  "rules": [
+    "Inputs come only from the report named in the case, with its page or paragraph. Page numbers are the printed ones; for both CSB reports used here the printed page equals the PDF page.",
+    "No value is assumed, typical or looked up elsewhere. A missing input stays missing.",
+    "Unit conversions the engine needs (degrees Fahrenheit to Celsius) are exact arithmetic and are shown next to the value.",
+    "Where the report gives a bound (at least, or less than), the bound is entered and the case says whether the verdict holds over the whole range the report allows.",
+    "Values from an investigation after the incident are labelled as such: they were not necessarily on any record when the change was approved.",
+    "config.now is fixed so each run is reproducible; only C4 reads it."
+  ],
+  "sources": {
+    "CSB-WILLIAMS-2016": {
+      "title": "US Chemical Safety Board, Williams Geismar Olefins Plant Reboiler Rupture and Fire, Case Study 2013-03-I-LA (October 2016)",
+      "url": "https://www.csb.gov/assets/1/6/Williams_Case_Study_2016-10-19.pdf"
+    },
+    "CSB-BP-2007": {
+      "title": "US Chemical Safety Board, Investigation Report: Refinery Explosion and Fire, BP Texas City, Report 2005-04-I-TX (March 2007)",
+      "url": "https://www.csb.gov/assets/1/20/csbfinalreportbp.pdf"
+    },
+    "FLIX-1975": {
+      "title": "The Flixborough Disaster: Report of the Court of Inquiry, Department of Employment, HMSO (1975)",
+      "url": "https://www.icheme.org/media/17752/the-flixborough-disaster-report-of-the-court-of-inquiry.pdf"
+    },
+    "OSHA-3918": {
+      "title": "OSHA 3918-08, Process Safety Management for Petroleum Refineries: Lessons Learned from the Petroleum Refinery PSM National Emphasis Program (2017)",
+      "url": "https://www.osha.gov/sites/default/files/publications/OSHA3918.pdf"
+    },
+    "CSB-MOC-2001": {
+      "title": "US Chemical Safety Board, Safety Bulletin 2001-04-SB, Management of Change (August 2001)",
+      "url": "https://www.csb.gov/assets/1/20/moc082801.pdf"
+    },
+    "CSB-GOODYEAR-2011": {
+      "title": "US Chemical Safety Board, Case Study: Goodyear Heat Exchanger Rupture, Houston, 2008",
+      "url": "https://www.csb.gov/assets/1/20/Case_Study.pdf"
+    }
+  },
+  "cases": [
+    {
+      "id": "R1-williams-2001-reboiler-valves",
+      "incident": "Williams Olefins, Geismar, Louisiana, 2013-06-13. Reboiler B (EA-425B) ruptured; 2 workers killed.",
+      "changeReplayed": "The 2001 installation of block valves on the propylene fractionator reboiler piping, so one reboiler could stand by while the other ran. The valves let the reboiler shell be closed in, cut off from its only relief path (the relief valves on top of the fractionator).",
+      "modelling": "C6 reads its inputs on a section of kind 'line' (docs/ENGINEERING-BASIS.md#c6, Inputs). The CSB treats the shell and the piping between the two closed valves as one closed volume (App. B p.69), so that section is entered as one 'line'. Entered as its real kind, 'exchanger', C6 does not run: see finding F1 in docs/REAL-CASE-REPLAY.md.",
+      "inputs": [
+        { "field": "EA-425B-SECTION.canBeBlockedIn (before the change)", "value": "false", "source": "CSB-WILLIAMS-2016", "where": "p.9; p.10, Figure 4 caption", "label": "PUBLISHED", "note": "The isolating valves were not part of the original design and were installed in 2001." },
+        { "field": "EA-425B-SECTION.canBeBlockedIn (after the change)", "value": "true", "source": "CSB-WILLIAMS-2016", "where": "p.9; p.14", "label": "PUBLISHED", "note": "Standby reboiler isolated by a single closed block valve on the inlet and one on the outlet." },
+        { "field": "EA-425B-SECTION.blockedInPressure", "value": "124 psig", "source": "CSB-WILLIAMS-2016", "where": "p.14, footnote 22", "label": "PUBLISHED_BOUND", "note": "'at least 124 psig', the equilibrium vapour pressure of the process fluid at ambient temperature. Post-incident analysis." },
+        { "field": "EA-425B-SECTION.blockedInTemperature", "value": "77 °F = 25.000 °C", "source": "CSB-WILLIAMS-2016", "where": "App. B p.69", "label": "PUBLISHED", "note": "'ambient temperature (approx. 77 °F)', the start point of the CSB's own liquid-expansion calculation. Post-incident analysis." },
+        { "field": "EA-425B-SECTION.maxTemperature", "value": "187 °F = 86.111 °C", "source": "CSB-WILLIAMS-2016", "where": "App. B p.67, p.69", "label": "PUBLISHED", "note": "Tube-side quench water temperature. p.9 gives the normal inlet as approximately 185 °F; either value gives the same verdict." },
+        { "field": "EA-425B-SECTION.designPressure", "value": "300 psig", "source": "CSB-WILLIAMS-2016", "where": "p.41", "label": "PUBLISHED", "note": "The CSB gives the shell's maximum allowable working pressure (300 psig; hydrotest 450 psig). No separate design pressure is printed. MAWP is not below the design pressure, so using it as the limit can only make a BLOCK less likely." }
+      ],
+      "notPublished": [
+        { "field": "EA-425B-SECTION.thermalExpansionCoeff", "why": "The CSB prints the liquid's density at 77 °F and 187 °F (30.89 and 20.22 lbm/ft3, App. B p.69), not β. A β worked out from those two densities would be an average along the saturation curve, not β at 187 °F as C6 asks, so it is not entered." },
+        { "field": "EA-425B-SECTION.compressibility (or bulkModulus)", "why": "Not printed anywhere in the case study. The CSB's own pressure calculation (App. B p.71) uses a compressibility but does not give its value." },
+        { "field": "Relief basis of SV-421QA/QB (scenarios covered)", "why": "Not printed. Left out, so C6 does not credit any thermal relief." }
+      ],
+      "plant": [
+        {
+          "tag": "EA-425B-SECTION",
+          "kind": "line",
+          "name": "Reboiler B (EA-425B) shell side and piping between its two process block valves",
+          "design": {
+            "canBeBlockedIn": false,
+            "blockedInPressure": { "value": 124, "unit": "psig", "source": "USER", "ref": "CSB 2016 p.14 fn 22: at least 124 psig (post-incident)" },
+            "blockedInTemperature": { "value": 25, "unit": "degC", "source": "USER", "ref": "CSB 2016 App. B p.69: approx. 77 °F" },
+            "maxTemperature": { "value": 86.11111111111111, "unit": "degC", "source": "USER", "ref": "CSB 2016 App. B p.67, p.69: quench water 187 °F" },
+            "designPressure": { "value": 300, "unit": "psig", "source": "USER", "ref": "CSB 2016 p.41: MAWP 300 psig" }
+          }
+        }
+      ],
+      "change": {
+        "id": "REPLAY-R1",
+        "assetTag": "EA-425B-SECTION",
+        "type": "permanent",
+        "summary": "Install block valves on the reboiler shell-side piping (2001)",
+        "oldSpec": { "canBeBlockedIn": false },
+        "newSpec": { "canBeBlockedIn": true }
+      },
+      "config": { "g": { "value": 9.81, "unit": "m/s2", "source": "CONSTANT" }, "estimateBand": 0.1, "now": "2001-04-06T00:00:00.000Z" },
+      "configNote": "now = the day the 2001 MOC was approved (CSB p.24, footnote 36). No clock-dependent check applies.",
+      "expected": {
+        "status": "NEEDS_DATA",
+        "checks": { "C1": "NEEDS_MOC", "C6": "NEEDS_DATA" },
+        "c6Missing": ["thermal expansion coefficient", "compressibility or bulk modulus"]
+      },
+      "reading": "C1: the change makes a section that could not be closed in into one that can, so it is not a replacement in kind. C6: the section can now be closed in with liquid in it, and no public source gives the liquid's β or κ, so C6 asks for them. The approval gate refuses NEEDS_DATA, so in Margin this change could not be approved until someone recorded those two values, or recorded thermal relief. The CSB's own calculation with the same physics plus wall elasticity reached about 5,000 psig (App. B p.71) against the 300 psig MAWP.",
+      "whatTheRecordSays": "The MOC was started after the valves were in service (installed during the January 4 to February 20, 2001 shutdown; MOC started March 2, approved April 6, 2001: p.24, footnote 36). A gate on approval checks a change only when it is submitted before the work, which the replay assumes."
+    },
+    {
+      "id": "R2-texas-city-1997-blowdown-stack",
+      "incident": "BP Texas City refinery, 2005-03-23. Hydrocarbon released from the blowdown stack ignited; 15 killed, 180 injured.",
+      "changeReplayed": "The 1997 replacement of the F-20 blowdown drum and stack, recorded by the refinery as a replacement in kind.",
+      "inputs": [
+        { "field": "F-20.stackInsideDiameter (before)", "value": "36 in", "source": "CSB-BP-2007", "where": "p.253; p.332", "label": "PUBLISHED", "note": "'the stack on the original blowdown drum was 36 inches inside diameter'." },
+        { "field": "F-20.stackInsideDiameter (after)", "value": "34 in (upper bound)", "source": "CSB-BP-2007", "where": "p.253; p.332", "label": "PUBLISHED_BOUND", "note": "The new stack was 34 inches outside diameter, so its inside diameter is below 34 in; p.332 says the inside diameter was reduced by over three inches. Any value at or below 34 in gives the same verdict." },
+        { "field": "change.summary (the requester's label)", "value": "replacement-in-kind", "source": "CSB-BP-2007", "where": "p.253; p.332; p.112 footnote 123", "label": "PUBLISHED", "note": "C1 never uses the label; it is recorded to show what the check overrules." }
+      ],
+      "notPublished": [],
+      "plant": [
+        {
+          "tag": "F-20",
+          "kind": "vessel",
+          "name": "ISOM blowdown drum and stack F-20",
+          "design": {
+            "stackInsideDiameter": { "value": 36, "unit": "in", "source": "USER", "ref": "CSB 2007 p.253, p.332: 36 inches inside diameter" }
+          }
+        }
+      ],
+      "change": {
+        "id": "REPLAY-R2",
+        "assetTag": "F-20",
+        "type": "permanent",
+        "summary": "Replace F-20 blowdown drum and stack: replacement-in-kind",
+        "oldSpec": { "stackInsideDiameter": { "value": 36, "unit": "in", "source": "USER", "ref": "CSB 2007 p.253" } },
+        "newSpec": { "stackInsideDiameter": { "value": 34, "unit": "in", "source": "USER", "ref": "CSB 2007 p.253: 34 in outside diameter, so inside diameter below 34 in (upper bound entered)" } }
+      },
+      "config": { "g": { "value": 9.81, "unit": "m/s2", "source": "CONSTANT" }, "estimateBand": 0.1, "now": "1997-12-31T00:00:00.000Z" },
+      "configNote": "The report gives the year (1997), not the day. No clock-dependent check applies.",
+      "expected": { "status": "NEEDS_MOC", "checks": { "C1": "NEEDS_MOC" } },
+      "reading": "C1 compares the specification, not the label: the stack's inside diameter went from 36 in to below 34 in, so it is not a replacement in kind and needs MOC review. The CSB concluded the same: the impacts 'should have been reviewed under the MOC policy' (p.332). No other check covers stack dispersion, so C1's NEEDS_MOC is the whole of what Margin says.",
+      "whatTheRecordSays": "The change was characterised as a replacement in kind involving no process changes (p.332), and no MOC review of its safety impacts took place."
+    },
+    {
+      "id": "R3-texas-city-2004-temporary-trailer",
+      "incident": "BP Texas City refinery, 2005-03-23 (same incident). The 15 people killed were contractors working in and around temporary trailers (p.25).",
+      "changeReplayed": "The 2004-09-27 MOC for one double-wide trailer sited temporarily between the ISOM and NDU units, to be removed at the end of April 2005.",
+      "inputs": [
+        { "field": "change.type", "value": "temporary", "source": "CSB-BP-2007", "where": "p.126", "label": "PUBLISHED", "note": "MOC form completed 2004-09-27; the trailer 'would be temporarily sited'." },
+        { "field": "change.expiry", "value": "2005-04-30", "source": "CSB-BP-2007", "where": "p.126", "label": "PUBLISHED", "note": "'the intention was to remove it when the project was completed at the end of April 2005'. Entered as the last day of April; C4 reads a date as the end of that day." },
+        { "field": "config.now", "value": "2005-03-23", "source": "CSB-BP-2007", "where": "p.17 (1:20 p.m.)", "label": "PUBLISHED", "note": "The explosion date. C4 gives 38 days left at any hour of that day." }
+      ],
+      "notPublished": [
+        { "field": "A plant item for the trailer", "why": "The engine's equipment kinds are process items (pump, exchanger, vessel, psv, transmitter, line). A trailer is none of them, so it is not entered and C1 has no asset to compare. Facility siting is outside C1 to C6." }
+      ],
+      "plant": [],
+      "change": {
+        "id": "REPLAY-R3",
+        "assetTag": "TRAILER-ISOM-NDU",
+        "type": "temporary",
+        "summary": "Double-wide mobile office trailer, temporarily sited between ISOM and NDU for the ULC turnaround",
+        "oldSpec": {},
+        "newSpec": { "siting": "double-wide mobile office trailer between the ISOM and NDU units" },
+        "expiry": "2005-04-30"
+      },
+      "config": { "g": { "value": 9.81, "unit": "m/s2", "source": "CONSTANT" }, "estimateBand": 0.1, "now": "2005-03-23T00:00:00.000Z" },
+      "expected": { "status": "PASS", "checks": { "C4": "PASS" }, "c4DaysLeft": 38 },
+      "reading": "A miss, reported as one. C4 finds the temporary change inside its approved period (38 days left) and passes it. What went wrong is outside C1 to C6: the trailer was occupied from November 2004 before the MOC was approved, with two PHA action items still open, the siting analysis was never done, and nine more trailers were sited with no MOC at all (p.126 to 127). Margin checks only what is entered, and has no model for building siting.",
+      "whatTheRecordSays": "Occupied since November 2004; the unit superintendent never approved the MOC (p.127)."
+    },
+    {
+      "id": "R4-flixborough-1974-reactor-bypass",
+      "incident": "Nypro (UK), Flixborough, 1974-06-01. Cyclohexane released from the bypass assembly exploded; 28 killed on site.",
+      "changeReplayed": "Reactor No. 5 was removed and Reactors 4 and 6 were joined by a dog-leg pipe made from 20 inch pipe, between the existing 28 inch stub pipes.",
+      "inputs": [
+        { "field": "R4-R6-LINK.internalDiameter (before)", "value": "28 in", "source": "FLIX-1975", "where": "para 41; para 61", "label": "PUBLISHED", "note": "Reactors were joined by 28 inch internal diameter pipes; 'the openings to be connected were 28 inch openings'." },
+        { "field": "R4-R6-LINK.internalDiameter (after)", "value": "20 in (upper bound)", "source": "FLIX-1975", "where": "para 61; para 62", "label": "PUBLISHED_BOUND", "note": "The largest pipe on site was 20 inch diameter. The Court does not say whether 20 inch is nominal or internal; an internal diameter is at most 20 in either way, and any value at or below 20 in gives the same verdict." }
+      ],
+      "notPublished": [
+        { "field": "A design pressure for the bypass assembly", "why": "The Court found no calculations were made for the dog-leg assembly (para 61 to 62). Nothing for C3 or C6 to read, and the change sets no setpoint or closed-in section, so neither applies." }
+      ],
+      "plant": [
+        {
+          "tag": "R4-R6-LINK",
+          "kind": "line",
+          "name": "Connection between Reactors 4 and 6 (Reactor No. 5, R2525, and its 28 inch stub pipes)",
+          "design": {
+            "internalDiameter": { "value": 28, "unit": "in", "source": "USER", "ref": "Court of Inquiry 1975 para 41" }
+          }
+        }
+      ],
+      "change": {
+        "id": "REPLAY-R4",
+        "assetTag": "R4-R6-LINK",
+        "type": "permanent",
+        "summary": "Remove Reactor No. 5 and join Reactors 4 and 6 with a 20 inch dog-leg by-pass pipe",
+        "oldSpec": { "internalDiameter": { "value": 28, "unit": "in", "source": "USER", "ref": "Court of Inquiry 1975 para 41, 61" } },
+        "newSpec": { "internalDiameter": { "value": 20, "unit": "in", "source": "USER", "ref": "Court of Inquiry 1975 para 61: 20 inch diameter (upper bound entered)" } }
+      },
+      "config": { "g": { "value": 9.81, "unit": "m/s2", "source": "CONSTANT" }, "estimateBand": 0.1, "now": "1974-06-01T00:00:00.000Z" },
+      "configNote": "now = the incident date. No clock-dependent check applies.",
+      "expected": { "status": "NEEDS_MOC", "checks": { "C1": "NEEDS_MOC" } },
+      "reading": "C1: the connection's diameter differs from the design specification, so this is a change that needs review, not a replacement in kind. That is all Margin says: the Court's findings (no design calculation, bellows loaded in shear, not tested to the 11 kg/cm2 relief setting) are mechanical design questions that no check computes.",
+      "whatTheRecordSays": "No calculations for the dog-leg assembly, no reference to the British Standard or the bellows maker's guide, no drawing other than in chalk (para 61 to 62)."
+    }
+  ],
+  "sensitivity": {
+    "about": "Not a case and not plant data. R1's C6 result turns on one unknown, the ratio β/κ of the liquid. With R1's published pressures and temperatures, C6 returns BLOCK when β/κ · 61.111 K ≥ 300 psig − 124 psig, i.e. when β/κ ≥ 176 psi / 61.111 K = 0.19857 bar/K (CALCULATED), and PASS below it. The test runs 0.99× and 1.01× that ratio to show the boundary. β is fixed at 1e-3 1/K only as a carrier for the ratio.",
+    "caseId": "R1-williams-2001-reboiler-valves",
+    "thresholdBarPerK": 0.19857,
+    "beta": { "value": 0.001, "unit": "1/K", "source": "ESTIMATE", "ref": "sensitivity sweep, not plant data" }
+  },
+  "screened": [
+    {
+      "id": "S1-osha-3918-alarm-set-point",
+      "source": "OSHA-3918",
+      "where": "p.25 (PDF p.27)",
+      "finding": "Changes to an alarm set point made with no MOC.",
+      "check": "C3",
+      "result": "NEEDS_DATA",
+      "why": "OSHA lists the kind of change, not a plant: no alarm, trip, relief or design value is published. C3 also has an open gap here: a setpoint changed on a transmitter does not run C3 today (C3 gap G1)."
+    },
+    {
+      "id": "S2-osha-3918-materials-of-construction",
+      "source": "OSHA-3918",
+      "where": "p.25 (PDF p.27)",
+      "finding": "Changes to materials of construction made with no MOC.",
+      "check": "C1",
+      "result": "NEEDS_DATA",
+      "why": "No old or new material is published. C1 would return NEEDS_MOC for any recorded change of material, but there is no recorded case to run."
+    },
+    {
+      "id": "S3-osha-3918-temporary-time-limits",
+      "source": "OSHA-3918",
+      "where": "p.25 and p.27 (PDF p.27, p.29)",
+      "finding": "MOC procedures that fail to define or fail to adhere to the time limit of a temporary change.",
+      "check": "C4",
+      "result": "NEEDS_DATA",
+      "why": "No change, end date or date of discovery is published. C4's rules match the finding (no end date: NEEDS_DATA; past it: BLOCK), but that is the rule, not a measured case."
+    },
+    {
+      "id": "S4-osha-3918-relief-set-points",
+      "source": "OSHA-3918",
+      "where": "p.4 and p.8 (PDF p.6, p.10)",
+      "finding": "Process safety information lacking relief data: missing devices, undersized valves, incorrect relief valve set points; relief design basis documentation missing.",
+      "check": "C3, C5",
+      "result": "NEEDS_DATA",
+      "why": "No set pressure, design pressure or relief basis is published. These are findings about information, not about a change, and C5 runs only after a pump change."
+    },
+    {
+      "id": "S5-csb-2001-equilon-anacortes",
+      "source": "CSB-MOC-2001",
+      "where": "p.1 to p.3",
+      "finding": "Equilon, Anacortes, 1998-11-25: an improvised way to open coke drums during abnormal conditions, with no engineering review; 6 killed.",
+      "check": "none",
+      "result": "NEEDS_DATA",
+      "why": "An operating deviation with no design value printed; no check has an input."
+    },
+    {
+      "id": "S6-csb-2001-condea-vista-baltimore",
+      "source": "CSB-MOC-2001",
+      "where": "p.4",
+      "finding": "CONDEA Vista, Baltimore, 1998-10-13: a process change followed by an informal operating instruction; 4 injured.",
+      "check": "none",
+      "result": "NEEDS_DATA",
+      "why": "No design value printed; no check has an input."
+    },
+    {
+      "id": "X1-csb-goodyear-houston-2008",
+      "source": "CSB-GOODYEAR-2011",
+      "where": "p.2",
+      "finding": "Heat exchanger shell isolated from its relief device during rupture-disk maintenance, then heated.",
+      "check": "C6 (physics only)",
+      "result": "EXCLUDED",
+      "why": "Not a change or MOC failure: a maintenance isolation left closed. Out of the replay's scope, though it is the same trapped-liquid physics as R1."
+    }
+  ]
+}
