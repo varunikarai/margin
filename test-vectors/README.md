@@ -13,7 +13,7 @@ its verifier before it is merged.
 | `c1-rik.json` | C1 replacement in kind | 13 |
 | `c2-shutoff.json` | C2 pump shutoff pressure | 11 |
 | `c3-setpoints.json` | C3 setpoint ordering | 13 |
-| `c4-clock.json` | C4 temporary-change clock | 6 |
+| `c4-clock.json` | C4 temporary-change clock | 13 |
 | `c5-relief.json` | C5 relief basis | 14 |
 | `c6-thermal.json` | C6 trapped-liquid thermal expansion | 10 |
 

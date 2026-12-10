@@ -16,6 +16,7 @@ import { C3 } from "./checks/c3-setpoints.ts";
 import { C4 } from "./checks/c4-clock.ts";
 import { C5 } from "./checks/c5-relief.ts";
 import { C6 } from "./checks/c6-thermal.ts";
+import { parseInstant } from "./time.ts";
 
 export * from "./contracts.ts";
 export * as units from "./units.ts";
@@ -37,7 +38,7 @@ export function evaluate(
   plant: Equipment[],
   config: EngineConfig = DEFAULT_CONFIG,
   checks: readonly Check[] = CHECKS,
-  now: Date = config.now !== undefined ? new Date(config.now) : new Date(),
+  now: Date = config.now !== undefined ? evaluationTime(config.now) : new Date(),
 ): Verdict {
   if (Number.isNaN(now.getTime())) throw new EngineInputError(`now is not a valid time: ${String(config.now)}`);
   // One clock for the whole verdict: every check gets the same instant.
@@ -57,6 +58,16 @@ export function evaluate(
     computedAt: now.toISOString(),
     engineVersion: ENGINE_VERSION,
   };
+}
+
+/**
+ * The clock from config.now: ISO 8601 with a UTC offset. A time with no offset
+ * is refused, not read in this server's time zone (basis C4).
+ */
+function evaluationTime(text: string): Date {
+  const d = parseInstant(text);
+  if (d === undefined) throw new EngineInputError(`now has no UTC offset (Z or ±HH:MM), so it names no instant: ${JSON.stringify(text)}`);
+  return d;
 }
 
 export const NO_CHECK_ID = "INPUT";

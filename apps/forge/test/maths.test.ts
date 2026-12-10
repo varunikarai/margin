@@ -72,7 +72,8 @@ describe("show the maths", () => {
     const a = checkRaw("MOC-5", demo("change-5"), plant, new Date("2026-12-05T00:00:00Z"));
     const inputs = a.checks.find((c) => c.checkId === "C4")!.maths.inputs;
     expect(inputs).toEqual([
-      { name: "expiry", value: "2026-12-01", unit: "", source: "USER", ref: "read as 2026-12-01T23:59:59.999Z" },
+      // No site offset set: the date ends at UTC+14:00 (C4-1.2.0).
+      { name: "expiry", value: "2026-12-01", unit: "", source: "USER", ref: "read as 2026-12-01T09:59:59.999Z" },
       { name: "now", value: "2026-12-05T00:00:00.000Z", unit: "", ref: "evaluation time" },
     ]);
   });
