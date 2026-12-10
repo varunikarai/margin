@@ -20,4 +20,15 @@ describe("the register page", () => {
     expect(src).not.toMatch(/MARGIN_PLANT_SOURCE/);
     expect(src).not.toMatch(/redeploy/);
   });
+
+  // Design pass 2026-12-09: Check was greyed out while the box was empty, with nothing to say why
+  // (ADS: don't disable a submit button). It stays enabled and says what to paste.
+  it("keeps Check enabled on an empty box and says to paste a register first", () => {
+    const check = src.slice(src.indexOf('appearance="primary" isLoading={busy === "check"}'), src.indexOf("Check\n"));
+    expect(check).not.toMatch(/isDisabled/);
+    const handler = src.slice(src.indexOf("const check = async"), src.indexOf("const doImport"));
+    expect(handler.indexOf("if (!csv.trim())")).toBeGreaterThan(-1);
+    expect(handler.indexOf("if (!csv.trim())")).toBeLessThan(handler.indexOf('invoke("registerCheck"'));
+    expect(src).toContain("Paste a register first: CSV with the columns tag, kind, name, field, value, unit, source, ref");
+  });
 });

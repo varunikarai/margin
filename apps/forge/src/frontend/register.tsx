@@ -170,6 +170,8 @@ function Register() {
   const [done, setDone] = useState<string | undefined>();
   const [exported, setExported] = useState<string | undefined>();
   const [failure, setFailure] = useState<RegisterError[] | undefined>();
+  // Check stays enabled on an empty box (ADS: don't disable a submit button); clicking it says what to do.
+  const [emptyHint, setEmptyHint] = useState(false);
 
   const [loadError, setLoadError] = useState<string | undefined>();
 
@@ -188,6 +190,11 @@ function Register() {
     setFailure([{ line: 0, message: `${what} did not finish: ${plainError(err)}` }]);
 
   const check = async () => {
+    if (!csv.trim()) {
+      setEmptyHint(true);
+      return;
+    }
+    setEmptyHint(false);
     setBusy("check");
     setDone(undefined);
     setFailure(undefined);
@@ -259,11 +266,15 @@ function Register() {
       <Heading size="small">Check and import a register</Heading>
       {/* Uncontrolled (defaultValue): a controlled UI Kit field round-trips every keystroke through the bridge and drops characters when typing fast. */}
       <Label labelFor="register-csv">Register as CSV, one row per value, comma-separated</Label>
-      <TextArea id="register-csv" name="csv" placeholder="tag,kind,name,field,value,unit,source,ref" defaultValue="" onChange={(e) => setCsv(e.target.value)} />
+      <TextArea id="register-csv" name="csv" placeholder="tag,kind,name,field,value,unit,source,ref" defaultValue="" onChange={(e) => {
+          setCsv(e.target.value);
+          if (e.target.value.trim()) setEmptyHint(false);
+        }}
+      />
       {/* In an Inline so each button keeps its own width, as in the panel. */}
       <Inline>
         <ButtonGroup>
-          <LoadingButton appearance="primary" isLoading={busy === "check"} isDisabled={!csv.trim()} onClick={check}>
+          <LoadingButton appearance="primary" isLoading={busy === "check"} onClick={check}>
             Check
           </LoadingButton>
           <LoadingButton
@@ -279,6 +290,14 @@ function Register() {
           </LoadingButton>
         </ButtonGroup>
       </Inline>
+      {emptyHint ? (
+        <SectionMessage appearance="information">
+          <Text>
+            Paste a register first: CSV with the columns tag, kind, name, field, value, unit, source, ref, one row per value. To start from the one in
+            use, click Show the register in use as CSV and copy it into the box.
+          </Text>
+        </SectionMessage>
+      ) : null}
       {exported && <CodeBlock language="text" text={exported} />}
       {exported && (
         <Inline>
