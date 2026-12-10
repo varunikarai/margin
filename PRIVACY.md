@@ -24,7 +24,8 @@ On the Jira site where it is installed, through Atlassian's APIs:
 - work items in the project Margin manages (by default key `MOC`), the
   proposed change recorded on each one (issue property `margin.change`) and
   the project's Margin properties (`margin.demo`, `margin.records`);
-- the project's workflow, to add Margin's approval check;
+- the project's workflow, to put it on the Margin MOC workflow or add
+  Margin's approval check;
 - the equipment history of a work item from the Atlassian Teamwork Graph
   (linked work items, remote links, Confluence pages that link to it). These
   reads run as the person viewing the work item, so Margin shows only what
@@ -34,9 +35,13 @@ On the Jira site where it is installed, through Atlassian's APIs:
 
 ## What Margin writes to your site
 
-- On install or upgrade: the project (if none exists), six demo work items,
-  three demo incident work items, links between them, the proposed change on
-  each demo item, and Margin's approval check on the transitions into Done.
+- On install or upgrade: the project (if none exists), seven demo work
+  items, three demo incident work items, links between them, the proposed
+  change on each demo item, and the Margin MOC workflow with Margin's checks
+  on *Approve* and *Close*. If the project still has the workflow its
+  template created, a workflow scheme puts its change work type on the MOC
+  workflow; otherwise Margin's approval check goes on the project's
+  transitions into Done.
 - When Margin is also installed in Confluence: a space (default key `PLANT`)
   with one datasheet page per piece of demo equipment.
 - When someone saves a change in the Margin panel: that change, in the work
