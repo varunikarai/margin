@@ -12,8 +12,13 @@ import { type Actor, jiraJson, readChangeProperty } from "./jira.ts";
 export function mocProjectKey(): string {
   const key = (process.env["MARGIN_PROJECT_KEY"] ?? "MOC").trim();
   // Goes into JQL, so only a real project key is accepted.
-  if (!/^[A-Z][A-Z0-9_]{0,254}$/.test(key)) throw new Error(`MARGIN_PROJECT_KEY is not a Jira project key: ${JSON.stringify(key)}`);
+  if (!isProjectKey(key)) throw new Error(`MARGIN_PROJECT_KEY is not a Jira project key: ${JSON.stringify(key)}`);
   return key;
+}
+
+/** A Jira project key: the only shape that may be written into a JQL string. */
+function isProjectKey(key: string): boolean {
+  return /^[A-Z][A-Z0-9_]{0,254}$/.test(key);
 }
 
 /**
@@ -62,6 +67,8 @@ export async function projectItems(
   opts: { as?: Actor; openOnly?: boolean } = {},
 ): Promise<{ items: ProjectItem[]; truncated: boolean }> {
   const as = opts.as ?? "user";
+  // Checked again here, where it is written into JQL, not only where it is read.
+  if (!isProjectKey(projectKey)) throw new Error(`not a Jira project key: ${JSON.stringify(projectKey)}`);
   const jql = `project = "${projectKey}"${opts.openOnly ? " AND statusCategory != Done" : ""} ORDER BY created DESC`;
   const found: SearchIssue[] = [];
   let token: string | undefined;
