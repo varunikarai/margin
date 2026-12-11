@@ -1,4 +1,126 @@
-# A Rovo Studio agent using Margin's skill
+# Margin's Rovo agent, and searching the verdicts
+
+## The Margin MOC reviewer
+
+Margin ships a `rovo:agent`, **Margin MOC reviewer** (`margin-moc-reviewer` in
+`apps/forge/manifest.yml`). It comes with the app: nothing to build in Studio.
+Its tools are Margin's six actions: the three checks, `explain_verdict`,
+`draft_moc_package` and `post_verdict_comment`. Its instructions are in the
+manifest, in plain procedure: which work item, which tool, and to report the
+verdict and every arithmetic line exactly as returned.
+
+- **Which work item.** The key the user types, else the one the agent is open
+  on: Rovo passes it to every action as `context.jira.issueKey`, and the
+  actions use it when `issueKey` is left empty (`keyFromContext` in
+  `backend/action.ts`).
+- **MOC only.** A typed key or an open work item outside the MOC project gets
+  `OPS-4 is not a MOC work item` before anything is read, recorded or posted.
+  The rule is in the tools (`notMocKey`), not only in the prompt, so no
+  wording gets round it (`test/agent.test.ts`).
+- **Missing data.** Every result carries `missingData`: the notes of each
+  check that came out NEEDS_DATA, which the agent lists as the data to add.
+- **The comment.** `post_verdict_comment` (actionVerb CREATE) runs the check,
+  stores the run in the verdict history (surface `verdict-comment`) and posts
+  the verdict, each check's arithmetic, the missing data and the record id as
+  a comment, as the person who asked. Jira refuses it if that person may not
+  comment, and the agent says so.
+- **What it never does.** It never computes or changes a verdict, and never
+  approves, transitions or assigns anything. Approval stays with the workflow
+  validator and the people on the MOC.
+
+## Assignable Agents
+
+Jira lets a person assign a work item to a Rovo agent, @mention it, or start
+it from a transition (Atlassian's support page "Collaborate on work items with
+AI agents"). The agent reads the item and drafts its answer for the person who
+assigned it, who posts it with *Draft comment*; the agent does not post by
+itself.
+
+What the docs (read 2026-12-11) say an app can use:
+
+- `rovo:agent` (a Forge agent like this one) has no manifest field for
+  assignment, and no developer page says one can be assigned. Whether the
+  *Work item* surface can be turned on for it is decided per site in Studio
+  (Configuration → Surfaces).
+- `rovo:agentConnector` is the documented way for an app's agent to be
+  assignable. It connects an agent hosted **outside** Atlassian over A2A
+  (JSON-RPC), through a Forge Remote `endpoint`, with Jira sending
+  `ISSUE_ASSIGNMENT` messages; the Dec 9 change adds push notifications for
+  long tasks. Margin runs entirely on Atlassian (Forge functions, no remote
+  backend), so a connector would mean standing up a server only to call the
+  same functions, and moving the deterministic check off the platform.
+
+So the closest real thing Margin does: the reviewer works on the open work
+item with no key typed, and `post_verdict_comment` puts the verdict on the
+item as a comment when asked. What dev showed for assignment is recorded
+under [Checked on dev](#checked-on-dev).
+
+## Search the verdicts with JQL
+
+The latest verdict on each work item is copied to the issue property
+`margin`, indexed by the `jira:entityProperty` module `margin-verdict-search`.
+
+| Path | Values | Short JQL name |
+|---|---|---|
+| `verdict` | PASS, NEEDS_MOC, NEEDS_DATA, BLOCK | `marginVerdict` |
+| `allowed` | yes, no (would Approve let it through) | |
+| `failingCheck` | the check that decided a refusal (C2, C4, INPUT, ...), else none | `marginFailingCheck` |
+| `failingChecks` | every check that came out BLOCK or NEEDS_DATA | |
+| `approvalHolds` | yes, no (approved, then the change or the plant data moved), none, unknown | `marginApprovalHolds` |
+| `temporary` | yes, no | |
+| `overdue` | yes, no (C4: past its approved end) | `marginOverdue` |
+| `assetTag` | P-101, E-101, ... | |
+| `checkedAt` | when the engine ran (date) | |
+| `source` | the surface that ran it (validator, panel-save, check_change, c4-clock, ...) | |
+
+The property also holds the headline, the engine version and, when the run
+was stored, the verdict record id.
+
+Who writes it: every stored run (both workflow validators, the panel's save,
+re-check and first view, the Rovo actions and MCP tools, the MOC package),
+always as the app; and the daily C4 clock, which computes every open item's
+verdict that day without storing a run, so an end date passing turns an item
+to `BLOCK` with `overdue = yes`, and an approval checked against plant data
+that has changed since turns to `approvalHolds = no`. Setup runs the clock
+once on install and upgrade, so the property is there before anyone opens an
+item. A failed write never changes a verdict or a gate; it is logged.
+
+It is a search index, not the record. Any app or person who can edit the
+work item could overwrite an issue property; the verdict history, which only
+the app can write, stays the record, and the panel reads that.
+
+Useful searches:
+
+```
+project = MOC AND issue.property[margin].verdict = BLOCK
+project = MOC AND marginVerdict in (BLOCK, NEEDS_DATA) AND statusCategory != Done
+project = MOC AND marginApprovalHolds = no
+project = MOC AND marginOverdue = yes
+project = MOC AND marginFailingCheck = C2
+```
+
+### The "Margin: refused changes" filter
+
+Jira's filter API (`POST /rest/api/3/filter`, scope `write:jira-work`) makes
+the caller the filter's owner, and only the owner can share it. Made by the
+app, it would belong to the app's user: nobody could find it in their
+filters or share it. So Margin does not create it. To add it, run in Jira
+(Filters → Search work items, JQL):
+
+```
+project = MOC AND issue.property[margin].allowed = no AND statusCategory != Done ORDER BY updated DESC
+```
+
+then *Save filter* as **Margin: refused changes** and share it with the
+project.
+
+## Checked on dev
+
+(filled in below)
+
+---
+
+# Earlier: a Rovo Studio agent using Margin's skill
 
 Margin ships one `rovo:skill` (`review-plant-change`) and five actions
 (`check_change`, `check_pressure_change`, `check_line_change`,
