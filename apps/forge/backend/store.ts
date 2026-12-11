@@ -64,6 +64,8 @@ export async function listRecords(issueKey: string, limit = 50, sw?: Stopwatch):
   const legacyP = cacheP.then((c) =>
     c ? c.legacy.slice(0, limit) : time("legacy", legacyRecords(issueKey, limit <= CACHE_LIMIT ? CACHE_LIMIT : limit)),
   );
+  // Awaited below; if the listing fails first, its failure must not be left unhandled.
+  legacyP.catch(() => undefined);
   const [listed, cache] = await Promise.all([time("keys", listKeys(runPrefix(issueKey))), cacheP]);
   const sorted = listed.sort().reverse();
   const newest = sorted.slice(0, CACHE_LIMIT);
