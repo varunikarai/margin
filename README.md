@@ -101,6 +101,19 @@ Screenshots from the development site, 2026-12-05.
 - **Daily C4 clock:** once a day Margin runs C4 on the open temporary changes
   in the MOC project (the newest 200 open items) and flags the overdue ones; the plant explorer and the
   panel show the flag. It is never recorded as a verdict or an approval.
+  The same run refreshes each open item's searchable verdict (below).
+- **Search with JQL:** the latest verdict on each work item is copied to the
+  issue property `margin`, which Jira indexes: the verdict, the check that
+  decided it, whether its approval still holds, and whether a temporary
+  change is overdue. Every stored run writes it (the validators, the panel's
+  save and re-check, Rovo and MCP, the MOC package), and so does the daily
+  clock, as computed that day. `project = MOC AND issue.property[margin].verdict = BLOCK`
+  lists the refused changes; the short names `marginVerdict`,
+  `marginFailingCheck`, `marginApprovalHolds` and `marginOverdue` work too
+  (`marginApprovalHolds = no`: approved, then edited or checked against plant
+  data that has changed since). It is an index, not the record: the verdict
+  history stays the record. Fields and saved filters:
+  [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md#search-the-verdicts-with-jql).
 - **Your own plant data:** a Jira admin page imports the equipment register as
   CSV (one row per value, checked line by line, all or nothing; a value no
   field can take, such as a negative flow or a pressure below absolute zero,
@@ -136,8 +149,15 @@ Screenshots from the development site, 2026-12-05.
   permanent change given only as a description, an end date with no change
   type, or new values given with a work item key (the key checks the change
   stored on that item). The skill's instructions, which tool to call for
-  what: [SKILL.md](apps/forge/skills/review-plant-change/SKILL.md). A Rovo
-  Studio agent built from the skill: [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
+  what: [SKILL.md](apps/forge/skills/review-plant-change/SKILL.md).
+- **Margin MOC reviewer (Rovo agent):** ships with the app, in Rovo chat and
+  beside any MOC work item. With no key typed it reviews the item it is open
+  on: the verdict and every arithmetic line as the engine gave them, the data
+  still missing, why (`explain_verdict`), the MOC package on request, and
+  `post_verdict_comment`, which posts the verdict with its arithmetic as a
+  comment from the person who asked. It refuses any work item outside the MOC
+  project, and it approves, moves and assigns nothing. What it can and cannot
+  do when a work item is assigned to it: [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
 - **Tests:** 210 engine, 652 Forge app and 309 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
