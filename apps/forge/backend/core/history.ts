@@ -27,6 +27,7 @@ export type Surface =
   | "panel-view" // the panel saw a version of the change it had not recorded yet
   | "check_change" // Rovo action or MCP tool, by work item key
   | "explain_verdict" // Rovo action or MCP tool, by work item key
+  | "verdict-comment" // the verdict was posted as a comment (Rovo agent action)
   | "moc-package"; // the MOC package was written to Confluence (panel, Rovo action or MCP tool)
 
 export interface Actor {
