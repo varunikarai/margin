@@ -349,3 +349,131 @@ describe("the trigger queues the setup; the consumer does it", () => {
     expect(TRIGGER_LIMITS.budgetMs).toBeLessThan(25_000);
   });
 });
+
+describe("setup on a busy site (a demo site with projects before Margin)", () => {
+  const types = project.issueTypes;
+  /**
+   * `projects`: key → name of projects that exist and are not Margin's.
+   * `margin`: keys whose project carries Margin's marker. `refused`: keys Jira
+   * refuses on create (a project the app cannot see, or one in the trash).
+   */
+  function busySite(opts: { projects?: Record<string, string>; margin?: string[]; refused?: string[]; marker?: Record<string, unknown> } = {}) {
+    const created = new Set<string>();
+    let id = 500;
+    let n = 1;
+    const ids: Record<string, string> = {};
+    h.responder.fn = (method, path, body) => {
+      const p = /^\/rest\/api\/3\/project\/([A-Z0-9_]+)$/.exec(path);
+      if (p && method === "GET") {
+        const key = p[1]!;
+        if (opts.projects?.[key] !== undefined || opts.margin?.includes(key) || created.has(key)) {
+          ids[key] ??= String(id++);
+          return { id: ids[key], key, name: opts.projects?.[key] ?? "Plant Changes", issueTypes: types };
+        }
+        throw new JiraError(`No project could be found with key '${key}'.`, 404);
+      }
+      const prop = /^\/rest\/api\/3\/project\/([A-Z0-9_]+)\/properties\/(margin\.[a-z]+)$/.exec(path);
+      if (prop && method === "GET") {
+        const [, key, name] = prop;
+        if (name === "margin.setup" && (opts.margin?.includes(key!) || created.has(key!))) return { value: { by: "margin", ...opts.marker } };
+        throw new JiraError("missing", 404);
+      }
+      if (path === "/rest/api/3/project" && method === "POST") {
+        const key = (body as { key: string }).key;
+        if (opts.refused?.includes(key)) throw new JiraError(`POST /rest/api/3/project → HTTP 400: {"errors":{"projectKey":"Project '${key}' uses this project key."}}`, 400);
+        created.add(key);
+        return { id: 1, key };
+      }
+      if (path === "/rest/api/3/issue" && method === "POST") return { key: `X-${n++}` };
+      if (path.startsWith("/rest/api/3/workflowscheme/project")) return { values: [{ workflowScheme: { defaultWorkflow: "W" } }] };
+      if (path === "/rest/api/3/workflows" && method === "POST") return { workflows: [], statuses: [] };
+      return {};
+    };
+    return { ids };
+  }
+
+  const writesTo = (key: string, id: string) =>
+    calls.filter(
+      (c) =>
+        c.method !== "GET" &&
+        (c.path.startsWith(`/rest/api/3/project/${key}/`) ||
+          (c.path === "/rest/api/3/issue" && (c.body as { fields: { project: { id: string } } }).fields.project.id === id)),
+    );
+
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    moc.stub = true;
+  });
+
+  it("passes over another team's MOC project, writes nothing to it, and sets up in PMOC", async () => {
+    const site = busySite({ projects: { MOC: "Mobile Ops Center" } });
+    await runSetup({ installerAccountId: "admin-1" });
+    const posts = calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/project");
+    expect(posts.map((c) => (c.body as { key: string }).key)).toEqual(["PMOC"]);
+    expect(writesTo("MOC", site.ids["MOC"]!)).toEqual([]);
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/issue")).toHaveLength(7);
+    expect(seedRecords).toHaveBeenLastCalledWith(expect.objectContaining({ key: "PMOC" }), expect.anything());
+    expect(store.get("margin:project-key")).toBe("PMOC");
+    expect(calls.find((c) => c.method === "PUT" && c.path === "/rest/api/3/project/PMOC/properties/margin.setup")?.body).toMatchObject({
+      by: "margin",
+      createdProject: true,
+    });
+    const status = store.get("margin:setup-status") as { projectKey: string; notes: string[]; failed: string[] };
+    expect(status.projectKey).toBe("PMOC");
+    expect(status.failed).toEqual([]);
+    expect(status.notes.join("\n")).toMatch(/MOC belongs to another project \("Mobile Ops Center"\)/);
+  });
+
+  it("never wires the validator into the other team's workflows", async () => {
+    const site = busySite({ projects: { MOC: "Mobile Ops Center" } });
+    await runSetup({ installerAccountId: "admin-1" });
+    expect(calls.some((c) => c.path.includes(`projectId=${site.ids["MOC"]}`))).toBe(false);
+  });
+
+  it("moves on when Jira refuses a free-looking key (a project the app cannot see, or one in the trash)", async () => {
+    busySite({ refused: ["MOC"] });
+    await runSetup({ installerAccountId: "admin-1" });
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/project").map((c) => (c.body as { key: string }).key)).toEqual(["MOC", "PMOC"]);
+    expect(store.get("margin:project-key")).toBe("PMOC");
+  });
+
+  it("reuses Margin's own project at a fallback key on a reinstall, creating nothing", async () => {
+    busySite({ projects: { MOC: "Mobile Ops Center" }, margin: ["PMOC"] });
+    await runSetup({ installerAccountId: "admin-1" });
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/project")).toHaveLength(0);
+    expect(store.get("margin:project-key")).toBe("PMOC");
+  });
+
+  it("stops with a plain message when every candidate key is taken", async () => {
+    busySite({ projects: { MOC: "A", PMOC: "B", MGNMOC: "C", MARGINMOC: "D" } });
+    const failed = await runSetup({ installerAccountId: "admin-1" });
+    expect(failed).toEqual(["project"]);
+    expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+    expect(vi.mocked(console.error).mock.calls.flat().join("\n")).toMatch(/no project key Margin may use.*MARGIN_PROJECT_KEY/);
+  });
+
+  it("uses a project named in MARGIN_PROJECT_KEY as it is, even without Margin's marker", async () => {
+    busySite({ projects: { OPS: "Operations" } });
+    process.env["MARGIN_PROJECT_KEY"] = "OPS";
+    await runSetup({ installerAccountId: "admin-1" });
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/project")).toHaveLength(0);
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/issue")).toHaveLength(7);
+    expect(store.get("margin:project-key")).toBe("OPS");
+  });
+
+  it("marks every sample item it seeds, so removal can tell them from anyone else's", async () => {
+    busySite();
+    await runSetup({ installerAccountId: "admin-1" });
+    const marks = calls.filter((c) => c.method === "PUT" && c.path.endsWith("/properties/margin.sample"));
+    expect(marks).toHaveLength(7);
+    expect(marks[0]).toMatchObject({ path: "/rest/api/3/issue/X-1/properties/margin.sample", body: { slot: "change-1", project: "MOC" } });
+  });
+
+  it("seeds no sample after it was removed, and keeps the removal on the marker", async () => {
+    busySite({ margin: ["MOC"], marker: { sampleRemoved: "2026-12-11T10:00:00.000Z" } });
+    await runSetup({ upgraderAccountId: "admin-1" });
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/issue")).toHaveLength(0);
+    expect(calls.find((c) => c.method === "PUT" && c.path.endsWith("margin.setup"))?.body).toMatchObject({ sampleRemoved: "2026-12-11T10:00:00.000Z" });
+    expect((store.get("margin:setup-status") as { notes: string[] }).notes.join("\n")).toMatch(/Re-create sample data/);
+  });
+});
