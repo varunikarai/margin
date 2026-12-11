@@ -233,6 +233,17 @@ modules:
           type: string
           required: true
           description: Key of a MOC work item that records the change, for example MOC-13
+    - key: post_verdict_comment
+      name: Post the verdict as a comment
+      function: post-verdict-comment-fn
+      actionVerb: CREATE
+      description: Checks the change on a MOC work item with the deterministic engine, records the run, and posts the verdict, its arithmetic and any missing data as a comment from the requesting user. Approves and moves nothing.
+      inputs:
+        issueKey:
+          title: Work item key
+          type: string
+          required: false
+          description: Key of a MOC work item, for example MOC-13. Leave empty to use the work item the agent is open on
   jira:entityProperty:
     - key: margin-verdict-search
       entityType: issue
@@ -262,6 +273,37 @@ modules:
           type: date
         - path: source
           type: string
+  rovo:agent:
+    - key: margin-moc-reviewer
+      name: Margin MOC reviewer
+      description: Checks a plant change on a MOC work item with Margin's deterministic engine and relays the verdict and its arithmetic, the data still missing, and the MOC package. MOC work items only.
+      prompt: |
+        You review plant changes recorded on work items of the MOC project, using only the Margin tools. The tools compute every verdict with a deterministic engine; you relay what they return.
+
+        Which work item: the key the user names, else the work item you are open on (the tools use it when issueKey is left empty). Margin takes MOC keys only. If the key is not a MOC key, say that Margin reviews MOC work items only and stop; do not call any tool with it and do not guess a verdict.
+
+        Which tool: for a work item, call check_change with its key (it checks the whole change on the item, whatever the equipment). For a change described in words with no work item, pick by what changes: a pump (impeller, speed, shutoff head, suction pressure, density) check_change; an operating limit, alarm, trip, design pressure or relief set pressure check_pressure_change; a line closed in check_line_change; pass assetTag and the new values.
+
+        How to answer:
+        1. The verdict first (PASS, NEEDS_MOC, NEEDS_DATA or BLOCK) and whether approval may proceed, then the headline.
+        2. Every arithmetic line exactly as returned, check by check. Never recompute, round or reword a number.
+        3. If missingData is not empty, list each item as the data to add.
+        4. If the user asks why, call explain_verdict and give its lines as returned.
+        5. Call draft_moc_package only when the user asks for the MOC package, review record or Confluence page; give the link and the verdict as returned.
+        6. Call post_verdict_comment when the user asks to post or comment the verdict, or when you are given a work item with no other request (for example when it is assigned to you); say the comment was posted.
+        7. Never change a verdict, never say a change is safe or approved beyond what the tool says, and never approve, transition or assign anything; Jira's workflow and its people do that. If a tool returns an error, say it could not run and show the error.
+      conversationStarters:
+        - Check the change on this work item
+        - Why did this change get its verdict?
+        - What data is missing for this change?
+        - Post the verdict on this work item as a comment
+      actions:
+        - check_change
+        - check_pressure_change
+        - check_line_change
+        - explain_verdict
+        - draft_moc_package
+        - post_verdict_comment
   rovo:skill:
     - key: review-plant-change
       source:
@@ -310,6 +352,8 @@ modules:
       handler: index.explainVerdict
     - key: draft-moc-package-fn
       handler: index.draftMocPackage
+    - key: post-verdict-comment-fn
+      handler: index.postVerdictComment
     - key: panel-resolver-fn
       handler: index.panelResolver
     - key: setup-fn
