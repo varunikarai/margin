@@ -93,3 +93,12 @@ function nothingChecked(change: Change, plant: Equipment[]): CheckResult {
     notes,
   };
 }
+export {
+  type JointRun,
+  type JointVerdict,
+  JOINT_CHECKS,
+  JOINT_VERSION,
+  evaluateJoint,
+  pressurePath,
+  sameValue,
+} from "./joint.ts";

@@ -1,0 +1,184 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import {
+  type Change,
+  type EngineConfig,
+  type Equipment,
+  C2,
+  JOINT_VERSION,
+  evaluate,
+  evaluateJoint,
+  pressurePath,
+  sameValue,
+} from "../src/index.ts";
+
+interface Vector {
+  id: string;
+  description: string;
+  config: EngineConfig;
+  plant: Equipment[];
+  change: Change;
+  openChanges: Change[];
+  expected: {
+    status: string;
+    contributing: string[];
+    conflicts: number;
+    runs: {
+      assetTag: string;
+      checkId: string;
+      status: string;
+      alone: Record<string, string>;
+      outputs: Record<string, { value: number; unit: string }>;
+    }[];
+  };
+}
+
+const file = fileURLToPath(new URL("../../../test-vectors/b7-joint.json", import.meta.url));
+const doc = JSON.parse(readFileSync(file, "utf8")) as {
+  formulaVersion: string;
+  tolerance: { relative: number };
+  vectors: Vector[];
+};
+const byId = (id: string) => doc.vectors.find((v) => v.id === id)!;
+
+describe("B7 shared test vectors", () => {
+  it("targets the current joint version", () => {
+    expect(doc.formulaVersion).toBe(JOINT_VERSION);
+  });
+
+  for (const v of doc.vectors) {
+    it(`${v.id}: ${v.description}`, () => {
+      const j = evaluateJoint(v.change, v.openChanges, v.plant, v.config);
+      expect(j.status).toBe(v.expected.status);
+      expect(j.contributing).toEqual(v.expected.contributing);
+      expect(j.conflicts).toHaveLength(v.expected.conflicts);
+      expect(j.runs.map((r) => [r.assetTag, r.result.checkId])).toEqual(v.expected.runs.map((r) => [r.assetTag, r.checkId]));
+      v.expected.runs.forEach((want, i) => {
+        const got = j.runs[i]!;
+        expect(got.result.status, `${want.checkId} on ${want.assetTag}`).toBe(want.status);
+        expect(got.alone).toEqual(want.alone);
+        for (const [key, o] of Object.entries(want.outputs)) {
+          const out = got.result.outputs[key];
+          expect(out, key).toBeDefined();
+          expect(out!.unit).toBe(o.unit);
+          expect(Math.abs(out!.value - o.value) / Math.abs(o.value)).toBeLessThan(doc.tolerance.relative);
+        }
+      });
+      expect(j.arithmetic.length).toBeGreaterThan(0);
+    });
+  }
+});
+
+describe("B7 joint evaluation", () => {
+  const v1 = byId("j-001");
+
+  it("leaves each change's own verdict unchanged: C2 and C5 PASS for each alone, so each can be approved", () => {
+    for (const c of v1.openChanges.concat(v1.change)) {
+      const v = evaluate(c, v1.plant, v1.config);
+      // C1 sends a changed spec to MOC review (NEEDS_MOC), which Approve allows.
+      expect(v.status).toBe("NEEDS_MOC");
+      for (const id of ["C2", "C5"]) expect(v.results.find((r) => r.checkId === id)!.status).toBe("PASS");
+    }
+  });
+
+  it("shows the joint arithmetic: contributing changes, alone vs together, and p_max over the limit", () => {
+    const j = evaluateJoint(v1.change, v1.openChanges, v1.plant, v1.config);
+    const c2 = j.runs.find((r) => r.result.checkId === "C2")!;
+    expect(c2.changeIds).toEqual(["MOC-201", "MOC-202"]);
+    expect(c2.result.arithmetic[0]).toBe("Combined state of P-101: MOC-201 + MOC-202.");
+    expect(c2.result.arithmetic[1]).toBe("Alone: MOC-201 PASS, MOC-202 PASS. Together: BLOCK.");
+    expect(c2.result.arithmetic.some((l) => l.includes("p_max = 1.9000 barg + 8.2551 bar = 10.1551 barg"))).toBe(true);
+    expect(c2.result.limitHit?.name).toBe("E-101 design pressure");
+    expect(j.arithmetic).toContain("C2 on P-101: MOC-201 PASS, MOC-202 PASS alone, BLOCK together.");
+    expect(j.arithmetic[0]).toContain("MOC-201 (temporary: suctionPressureMax 1.9 barg)");
+  });
+
+  it("keeps the inner check's own formula version", () => {
+    const j = evaluateJoint(v1.change, v1.openChanges, v1.plant, v1.config);
+    expect(j.runs.find((r) => r.result.checkId === "C2")!.result.formulaVersion).toBe(C2.version);
+    expect(j.formulaVersion).toBe(JOINT_VERSION);
+  });
+
+  it("does not depend on which change is the candidate", () => {
+    const a = evaluateJoint(v1.change, v1.openChanges, v1.plant, v1.config);
+    const b = evaluateJoint(v1.openChanges[0]!, [v1.change], v1.plant, v1.config);
+    expect(b.status).toBe(a.status);
+    expect(b.runs.map((r) => [r.result.checkId, r.result.status, r.result.outputs])).toEqual(
+      a.runs.map((r) => [r.result.checkId, r.result.status, r.result.outputs]),
+    );
+  });
+
+  it("does not depend on the order of the open changes", () => {
+    const v4 = byId("j-004");
+    const extra: Change = { ...v1.change, id: "MOC-300" };
+    const a = evaluateJoint(v4.change, [...v4.openChanges, extra], v4.plant, v4.config);
+    const b = evaluateJoint(v4.change, [extra, ...v4.openChanges].reverse(), v4.plant, v4.config);
+    expect(b).toEqual(a);
+  });
+
+  it("names the conflicting field and both values", () => {
+    const v3 = byId("j-003");
+    const j = evaluateJoint(v3.change, v3.openChanges, v3.plant, v3.config);
+    expect(j.conflicts[0]).toBe("P-101.impellerDiameter: MOC-202 sets 245 mm, MOC-203 sets 250 mm; one item cannot have both");
+  });
+
+  it("shows the derate it applied to the downstream item", () => {
+    const v4 = byId("j-004");
+    const j = evaluateJoint(v4.change, v4.openChanges, v4.plant, v4.config);
+    const c2 = j.runs.find((r) => r.result.checkId === "C2")!;
+    expect(c2.result.arithmetic[0]).toBe("Combined state of P-101: MOC-201, with E-101.designPressure = 9.8 barg (MOC-204).");
+  });
+
+  it("lays a derate on a pump's casing over the record when another pump feeds it (pumps in series)", () => {
+    const plant = structuredClone(v1.plant);
+    const booster: Equipment = {
+      tag: "P-103",
+      kind: "pump",
+      design: { designPressure: { value: 12, unit: "barg", source: "DATASHEET" } },
+    };
+    plant.find((e) => e.tag === "P-101")!.downstream = ["E-101", "P-103"];
+    plant.push(booster);
+    const derate: Change = {
+      id: "MOC-210",
+      assetTag: "P-103",
+      type: "temporary",
+      oldSpec: {},
+      newSpec: { designPressure: { value: 9.5, unit: "barg", source: "USER" } },
+    };
+    const suction = v1.openChanges[0]!;
+    expect(evaluate(suction, plant, v1.config).results.find((r) => r.checkId === "C2")!.status).toBe("PASS");
+    const j = evaluateJoint(derate, [suction], plant, v1.config);
+    const c2 = j.runs.find((r) => r.result.checkId === "C2")!;
+    expect(c2.result.status).toBe("BLOCK");
+    expect(c2.result.limitHit?.name).toBe("P-103 design pressure");
+    expect(c2.result.arithmetic[0]).toBe("Combined state of P-101: MOC-201, with P-103.designPressure = 9.5 barg (MOC-210).");
+  });
+
+  it("never lays an asset's own changes over its own record, so C2 still scales from the reference impeller", () => {
+    const j = evaluateJoint(v1.change, v1.openChanges, v1.plant, v1.config);
+    const c2 = j.runs.find((r) => r.result.checkId === "C2")!;
+    expect(c2.result.inputs["impellerDiameter"]?.value).toBe(240);
+    expect(c2.result.inputs["impellerDiameter.new"]?.value).toBe(245);
+  });
+
+  it("finds the path from any item on it, a relief valve included", () => {
+    expect(pressurePath("X-1", byId("j-001").plant)).toEqual(["X-1"]);
+    expect(pressurePath("E-101", byId("j-001").plant)).toEqual(["E-101", "P-101", "PSV-101"]);
+    expect(pressurePath("PSV-101", byId("j-001").plant)).toEqual(["E-101", "P-101", "PSV-101"]);
+    expect(pressurePath("V-102", byId("j-001").plant)).toEqual(["P-102", "V-102"]);
+  });
+
+  it("refuses a clock with no UTC offset", () => {
+    expect(() => evaluateJoint(v1.change, v1.openChanges, v1.plant, { ...v1.config, now: "2026-12-11T10:00:00" })).toThrow(/UTC offset/);
+  });
+
+  it("compares JSON values strictly", () => {
+    expect(sameValue({ value: 1, unit: "barg" }, { unit: "barg", value: 1 })).toBe(true);
+    expect(sameValue({ value: 1, unit: "barg" }, { value: 1, unit: "bar" })).toBe(false);
+    expect(sameValue([1, 2], [1, 2])).toBe(true);
+    expect(sameValue([1, 2], { 0: 1, 1: 2 })).toBe(false);
+    expect(sameValue(1, "1")).toBe(false);
+    expect(sameValue(null, {})).toBe(false);
+  });
+});

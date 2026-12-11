@@ -16,6 +16,7 @@ its verifier before it is merged.
 | `c4-clock.json` | C4 temporary-change clock | 13 |
 | `c5-relief.json` | C5 relief basis | 14 |
 | `c6-thermal.json` | C6 trapped-liquid thermal expansion | 10 |
+| `b7-joint.json` | B7 compounding: joint evaluation of the open changes on one pressure path (also carries `openChanges`) | 7 |
 
 A vector whose input the check refuses outright (a negative flow, say)
 carries `"rejected": true` with `"status": "NEEDS_DATA"`: the check throws
