@@ -76,6 +76,18 @@ describe("explain_verdict action", () => {
     expect(await explainVerdict({})).toMatchObject({ verdict: "ERROR", allowedOnApproval: false });
   });
 
+  it("refuses values given beside the key instead of explaining the stored change as if it covered them", async () => {
+    read.mockResolvedValue(demo("change-2")); // P-102 260 mm: NEEDS_MOC, allowed
+    const out = (await explainVerdict({ issueKey: "MOC-4", impellerDiameterMm: 300 } as never)) as { verdict: string; error: string; allowedOnApproval: boolean };
+    expect(out).toMatchObject({ verdict: "ERROR", allowedOnApproval: false });
+    expect(out.error).toMatch(/^impellerDiameterMm: given with issueKey MOC-4, so not used\. explain_verdict reads the change recorded on that work item/);
+    expect(await explainVerdict({ issueKey: "MOC-4", assetTag: "P-101" } as never)).toMatchObject({ verdict: "ERROR" });
+    expect(await explainVerdict({ issueKey: "MOC-4", impeller_diameter_mm: 300 } as never)).toMatchObject({ verdict: "ERROR" });
+    expect(read).not.toHaveBeenCalled();
+    // The platform's context and blank values are not values.
+    expect(await explainVerdict({ issueKey: "MOC-4", assetTag: "", context: { cloudId: "x" } } as never)).toMatchObject({ verdict: "NEEDS_MOC" });
+  });
+
   it("reports an error, never a verdict, when Jira fails", async () => {
     read.mockRejectedValue(new Error("HTTP 500"));
     expect(await explainVerdict({ issueKey: "MOC-3" })).toMatchObject({ verdict: "ERROR", error: "HTTP 500" });
