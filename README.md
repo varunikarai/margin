@@ -4,6 +4,10 @@
 
 **The engineering check every plant change has to pass before Jira lets it through.**
 
+**Judging?** [JUDGES.md](JUDGES.md): install, the seven sample verdicts with
+their numbers, where to look, how to remove the sample, and how to re-run
+every number.
+
 Ravi logs a bigger impeller on pump P-101 as like-for-like. Margin does the
 arithmetic: at shutoff the pump can now reach **10.8 barg**, above the
 **10.0 barg** design pressure of exchanger E-101, a case its relief study
@@ -21,7 +25,8 @@ exchanger is rated 16 barg, goes through.
 1. **Install, nothing to set up.** Install from the link in
    [apps/forge/INSTALL.md](apps/forge/INSTALL.md), in Jira and then in
    Confluence on the same site. Within a minute or two the app creates the
-   **Plant Changes** project (key `MOC`), puts it on its MOC workflow with
+   **Plant Changes** project (key `MOC`, or `PMOC` if your site already has
+   a `MOC` project, which Margin leaves alone), puts it on its MOC workflow with
    Margin's checks on *Approve* and *Close*, and adds seven demo changes
    and the equipment records. Refresh the project.
 2. **The refusal.** Open *P-101: replace impeller 240 mm → 260 mm*, move it
@@ -138,7 +143,7 @@ Screenshots from the development site, 2026-12-05.
   stored on that item). The skill's instructions, which tool to call for
   what: [SKILL.md](apps/forge/skills/review-plant-change/SKILL.md). A Rovo
   Studio agent built from the skill: [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 210 engine, 652 Forge app and 309 independent Python verifier
+- **Tests:** 210 engine, 675 Forge app and 309 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash

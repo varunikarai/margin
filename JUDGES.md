@@ -1,0 +1,111 @@
+# Trying Margin: a short path
+
+About 15 minutes in Jira, plus 1 minute to re-run every number below on your
+own machine.
+
+## 1. Install (about 3 minutes, then 1 to 2 minutes of setup)
+
+Use the installation link in [apps/forge/INSTALL.md](apps/forge/INSTALL.md#1-install).
+Install in Jira, then in Confluence on the same site. You need the Administer
+Jira permission.
+
+Setup then creates, as the app:
+
+- a company-managed project **Plant Changes**, key `MOC`. If your site already
+  has a `MOC` project, Margin leaves it alone and uses `PMOC` (then `MGNMOC`,
+  `MARGINMOC`). Nothing in any existing project is changed.
+- the **Margin MOC workflow** on that project, with Margin's check on
+  *Approve* and *Close*
+- seven sample changes, three past incidents and the links between them
+- one datasheet page per piece of equipment in a Confluence space **Plant
+  Engineering** (key `PLANT`, or `MGNPLANT` if your site has another `PLANT`)
+
+To see which key it used: Jira settings → **Apps** → **Margin equipment
+register** → *Sample data*. Refresh the project after a minute or two.
+
+## 2. The sample changes and their verdicts
+
+Work item keys depend on your site, so the items are named by summary.
+*Approve* refuses BLOCK and NEEDS_DATA, and lets PASS and NEEDS_MOC through.
+
+| Work item | Verdict | The numbers |
+|---|---|---|
+| P-101: replace impeller 240 mm → 260 mm | **BLOCK**, Approve refused | C2: 10.80 barg at shutoff ≥ E-101 design pressure 10.00 barg (estimate). C5: relief basis does not cover blocked outlet from P-101 |
+| P-102: replace impeller 240 mm → 260 mm | NEEDS_MOC, Approve allowed | C2: 10.80 barg < E-102 design pressure 16.00 barg |
+| P-101: replacement impeller from a new supplier (240 mm, same spec) | PASS, Approve allowed | C2: 9.42 barg < 10.00 barg; supplier change is administrative |
+| P-101: 260 mm impeller, vendor curve attached (shutoff head 100 m) | NEEDS_MOC, Approve allowed | C2: 9.84 barg < 10.00 barg, from the vendor curve |
+| E-101: temporary hose bypass (approved until 2026-12-01) | **BLOCK**, Approve refused | C4: past its approved end (10 days overdue on 2026-12-11) |
+| P-101: replace impeller 240 mm → 245 mm | **NEEDS_DATA**, Approve refused | C2: 9.76 barg, below 10.00 barg but within 10% on an estimate, so a vendor curve is needed |
+| L-101: isolation valves added at both ends | **BLOCK**, Approve refused | C6: closed-in water reaches 36.82 barg ≥ line design pressure 10.00 barg |
+
+## 3. Where to look (about 10 minutes)
+
+- **The refusal.** Open *P-101: replace impeller 240 mm → 260 mm*, move it
+  to *Technical review*, then *Hazard review*, then choose *Approve*. Jira
+  refuses it with the numbers. *P-102* with the same impeller goes through.
+- **The maths.** In the Margin panel on any item: *Show the maths*. Every
+  step, the estimate flagged, the formula version.
+- **The history.** Same panel, *Verdict history*: every run with its inputs
+  and hashes; *Replay* re-runs a past verdict and says whether it reproduces.
+- **The MOC package.** Same panel, *Write MOC package*: a Confluence page with
+  the change, the verdict, the arithmetic, the limits, the equipment history
+  and a sign-off table.
+- **The plant explorer.** Top bar → **Apps** → **Margin plant explorer**:
+  every change in the project, its verdict now, its approval state, overdue
+  temporary changes.
+- **The MCP tools.** Five tools (`check_change`, `check_pressure_change`,
+  `check_line_change`, `explain_verdict`, `draft_moc_package`). An admin turns
+  them on first: [INSTALL.md section 4](apps/forge/INSTALL.md#4-let-mcp-clients-use-margin-optional).
+- **The Rovo skill.** In Rovo chat, ask it to check a plant change by its
+  work item key. What it calls and when:
+  [SKILL.md](apps/forge/skills/review-plant-change/SKILL.md).
+
+## 4. Remove the sample (under a minute)
+
+Jira settings → **Apps** → **Margin equipment register** → *Sample data* →
+**Remove sample data**, then confirm. It deletes only the work items setup
+made and marked as its sample; anything you created or moved is kept and
+listed. The project, workflow and datasheet pages stay. **Re-create sample
+data** brings the items back, with new keys, about a minute later.
+
+## 5. Re-run every number (about 1 minute after `npm ci`)
+
+Node 22 or newer, Python 3.12 or newer.
+
+```bash
+git clone https://github.com/varunikarai/margin.git && cd margin
+npm ci
+```
+About 15 s.
+
+```bash
+npm run demo:verdicts --workspace @margin/forge -- 2026-12-11
+```
+Under 1 s. Runs the engine on the seed data. Expected, among the lines:
+
+```
+change-1  P-101: replace impeller 240 mm → 260 mm
+  BLOCK, Approve refused: P-101: C2 10.80 barg ≥ E-101 design pressure 10.00 barg.
+change-4  P-101: 260 mm impeller, vendor curve attached (shutoff head 100 m)
+  NEEDS_MOC, Approve allowed: P-101: not a replacement in kind; MOC review required. C2 9.84 barg < E-101 design pressure 10.00 barg.
+change-6  P-101: replace impeller 240 mm → 245 mm
+  NEEDS_DATA, Approve refused: P-101: cannot be confirmed with the data on record. C2 9.76 barg < E-101 design pressure 10.00 barg.
+change-7  L-101: isolation valves added at both ends
+  BLOCK, Approve refused: L-101: C6 36.82 barg ≥ L-101 design pressure 10.00 barg.
+```
+Leave the date off to evaluate C4 against today.
+
+```bash
+npm test
+```
+About 4 s. Expected: `Tests  210 passed (210)` (engine) and
+`Tests  675 passed (675)` (Forge app, which pins all seven verdicts in
+`apps/forge/test/demo.test.ts`).
+
+```bash
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r verification/requirements.txt
+pytest -q verification
+```
+About 20 s. Expected: `309 passed`. An independent Python version of each
+check, compared with the engine on shared vectors.
