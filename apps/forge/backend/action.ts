@@ -13,7 +13,7 @@ import { checkIssueAndRecord, checkRaw } from "./check.ts";
 import { getPlant } from "./plantSource.ts";
 import type { Actor as Who } from "./core/history.ts";
 import { explain } from "./core/explain.ts";
-import { type ProposalInput, buildChange, fieldsNotFor, inputsBesideKey, misnamedInputs, temperatureOrderError, unitSuspectsForChange } from "./core/proposal.ts";
+import { type ProposalInput, buildChange, fieldsNotFor, inputsBesideKey, misnamedInputs, temperatureOrderError, unitSuspectsForChange, unreadQuantityInputs } from "./core/proposal.ts";
 import type { Assessment } from "./core/verdict.ts";
 import { writePackage } from "./package.ts";
 import { notMocKey } from "./project.ts";
@@ -93,6 +93,15 @@ export async function checkChange(payload: CheckChangeInput & { context?: unknow
     if (misnamed.length > 0) {
       const names = misnamed.map((m) => `"${m.given}" is not an input; the field is "${m.meant}"`).join("; ");
       return { verdict: "ERROR", error: `${names}. Check again with that name, or the value is not checked.`, allowedOnApproval: false };
+    }
+    const unread = unreadQuantityInputs(payload as Record<string, unknown>);
+    if (unread.length > 0) {
+      const names = unread.map((n) => `"${n}"`).join(", ");
+      return {
+        verdict: "ERROR",
+        error: `${names}: not an input of this tool, so not checked. Give the value in one of its inputs (for example densityMaxKgM3 for a density, in kg/m3), or leave it out.`,
+        allowedOnApproval: false,
+      };
     }
     const plant = await getPlant();
     // The panel save refuses a field the equipment does not have; so does the tool, rather
