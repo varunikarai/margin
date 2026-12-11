@@ -138,7 +138,7 @@ Screenshots from the development site, 2026-12-05.
   stored on that item). The skill's instructions, which tool to call for
   what: [SKILL.md](apps/forge/skills/review-plant-change/SKILL.md). A Rovo
   Studio agent built from the skill: [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 210 engine, 652 Forge app and 309 independent Python verifier
+- **Tests:** 232 engine, 652 Forge app and 319 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash
@@ -163,7 +163,7 @@ differential tests call the engine through Node and are skipped without it.
 | C3 | Setpoint ordering | Do operating, alarm, trip, relief set and design pressure still sit in the right order? |
 | C4 | Temporary-change clock | Has a temporary change outlived its expiry? |
 | C5 | Relief basis | Does the change create an overpressure case the relief study never covered? |
-| C6 | Trapped-liquid thermal expansion | Can heated, blocked-in liquid overpressure a line? |
+| C6 | Trapped-liquid thermal expansion | Can heated, blocked-in liquid overpressure a line or exchanger shell? |
 
 The physics behind each check, with derivations, assumptions and limits:
 [docs/ENGINEERING-BASIS.md](docs/ENGINEERING-BASIS.md). How much of OSHA
