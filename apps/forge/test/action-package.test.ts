@@ -54,6 +54,15 @@ describe("draft_moc_package", () => {
     expect(write).not.toHaveBeenCalled();
   });
 
+  it("refuses values given beside the key, before anything is read or written", async () => {
+    const out = await draftMocPackage({ issueKey: "MOC-4", impellerDiameterMm: 300 } as never);
+    expect(out).toEqual({
+      outcome: "ERROR",
+      error: "impellerDiameterMm: given with issueKey MOC-4, so not used. draft_moc_package reads the change recorded on that work item. Call it with issueKey alone, or call check_change with assetTag and the new values (no issueKey) to check those.",
+    });
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it("returns an error instead of throwing", async () => {
     write.mockRejectedValue(new Error("could not read MOC-13 (HTTP 403)"));
     expect(await draftMocPackage({ issueKey: "MOC-13" })).toEqual({ outcome: "ERROR", error: "could not read MOC-13 (HTTP 403)" });
