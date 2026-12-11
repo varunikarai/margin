@@ -185,9 +185,29 @@ export function isInputError(err: unknown): boolean {
 /** Jira shows the validator message in a small dialog: keep it to the decisive lines. */
 export const MAX_MESSAGE_LENGTH = 1000;
 
-/** The text Jira shows when it refuses the transition. */
+/**
+ * The flag's first line: the decision in plain words, from the verdict and the limit it reports,
+ * never anything the engine did not say. Jira's refusal flag is small, so this line carries it;
+ * the trace follows.
+ */
+export function refusalLead(a: Assessment): string {
+  if (a.checks.some((c) => c.checkId === "INPUT")) {
+    return "Refused by Margin: the change on this work item cannot be read. Correct it in the Margin panel, then try again.";
+  }
+  const who = a.assetTag && a.assetTag !== "?" ? `${a.assetTag}'s change` : "This change";
+  if (a.status === "NEEDS_DATA") {
+    return `Refused by Margin: ${who} cannot be confirmed with the data on record. Add the missing data in the Margin panel, then try again.`;
+  }
+  const over = a.limits.find((l) => l.exceeded);
+  if (over) {
+    return `Refused by Margin: ${who} exceeds ${over.name}, ${over.value.toFixed(2)} ${over.unit} against ${over.limit.toFixed(2)} ${over.unit}. Do not approve.`;
+  }
+  return `Refused by Margin: ${who} exceeds a design limit. Do not approve.`;
+}
+
+/** The text Jira shows when it refuses the transition: the plain first line, a blank line, then the trace. */
 export function refusalMessage(a: Assessment): string {
-  const lines = [`Margin: ${a.status}. ${a.headline}`];
+  const lines = [refusalLead(a), "", `Margin: ${a.status}. ${a.headline}`];
   for (const c of a.checks) {
     if (c.status === "PASS") continue;
     lines.push(`${c.checkId} ${c.status}${c.estimate ? " (estimate)" : ""}:`);

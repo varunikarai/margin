@@ -138,7 +138,7 @@ Screenshots from the development site, 2026-12-05.
   stored on that item). The skill's instructions, which tool to call for
   what: [SKILL.md](apps/forge/skills/review-plant-change/SKILL.md). A Rovo
   Studio agent built from the skill: [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 210 engine, 637 Forge app and 309 independent Python verifier
+- **Tests:** 210 engine, 648 Forge app and 309 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
 ```bash

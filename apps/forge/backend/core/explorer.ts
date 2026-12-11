@@ -8,6 +8,7 @@
  */
 
 import type { ApprovalState } from "./history.ts";
+import { MOC_STATUSES } from "./mocWorkflow.ts";
 import type { Assessment } from "./verdict.ts";
 
 export type Filter = "all" | "open" | "refused" | "overdue";
@@ -52,6 +53,12 @@ export interface ExplorerRow {
   verdict: { status: Assessment["status"]; allowed: boolean; headline: string } | null;
   approval: Approval;
   approvedAt?: string;
+  /**
+   * An approval is on record but the item is back before approval in the workflow (Return to
+   * draft, or Extend: new review), so the Jira status no longer says Approved. The page says so
+   * beside the approval instead of showing a green Approved next to "Draft".
+   */
+  movedBack?: boolean;
   /** A change is recorded and the approval gate refuses it now (BLOCK or NEEDS_DATA). */
   refused: boolean;
   /** Open temporary change past its approved end (C4 BLOCK). */
@@ -80,6 +87,16 @@ export function approvalOf(state: ApprovalState | undefined): { approval: Approv
   return { approval, approvedAt: state.approved.at };
 }
 
+/** The Margin MOC workflow's statuses before Approved: an approved item found in one was sent back. */
+const BEFORE_APPROVAL: ReadonlySet<string> = new Set(
+  MOC_STATUSES.filter((s) => s.key === "draft" || s.key === "technical" || s.key === "hazard").map((s) => s.name),
+);
+
+/** Approved on record, but the item now sits before approval (a to-do status, or one of the review statuses). */
+export function movedBack(issue: ExplorerIssue, approvedAt: string | undefined): boolean {
+  return approvedAt !== undefined && (issue.statusCategory === "new" || BEFORE_APPROVAL.has(issue.statusName));
+}
+
 /** C4's line in a verdict, if C4 ran (it runs on temporary changes only). */
 export function clockLine(a: Assessment | null): Assessment["checks"][number] | undefined {
   return a?.checks.find((c) => c.checkId === "C4");
@@ -105,6 +122,7 @@ export function explorerRow(
   const expiry = isObject(raw) && typeof raw["expiry"] === "string" ? raw["expiry"] : null;
   const open = issue.statusCategory !== "done";
   const c4 = clockLine(assessment);
+  const approvalPart = approvalOf(approval);
   return {
     key: issue.key,
     summary: issue.summary,
@@ -115,7 +133,8 @@ export function explorerRow(
     changeType,
     expiry,
     verdict: assessment ? { status: assessment.status, allowed: assessment.allowed, headline: assessment.headline } : null,
-    ...approvalOf(approval),
+    ...approvalPart,
+    ...(movedBack(issue, approvalPart.approvedAt) ? { movedBack: true } : {}),
     refused: assessment !== null && !assessment.allowed,
     overdue: open && changeType === "temporary" && c4?.status === "BLOCK",
     ...(c4?.arithmetic[0] ? { clock: c4.arithmetic[0] } : {}),
@@ -138,4 +157,23 @@ export function matches(row: ExplorerRow, filter: Filter): boolean {
 
 export function countRows(rows: ExplorerRow[]): Record<Filter, number> {
   return Object.fromEntries(FILTERS.map((f) => [f, rows.filter((r) => matches(r, f)).length])) as Record<Filter, number>;
+}
+
+/** Worst verdict first, as the approval gate ranks them. */
+const VERDICT_RANK: Readonly<Record<string, number>> = { BLOCK: 0, NEEDS_DATA: 1, NEEDS_MOC: 2, PASS: 3 };
+
+function keyNumber(key: string): number {
+  const n = /-(\d+)$/.exec(key)?.[1];
+  return n === undefined ? Number.MAX_SAFE_INTEGER : Number(n);
+}
+
+/**
+ * The page's order: work items that carry a change first, worst verdict first (BLOCK, NEEDS_DATA,
+ * NEEDS_MOC, PASS), then the items with no change recorded. Inside each group, by work item number.
+ * Found on dev 2026-12-09: in search order the table opened on three incidents with no change, and
+ * the changes a reader came for started on row 4.
+ */
+export function sortRows(rows: readonly ExplorerRow[]): ExplorerRow[] {
+  const rank = (r: ExplorerRow) => (r.verdict ? (VERDICT_RANK[r.verdict.status] ?? 4) : 5);
+  return [...rows].sort((a, b) => rank(a) - rank(b) || keyNumber(a.key) - keyNumber(b.key) || a.key.localeCompare(b.key));
 }
