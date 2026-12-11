@@ -191,6 +191,11 @@ this shows what the engine decides on a realistic mix, not a real-world rate.
 Every change and its verdict: [docs/MEASURED.md](docs/MEASURED.md). CI reruns
 it and fails if this page or that sentence drifts.
 
+Benchmark, 42 pre-registered cases (7 from public incident reports): false approvals 16 of 17 for a status-only gate, 14 for a checklist gate, 1 for Margin; Margin refused 1 of 17 safe changes.
+The expected verdicts were set by the process-safety owner and committed before
+any gate existed. Margin's miss (a temporary trailer inside its approved period)
+and its false refusal are in [benchmark/RESULTS.md](benchmark/RESULTS.md).
+
 ## How to check every number
 Each number on this page, what kind of number it is, and the command that
 gives it again from a clone (after `npm ci` at the root).
@@ -203,6 +208,7 @@ gives it again from a clone (after `npm ci` at the root).
 | Six checks, four verdicts | count | `ls packages/engine/src/checks`; the four statuses in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Seven demo changes and their verdicts | measured by test | `cd apps/forge && npx vitest run test/demo.test.ts` |
 | 40 requests: 16 refused (9 BLOCK, 7 NEEDS_DATA), 16 to MOC review, 8 pass | measured on invented data, not a real-world rate | `node --experimental-strip-types --no-warnings demo-plant/measure.ts --check` (fails if [docs/MEASURED.md](docs/MEASURED.md) or the sentence under "Measured" drifts) |
+| Benchmark: false approvals 16 / 14 / 1 of 17 (status-only, checklist, Margin); Margin 1 false refusal of 17 safe | measured on 42 pre-registered cases, 35 constructed and 7 rebuilt from public reports with assumed values marked; not a real-world rate | `npm run benchmark -- --check` (fails if [benchmark/RESULTS.md](benchmark/RESULTS.md) drifts); every case and miss is listed there |
 | Test counts (engine, Forge app, Python verifiers) | measured | `npm test` prints the engine and Forge app counts; `pytest -q verification` the Python count. CI runs all three on every PR |
 | Shared vectors and differential agreement | measured | `pytest -q verification` (the `*_vectors` and `*_differential` tests; the differentials need Node and `npm ci`); vectors per file in [test-vectors/](test-vectors/) |
 | Newest 200 work items (plant explorer, daily clock) | a limit in the code | `MAX_ITEMS` in `apps/forge/backend/project.ts` |
