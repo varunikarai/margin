@@ -4,8 +4,8 @@
  * numbers. The words and colours come from look.ts.
  */
 import React, { useState } from "react";
-import { Button, Inline, Lozenge, SectionMessage, Spinner, Stack, Strong, Text } from "@forge/react";
-import { STATUS, STATUS_ORDER, helpFor, type Status } from "./look";
+import { Button, Code, Inline, Lozenge, SectionMessage, Spinner, Stack, Strong, Text } from "@forge/react";
+import { SOURCE_LOOK, STATUS, STATUS_ORDER, helpFor, type Source, type Status } from "./look";
 
 export const StatusLozenge = ({ status }: { status: Status }) => (
   <Lozenge appearance={STATUS[status].appearance} isBold={STATUS[status].isBold}>
@@ -92,3 +92,17 @@ export const NumberHelp = ({
     </Stack>
   );
 };
+
+/**
+ * One input or result as "show the maths" lists it: the register's name, the value as recorded,
+ * where it came from and the reference. The plant map's node detail uses the same row, so a node
+ * shows exactly what the maths view shows.
+ */
+export const InputRow = ({ v }: { v: { name: string; value: string; unit: string; source?: Source; ref?: string } }) => (
+  <Inline space="space.100" alignBlock="center" shouldWrap>
+    <Code>{v.name}</Code>
+    <Text>{`${v.value} ${v.unit}`.trim()}</Text>
+    {v.source ? <Lozenge appearance={SOURCE_LOOK[v.source].appearance}>{SOURCE_LOOK[v.source].text}</Lozenge> : null}
+    {v.ref ? <Text>{v.ref}</Text> : null}
+  </Inline>
+);
