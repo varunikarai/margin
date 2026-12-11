@@ -12,6 +12,7 @@ import { checkRaw } from "./core/run.ts";
 import { type Assessment, inputProblem } from "./core/verdict.ts";
 import { type Actor, readChangeProperty } from "./jira.ts";
 import { getPlant } from "./plantSource.ts";
+import { historyForIndex, indexVerdict } from "./search.ts";
 import { saveRecord } from "./store.ts";
 
 export { checkRaw };
@@ -22,6 +23,8 @@ export interface Recorded {
   record: VerdictRecord;
   /** Why the record could not be stored; undefined when it was stored. */
   recordError?: string;
+  /** Why the searchable copy (issue property `margin`) could not be written; undefined when it was. */
+  indexError?: string;
 }
 
 export interface RunContext {
@@ -30,6 +33,8 @@ export interface RunContext {
   surface: Surface;
   who: Who;
   transition?: { from?: string; to?: string };
+  /** The item's history, newest first, when the caller has already read it; saves a read for the search property. */
+  records?: VerdictRecord[];
 }
 
 /**
@@ -46,19 +51,30 @@ function storedOrderProblem(issueKey: string, raw: unknown, plant: Equipment[]):
   return order ? inputProblem(issueKey, tag, order.replace(/\.$/, "")) : undefined;
 }
 
-/** Check raw change JSON for a work item and store the run in its history. Pass `plant` when the caller already read it in this invocation. */
+/**
+ * Check raw change JSON for a work item, store the run in its history and copy
+ * the verdict to the item's search property. Pass `plant` when the caller
+ * already read it in this invocation.
+ */
 export async function checkAndRecordRaw(issueKey: string, raw: unknown, ctx: RunContext, plant?: Equipment[]): Promise<Recorded> {
   plant ??= await getPlant();
   const assessment = storedOrderProblem(issueKey, raw, plant) ?? checkRaw(issueKey, raw, plant);
   const record = buildRecord({ id: ctx.id, issueKey, raw, plant, assessment, surface: ctx.surface, actor: ctx.who, transition: ctx.transition });
+  // The history read for the approval state runs beside the write.
+  const history = historyForIndex(issueKey, ctx.records);
+  let recordError: string | undefined;
   try {
     await saveRecord(record, plant);
-    return { assessment, raw, record };
   } catch (err) {
-    const recordError = err instanceof Error ? err.message : String(err);
+    recordError = err instanceof Error ? err.message : String(err);
     console.error(`history ${issueKey}: could not store the ${ctx.surface} record: ${recordError}`);
-    return { assessment, raw, record, recordError };
   }
+  // A run that could not be stored is not in the history, so it does not count toward the approval either.
+  const indexError = await indexVerdict({ issueKey, raw, plant, assessment, source: ctx.surface, record: recordError ? undefined : record, history });
+  const out: Recorded = { assessment, raw, record };
+  if (recordError) out.recordError = recordError;
+  if (indexError) out.indexError = indexError;
+  return out;
 }
 
 /** Read the change on a work item, check it and store the run in its history. */
