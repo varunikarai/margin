@@ -195,6 +195,12 @@ describe("check_change action / MCP tool", () => {
     expect(await checkChange({ assetTag: "P-102", impellerDiameterMm: 250 })).toMatchObject({ verdict: "NEEDS_MOC" });
   });
 
+  it("refuses an end date on a change said to be permanent (C4 would be skipped)", async () => {
+    const out = (await checkChange({ assetTag: "P-102", impellerDiameterMm: 250, changeType: "permanent", expiry: "2020-01-01" })) as { verdict: string; error: string; allowedOnApproval: boolean };
+    expect(out).toMatchObject({ verdict: "ERROR", allowedOnApproval: false });
+    expect(out.error).toContain("given for a permanent change");
+  });
+
   it("still checks by key when the other inputs are blank, as some clients send them", async () => {
     read.mockResolvedValue(change("change-1"));
     expect(await checkChange({ issueKey: "MOC-3", assetTag: "", impellerDiameterMm: " ", description: undefined })).toMatchObject({ verdict: "BLOCK" });
