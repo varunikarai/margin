@@ -22,6 +22,8 @@ jobs:
         run: python3 demo-plant/build_plant.py && git diff --exit-code demo-plant/plant.json
       - name: Measured numbers are current
         run: node --experimental-strip-types --no-warnings demo-plant/measure.ts --check
+      - name: Playground builds
+        run: npm run build:playground
 
   forge:
     name: Forge app (build + manifest + lint)
