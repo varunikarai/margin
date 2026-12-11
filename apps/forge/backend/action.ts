@@ -126,6 +126,18 @@ export async function checkChange(payload: CheckChangeInput & { context?: unknow
 }
 
 /**
+ * Why explain_verdict or draft_moc_package refuses values given beside the key, or null. Both read
+ * the change recorded on the work item, so a value given with the key was dropped and the stored
+ * change's verdict came back as if it covered it: MOC-4 (P-102, 260 mm) asked with a 300 mm
+ * impeller was explained as NEEDS_MOC, allowed, though 300 mm exceeds the casing.
+ */
+function valuesBesideKey(tool: string, issueKey: string, payload: Record<string, unknown>): string | null {
+  const beside = inputsBesideKey(payload);
+  if (beside.length === 0) return null;
+  return `${beside.join(", ")}: given with issueKey ${issueKey}, so not used. ${tool} reads the change recorded on that work item. Call it with issueKey alone, or call check_change with assetTag and the new values (no issueKey) to check those.`;
+}
+
+/**
  * Rovo action `explain_verdict`: the check result for a work item, in plain
  * language from a fixed template, plus the same verdict fields as check_change.
  */
@@ -135,6 +147,8 @@ export async function explainVerdict(payload: { issueKey?: string; context?: unk
   try {
     const outside = notMocKey(issueKey);
     if (outside) return { verdict: "ERROR", error: outside, allowedOnApproval: false };
+    const beside = valuesBesideKey("explain_verdict", issueKey, payload as Record<string, unknown>);
+    if (beside) return { verdict: "ERROR", error: beside, allowedOnApproval: false };
     const { assessment: a } = await checkIssueAndRecord(issueKey, "user", { surface: "explain_verdict", who: caller(payload, context) });
     return { ...toolOutput(a), explanation: explain(a) };
   } catch (err) {
@@ -156,6 +170,8 @@ export async function draftMocPackage(payload: { issueKey?: string; context?: un
     // Before the read: a package page and a link must not land on an item in another project.
     const outside = notMocKey(issueKey);
     if (outside) return { outcome: "ERROR", error: outside };
+    const beside = valuesBesideKey("draft_moc_package", issueKey, payload as Record<string, unknown>);
+    if (beside) return { outcome: "ERROR", error: beside };
     const r = await writePackage(issueKey, { who: caller(payload, context), cloudId: siteOf(payload, context) });
     return {
       outcome: r.outcome,
