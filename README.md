@@ -13,9 +13,11 @@ exchanger is rated 16 barg, goes through.
 > Built for Atlassian Codegeist 2026, Specialized Industries.
 > **Status: in development.** All six checks are in the engine, and everything
 > under "What works today" runs on the development Jira site: app version
-> 8.18.0, deployed 2026-12-10 from main `60ac48a` (later commits change docs
-> only). That site was set up before the seventh demo change (L-101) was
-> added, so it shows six; a new install gets all seven.
+> 8.18.0, deployed 2026-12-10 from main `60ac48a`. Since then main has the
+> refusal messages' plain first line (PR 170) and plant explorer and register
+> page polish (PR 181), which reach the site with the next deploy. That site
+> was set up before the seventh demo change (L-101) was added, so it shows
+> six; a new install gets all seven.
 
 ## Try it in five minutes
 1. **Install, nothing to set up.** Install from the link in
