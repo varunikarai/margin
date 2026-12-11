@@ -14,6 +14,8 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkRaw } from "../apps/forge/backend/core/run.ts";
 import { loadPlant } from "../apps/forge/backend/core/plant.ts";
+import { loadCases, loadVerifier } from "../benchmark/run.ts";
+import { agreement, runGates, tally } from "../benchmark/score.ts";
 
 interface Entry {
   id: string;
@@ -89,10 +91,32 @@ const lines: string[] = [
   ),
   "",
 ];
+
+// The benchmark's headline lines, from the same functions that write
+// benchmark/RESULTS.md, each with the cases it counts.
+const bench = runGates(loadCases());
+const bt = { status: tally(bench, "status-only"), check: tally(bench, "checklist"), margin: tally(bench, "margin") };
+const bAgree = agreement(bench, loadVerifier());
+const bIds = (gate: "status-only" | "checklist" | "margin", o: string) =>
+  bench.filter((r) => r.outcomes[gate] === o).map((r) => r.c.id).join(", ") || "none";
+const bExact = bench.filter((r) => r.decisions.margin.verdict === r.c.expected.verdict).length;
+const bPublic = bench.filter((r) => r.c.origin === "public").length;
+lines.push(
+  "## Benchmark against naive approval gates",
+  "",
+  `From [benchmark/RESULTS.md](../benchmark/RESULTS.md): ${bench.length} cases (${bPublic} built from public incident reports with assumed values marked, ${bench.length - bPublic} constructed), expected verdicts pre-registered before any gate existed. ${bt.margin.block} must be refused, ${bt.margin.needsData} need data, ${bt.margin.safe} are safe.`,
+  "",
+  `- Status-only gate: **${bt.status.falseApprovals} of ${bt.status.block}** false approvals (${bIds("status-only", "false approval")}); ${bt.status.falseRefusals} false refusals.`,
+  `- Checklist gate: **${bt.check.falseApprovals} of ${bt.check.block}** false approvals (${bIds("checklist", "false approval")}); ${bt.check.falseRefusals} false refusal (${bIds("checklist", "false refusal")}).`,
+  `- Margin: **${bt.margin.falseApprovals} of ${bt.margin.block}** false approvals (${bIds("margin", "false approval")}); ${bt.margin.throughWithoutData} of ${bt.margin.needsData} let through without data; ${bt.margin.falseRefusals} of ${bt.margin.safe} false refusals (${bIds("margin", "false refusal")}). Verdict exactly as expected on ${bExact} of ${bench.length}.`,
+  `- Python verifiers agree with the engine on ${bAgree.casesAgree} of ${bAgree.cases} overall verdicts and ${bAgree.checksAgree} of ${bAgree.checks} check verdicts.`,
+  "",
+);
 const page = lines.join("\n");
 
 /** The one README sentence that quotes these numbers; --check fails if the README drifts from it. */
 const README = join(here, "..", "README.md");
+const benchLine = `Benchmark, ${bench.length} pre-registered cases (${bPublic} from public incident reports): false approvals ${bt.status.falseApprovals} of ${bt.status.block} for a status-only gate, ${bt.check.falseApprovals} for a checklist gate, ${bt.margin.falseApprovals} for Margin; Margin refused ${bt.margin.falseRefusals} of ${bt.margin.safe} safe changes.`;
 const readmeLine = `On the invented ${plant.length}-item demo plant, ${rows.length} invented MOC requests: the approval gate refuses ${refused} (${byStatus.BLOCK} BLOCK, ${byStatus.NEEDS_DATA} NEEDS_DATA), ${byStatus.NEEDS_MOC} go to MOC review and ${byStatus.PASS} pass.`;
 
 if (process.argv.includes("--check")) {
@@ -101,13 +125,15 @@ if (process.argv.includes("--check")) {
     console.error("docs/MEASURED.md is stale: run `node --experimental-strip-types --no-warnings demo-plant/measure.ts`.");
     process.exit(1);
   }
-  if (!readFileSync(README, "utf8").includes(readmeLine)) {
-    console.error(`README.md must quote the measured numbers exactly:\n${readmeLine}`);
-    process.exit(1);
+  for (const line of [readmeLine, benchLine]) {
+    if (!readFileSync(README, "utf8").includes(line)) {
+      console.error(`README.md must quote the measured numbers exactly:\n${line}`);
+      process.exit(1);
+    }
   }
   console.log(`docs/MEASURED.md is current (${rows.length} changes).`);
 } else {
   writeFileSync(OUT, page);
   console.log(`wrote docs/MEASURED.md: ${rows.length} changes, ${JSON.stringify(byStatus)}`);
-  console.log(`README line:\n${readmeLine}`);
+  console.log(`README lines:\n${readmeLine}\n${benchLine}`);
 }
