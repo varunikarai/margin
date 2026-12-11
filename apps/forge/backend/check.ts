@@ -51,6 +51,11 @@ function storedOrderProblem(issueKey: string, raw: unknown, plant: Equipment[]):
   return order ? inputProblem(issueKey, tag, order.replace(/\.$/, "")) : undefined;
 }
 
+/** The verdict the gate would give the stored change, at `now`: the stored-order problem first, then the engine. Records nothing. */
+export function assessRaw(issueKey: string, raw: unknown, plant: Equipment[], now?: Date): Assessment {
+  return storedOrderProblem(issueKey, raw, plant) ?? checkRaw(issueKey, raw, plant, now);
+}
+
 /**
  * Check raw change JSON for a work item, store the run in its history and copy
  * the verdict to the item's search property. Pass `plant` when the caller
@@ -58,7 +63,7 @@ function storedOrderProblem(issueKey: string, raw: unknown, plant: Equipment[]):
  */
 export async function checkAndRecordRaw(issueKey: string, raw: unknown, ctx: RunContext, plant?: Equipment[]): Promise<Recorded> {
   plant ??= await getPlant();
-  const assessment = storedOrderProblem(issueKey, raw, plant) ?? checkRaw(issueKey, raw, plant);
+  const assessment = assessRaw(issueKey, raw, plant);
   const record = buildRecord({ id: ctx.id, issueKey, raw, plant, assessment, surface: ctx.surface, actor: ctx.who, transition: ctx.transition });
   // The history read for the approval state runs beside the write.
   const history = historyForIndex(issueKey, ctx.records);
