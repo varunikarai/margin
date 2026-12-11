@@ -314,6 +314,12 @@ export interface CloseDecision {
  * Fails closed: a change that cannot be read, or a temporary change with no
  * end date, is refused too.
  */
+/** "4 days " from the clock's own arithmetic, for the flag's first line; empty when it does not say. */
+const overdue = (why: string) => {
+  const n = /(\d+) days? overdue/.exec(why)?.[1];
+  return n ? `${n} ${n === "1" ? "day" : "days"} ` : "";
+};
+
 export function closeGate(a: Assessment, approval?: ApprovalState): CloseDecision {
   const input = a.checks.find((c) => c.checkId === "INPUT");
   if (input) {
@@ -329,8 +335,9 @@ export function closeGate(a: Assessment, approval?: ApprovalState): CloseDecisio
     return {
       allowed: false,
       message:
-        `Margin: C4 BLOCK. ${why} A temporary change past its approved end cannot simply be closed. ` +
-        `Decide: "Close: temporary change removed" once it is out and the plant is restored, or "Extend: new review" to review it again with a new end date.`,
+        `Refused by Margin: this temporary change is ${overdue(why)}past its approved end, so it cannot simply be closed. ` +
+        `Choose "Close: temporary change removed" once it is out, or "Extend: new review".\n\n` +
+        `Margin: C4 BLOCK. ${why} Decide: "Close: temporary change removed" once it is out and the plant is restored, or "Extend: new review" to review it again with a new end date.`,
     };
   }
   return {

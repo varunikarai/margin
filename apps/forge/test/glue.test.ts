@@ -29,7 +29,7 @@ describe("workflow validator", () => {
     read.mockResolvedValue(change("change-1"));
     const r = await validate(event("MOC-3"));
     expect(r.result).toBe(false);
-    expect(r.errorMessage).toMatch(/^Margin: BLOCK\. P-101: C2 10\.80 barg ≥ E-101 design pressure 10\.00 barg\./);
+    expect(r.errorMessage).toMatch(/^Margin: BLOCK\. P-101: C2 10\.80 barg ≥ E-101 design pressure 10\.00 barg\./m);
     expect(r.errorMessage).toContain("10.7968 barg");
     expect(read).toHaveBeenCalledWith("MOC-3", "app");
   });
@@ -53,7 +53,7 @@ describe("workflow validator", () => {
     read.mockResolvedValue(stored);
     const r = await validate(event("MOC-30"));
     expect(r.result).toBe(false);
-    expect(r.errorMessage).toMatch(/^Margin: NEEDS_DATA\. MOC-30: L-101: highest liquid temperature 20 °C is below the temperature it is closed in at \(25 °C on record\)/);
+    expect(r.errorMessage).toMatch(/^Margin: NEEDS_DATA\. MOC-30: L-101: highest liquid temperature 20 °C is below the temperature it is closed in at \(25 °C on record\)/m);
     expect(save.mock.calls[0]![0]).toMatchObject({ issueKey: "MOC-30", status: "NEEDS_DATA" });
     // By key through the agent tool too: a refusal, not the NEEDS_MOC (allowed) it read as before.
     expect(await checkChange({ issueKey: "MOC-30" })).toMatchObject({
@@ -128,7 +128,7 @@ describe("verdict history from the validator", () => {
     save.mockRejectedValue(new Error("storage unavailable"));
     const r = await validate(event("MOC-3"));
     expect(r.result).toBe(false);
-    expect(r.errorMessage).toMatch(/^Margin: BLOCK\./);
+    expect(r.errorMessage).toMatch(/^Margin: BLOCK\./m);
   });
 });
 

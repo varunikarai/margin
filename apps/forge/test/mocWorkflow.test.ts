@@ -205,7 +205,7 @@ describe("closeGate (the real engine, fixed clock)", () => {
     const d = closeGate(checkRaw("MOC-7", temporary, loadPlant(), new Date("2026-12-05T10:00:00Z")));
     expect(d.allowed).toBe(false);
     // No site offset is set, so 2026-12-01 ended at 09:59:59.999Z (UTC+14:00): 4 days and 1 ms ago.
-    expect(d.message).toMatch(/^Margin: C4 BLOCK\. E-101: .*5 days overdue\./);
+    expect(d.message).toMatch(/^Margin: C4 BLOCK\. E-101: .*5 days overdue\./m);
     expect(d.message).toContain('"Close: temporary change removed"');
     expect(d.message).toContain('"Extend: new review"');
   });
