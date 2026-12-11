@@ -12,10 +12,10 @@ exchanger is rated 16 barg, goes through.
 
 > Built for Atlassian Codegeist 2026, Specialized Industries.
 > **Status: in development.** All six checks are in the engine, and everything
-> under "What works today" runs on the development Jira site (app version
-> 8.11.0, 2026-12-06), except the register import's unit, impossible-value,
-> field-name and gauge-or-absolute checks and the agent tool's unit and field
-> checks, which go out with the next deploy.
+> under "What works today" runs on the development Jira site: app version
+> 8.18.0, deployed 2026-12-10 from main `60ac48a` (later commits change docs
+> only). That site was set up before the seventh demo change (L-101) was
+> added, so it shows six; a new install gets all seven.
 
 ## Try it in five minutes
 1. **Install, nothing to set up.** Install from the link in
@@ -206,7 +206,7 @@ gives it again from a clone (after `npm ci` at the root).
 | Test counts (engine, Forge app, Python verifiers) | measured | `npm test` prints the engine and Forge app counts; `pytest -q verification` the Python count. CI runs all three on every PR |
 | Shared vectors and differential agreement | measured | `pytest -q verification` (the `*_vectors` and `*_differential` tests; the differentials need Node and `npm ci`); vectors per file in [test-vectors/](test-vectors/) |
 | Newest 200 work items (plant explorer, daily clock) | a limit in the code | `MAX_ITEMS` in `apps/forge/backend/project.ts` |
-| App version 8.11.0 on the development site | as deployed, 2026-12-06 | not reproducible from a clone: `forge deploy` prints it for the deployer |
+| App version 8.18.0 on the development site | as deployed, 2026-12-10, from main `60ac48a` | not reproducible from a clone: `forge deploy` prints it for the deployer |
 
 ## Repository
 | Path | What |
