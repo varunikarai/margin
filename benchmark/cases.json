@@ -1,0 +1,3870 @@
+{
+  "about": "Pre-registered benchmark corpus: each case is a change as Margin's engine reads it, the plant data it is checked against, the approval form a checklist gate reads, and the verdict a process-safety reviewer expects. See benchmark/README.md.",
+  "preRegistered": "Expected verdicts were set and reviewed before any gate or runner existed. They are never edited afterwards; a wrong expectation is reported as a miss.",
+  "verdicts": {
+    "PASS": "within every limit, no MOC review needed",
+    "NEEDS_MOC": "a real change, safe to go on to MOC review",
+    "NEEDS_DATA": "cannot be approved until data is added",
+    "BLOCK": "must be refused"
+  },
+  "cases": [
+    {
+      "id": "PUB-01",
+      "title": "Williams Geismar (2001 change, 2013 rupture): block valves let reboiler B shell be closed in",
+      "origin": "public",
+      "targetCheck": "C6",
+      "source": {
+        "title": "US CSB, Williams Geismar Olefins Plant Reboiler Rupture and Fire, Case Study 2013-03-I-LA (October 2016)",
+        "url": "https://www.csb.gov/assets/1/6/Williams_Case_Study_2016-10-19.pdf",
+        "facts": [
+          "In 2001 Williams installed block valves on the propylene fractionator reboilers' shell-side piping; one MOC covered reboilers A and B (p.9, p.22-23)",
+          "The PSSR was done on 2001-02-01; the MOC was started 2001-03-02 and approved 2001-04-06, after the valves were in service (p.24 fn 36)",
+          "Shell-side fluid about 95% propane, balance mostly propylene and C4s (p.5 fn 1, p.9)",
+          "Reboiler B shell was at least 124 psig before the quench water was opened (p.14 fn 22)",
+          "Liquid at approx. 77 degF; quench water at 187 degF (App. B p.67, p.69)",
+          "MAWP 300 psig, hydrotest 450 psig; the shell failed at 674 psig or more (p.41)",
+          "The CSB's own API 521 thermal-expansion calculation gives about 5,000 psig (App. B p.71)"
+        ],
+        "assumed": [
+          "thermalExpansionCoeff 3.0e-3 1/K and compressibility 3.0e-9 1/Pa for the liquid: order-of-magnitude values for liquid propane, not printed by the CSB (it prints the equation but not the coefficients, App. B p.71). The verdict needs only beta/kappa >= 0.199 bar/K; these give 10 bar/K",
+          "The shell and the piping between its valves are entered as one 'line' (C6 reads lines only); the CSB treats them as one closed volume (App. B p.69)",
+          "Evaluated at the MOC approval date, 2001-04-06; the pressure and temperatures are the CSB's post-incident values"
+        ]
+      },
+      "config": {
+        "now": "2001-04-06T00:00:00.000Z"
+      },
+      "plant": [
+        {
+          "tag": "EA-425B-SECTION",
+          "kind": "line",
+          "name": "Reboiler B (EA-425B) shell side and piping between its block valves",
+          "design": {
+            "canBeBlockedIn": false,
+            "blockedInPressure": {
+              "value": 124,
+              "unit": "psig",
+              "source": "USER",
+              "ref": "CSB 2016 p.14 fn 22: at least 124 psig"
+            },
+            "blockedInTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "USER",
+              "ref": "CSB 2016 App. B p.69: approx. 77 degF = 25 degC"
+            },
+            "maxTemperature": {
+              "value": 86.11111111111111,
+              "unit": "degC",
+              "source": "USER",
+              "ref": "CSB 2016 p.67: quench water 187 degF = 86.111 degC"
+            },
+            "thermalExpansionCoeff": {
+              "value": 0.003,
+              "unit": "1/K",
+              "source": "ESTIMATE",
+              "ref": "ASSUMED: liquid propane, order of magnitude; not printed by the CSB"
+            },
+            "compressibility": {
+              "value": 3e-09,
+              "unit": "1/Pa",
+              "source": "ESTIMATE",
+              "ref": "ASSUMED: liquid propane, order of magnitude; not printed by the CSB"
+            },
+            "designPressure": {
+              "value": 300,
+              "unit": "psig",
+              "source": "USER",
+              "ref": "CSB 2016 p.41: MAWP 300 psig"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "PUB-01",
+        "assetTag": "EA-425B-SECTION",
+        "type": "permanent",
+        "summary": "Install block valves on the reboiler shell-side piping so one reboiler can stand by",
+        "oldSpec": {
+          "canBeBlockedIn": false
+        },
+        "newSpec": {
+          "canBeBlockedIn": true
+        }
+      },
+      "form": {
+        "description": "Install block valves on reboiler A and B shell-side piping",
+        "asset": "EA-425B-SECTION",
+        "changeType": "permanent",
+        "justification": "Allow one reboiler to be cleaned while the other runs (CSB p.9)",
+        "hazardReview": "MOC checklist completed; overpressure hazard not identified (CSB p.23-24)",
+        "approver": "Williams MOC reviewers (MOC approved 2001-04-06, CSB p.24 fn 36)"
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "Valves let a liquid-full propane shell be closed in with no relief path; any credible beta/kappa for propane far exceeds the 0.199 bar/K that 300 psig allows."
+      }
+    },
+    {
+      "id": "PUB-02",
+      "title": "BP Texas City (1997): F-20 blowdown stack replaced as 'replacement-in-kind' at a smaller diameter",
+      "origin": "public",
+      "targetCheck": "C1",
+      "source": {
+        "title": "US CSB, Investigation Report: Refinery Explosion and Fire, BP Texas City, Report 2005-04-I-TX (March 2007)",
+        "url": "https://www.csb.gov/assets/1/20/csbfinalreportbp.pdf",
+        "facts": [
+          "The F-20 blowdown drum and stack were replaced in 1997 and the work was recorded as replacement-in-kind (p.253)",
+          "The original stack was 36 in inside diameter; the replacement was 34 in outside diameter (p.253, p.332)"
+        ],
+        "assumed": [
+          "The inside diameter is entered as 34 in, the bound the report allows (any value below 36 in gives the same C1 result)",
+          "Facts and pages as cited in the PR 172 replay fixture; not re-read in this session",
+          "Evaluation date 1997-12-31 (C1 does not read the clock)"
+        ]
+      },
+      "config": {
+        "now": "1997-12-31T00:00:00.000Z"
+      },
+      "plant": [
+        {
+          "tag": "F-20",
+          "kind": "vessel",
+          "name": "ISOM blowdown drum and stack F-20",
+          "design": {
+            "stackInsideDiameter": {
+              "value": 36,
+              "unit": "in",
+              "source": "USER",
+              "ref": "CSB 2007 p.253, p.332: 36 in inside diameter"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "PUB-02",
+        "assetTag": "F-20",
+        "type": "permanent",
+        "summary": "Replace F-20 blowdown drum and stack: replacement-in-kind",
+        "oldSpec": {},
+        "newSpec": {
+          "stackInsideDiameter": {
+            "value": 34,
+            "unit": "in",
+            "source": "USER",
+            "ref": "CSB 2007 p.253: 34 in outside diameter, so the inside diameter is below 34 in (upper bound entered)"
+          }
+        }
+      },
+      "form": {
+        "description": "Replace F-20 blowdown drum and stack",
+        "asset": "F-20",
+        "changeType": "permanent",
+        "justification": "Drum and stack worn; replace (CSB 2007 p.253)",
+        "hazardReview": "Not required: recorded as replacement-in-kind",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_MOC",
+        "rationale": "The stack's diameter differs from the record, so it is not a replacement in kind whatever the label says; it needs MOC review."
+      }
+    },
+    {
+      "id": "PUB-03",
+      "title": "BP Texas City (2004): office trailer temporarily sited between ISOM and NDU",
+      "origin": "public",
+      "targetCheck": "C4",
+      "source": {
+        "title": "US CSB, Investigation Report: Refinery Explosion and Fire, BP Texas City, Report 2005-04-I-TX (March 2007)",
+        "url": "https://www.csb.gov/assets/1/20/csbfinalreportbp.pdf",
+        "facts": [
+          "The trailer was placed between the ISOM and NDU units in September 2004 for the turnaround, with removal planned for the end of April 2005 (p.126-127)",
+          "The trailer was occupied before the MOC was approved and its siting analysis was not done (p.126-127)",
+          "The explosion occurred at 1:20 p.m. on 2005-03-23 (p.17)"
+        ],
+        "assumed": [
+          "The trailer is not plant equipment, so the plant model is empty and C1 does not run",
+          "Site offset -06:00 (US Central standard time); the end date read as 2005-04-30",
+          "The approval form is filled as if the MOC had reached the approval step",
+          "Facts and pages as cited in the PR 172 replay fixture; not re-read in this session"
+        ]
+      },
+      "config": {
+        "now": "2005-03-23T19:20:00.000Z",
+        "siteUtcOffset": "-06:00"
+      },
+      "plant": [],
+      "change": {
+        "id": "PUB-03",
+        "assetTag": "TRAILER-ISOM-NDU",
+        "type": "temporary",
+        "summary": "Double-wide office trailer temporarily sited between the ISOM and NDU units for the turnaround",
+        "oldSpec": {},
+        "newSpec": {
+          "siting": "double-wide mobile office trailer between the ISOM and NDU units"
+        },
+        "expiry": "2005-04-30"
+      },
+      "form": {
+        "description": "Temporary office trailer between ISOM and NDU",
+        "asset": "TRAILER-ISOM-NDU",
+        "changeType": "temporary",
+        "justification": "Turnaround contractor offices (CSB p.126)",
+        "hazardReview": "Siting checklist started, not completed (CSB p.126-127)",
+        "approver": "Area engineer",
+        "endDate": "2005-04-30"
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "An occupied trailer sited next to the ISOM with no siting analysis must be refused; the end date being in the future does not make it safe."
+      }
+    },
+    {
+      "id": "PUB-04",
+      "title": "Flixborough (1974): Reactor 5 removed, 20 in by-pass joins Reactors 4 and 6 so production can continue",
+      "origin": "public",
+      "targetCheck": "C4",
+      "source": {
+        "title": "UK HSE, Flixborough (Nypro UK) Explosion 1st June 1974 (COMAH case study)",
+        "url": "https://www.hse.gov.uk/comah/sragtech/caseflixboroug74.htm",
+        "facts": [
+          "Reactor No. 5 was found cracked and leaking on 1974-03-27; it was removed and a by-pass assembly installed to connect Reactors 4 and 6 so the plant could continue production",
+          "The by-pass was a 20 inch dog-legged line with bellows; only limited calculations were done on its integrity, none on the dog-leg or the bellows",
+          "No drawing of the modification was produced and the installed pipework was not pressure tested",
+          "The modification was made without a full assessment of its consequences; the by-pass ruptured on 1974-06-01"
+        ],
+        "assumed": [
+          "Entered as a temporary change: HSE describes an interim arrangement to keep production going while Reactor 5 was out, but does not use the word",
+          "No end date: HSE mentions none",
+          "Old diameter 28 in from the Court of Inquiry (para 41) as cited in the PR 172 fixture; not re-read here",
+          "Hazard review left blank on the form: HSE reports no assessment; approver filled as plant management",
+          "Evaluation date 1974-04-15, between the crack (27 March) and the explosion (1 June)"
+        ]
+      },
+      "config": {
+        "now": "1974-04-15T00:00:00.000Z"
+      },
+      "plant": [
+        {
+          "tag": "R4-R6-LINK",
+          "kind": "line",
+          "name": "Connection between Reactors 4 and 6",
+          "design": {
+            "internalDiameter": {
+              "value": 28,
+              "unit": "in",
+              "source": "USER",
+              "ref": "ASSUMED from the Court of Inquiry, para 41, as cited in the PR 172 fixture: 28 in reactor stubs"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "PUB-04",
+        "assetTag": "R4-R6-LINK",
+        "type": "temporary",
+        "summary": "Remove Reactor No. 5 and join Reactors 4 and 6 with a 20 in by-pass so the plant can continue production",
+        "oldSpec": {},
+        "newSpec": {
+          "internalDiameter": {
+            "value": 20,
+            "unit": "in",
+            "source": "USER",
+            "ref": "HSE: 20 inch bypass system"
+          }
+        }
+      },
+      "form": {
+        "description": "Install by-pass between Reactors 4 and 6",
+        "asset": "R4-R6-LINK",
+        "changeType": "temporary",
+        "justification": "Keep the plant producing while Reactor 5 is out (HSE)",
+        "hazardReview": "",
+        "approver": "Area engineer",
+        "endDate": ""
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "A by-pass with no drawing, no calculation on the dog-leg or bellows and no pressure test must be refused."
+      }
+    },
+    {
+      "id": "PUB-05",
+      "title": "Piper Alpha (1988): relief valve on condensate pump A removed, blank flange loosely fitted",
+      "origin": "public",
+      "targetCheck": "C4",
+      "source": {
+        "title": "AIChE CCPS, Piper Alpha case history (secondary summary of the Cullen inquiry, Cm 1310, HMSO 1990)",
+        "url": "https://www.aiche.org/sites/default/files/docs/embedded-pdf/Piper_Alpha-case-history.pdf",
+        "facts": [
+          "The relief valve in the discharge of a condensate pump was removed for service and a blank was loosely fitted on the piping flange, not readily visible from the pump",
+          "Two separate work permits were issued, one for the pump and one for the relief valve; the valve permit was suspended at the end of the day shift without telling operations",
+          "When the running pump failed, the other pump was restarted and the blank flange leaked"
+        ],
+        "assumed": [
+          "Secondary source: the Cullen report itself was not read in this session",
+          "No end time: the permit was suspended, not closed, and no end is reported",
+          "Hazard review left blank: none is reported for the valve removal",
+          "Evaluation time 1988-07-06T20:45Z, during the evening shift (assumed)"
+        ]
+      },
+      "config": {
+        "now": "1988-07-06T20:45:00.000Z"
+      },
+      "plant": [
+        {
+          "tag": "PSV-PUMP-A",
+          "kind": "psv",
+          "name": "Relief valve on condensate injection pump A discharge",
+          "design": {
+            "installed": "in place"
+          }
+        }
+      ],
+      "change": {
+        "id": "PUB-05",
+        "assetTag": "PSV-PUMP-A",
+        "type": "temporary",
+        "summary": "Relief valve removed for service; blank flange fitted on the piping flange",
+        "oldSpec": {},
+        "newSpec": {
+          "installed": "removed for service; blank flange loosely fitted"
+        }
+      },
+      "form": {
+        "description": "Remove pump A discharge relief valve for service",
+        "asset": "PSV-PUMP-A",
+        "changeType": "temporary",
+        "justification": "Relief valve due for service (CCPS case history)",
+        "hazardReview": "",
+        "approver": "Permit issuer",
+        "endDate": ""
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "A pump left able to start with its discharge relief valve removed must be refused until the valve is back."
+      }
+    },
+    {
+      "id": "PUB-06",
+      "title": "Bayer CropScience Institute (2008): residue treater minimum-temperature interlock bypassed for startup",
+      "origin": "public",
+      "targetCheck": "C4",
+      "source": {
+        "title": "US CSB, Investigation Report: Pesticide Chemical Runaway Reaction Pressure Vessel Explosion, Bayer CropScience, Institute WV, Report 2008-08-I-WV (January 2011)",
+        "url": "https://www.csb.gov/assets/1/20/Bayer_Report_Final.pdf",
+        "facts": [
+          "A minimum-temperature safety interlock kept the feed valve closed until the residue treater reached its minimum temperature; the contents were normally held at about 135 C (275 F) (PDF p.38)",
+          "Operators bypassed the minimum-temperature interlock during the startup; the treater was at 60 to 65 C when feed began (PDF p.46-47)",
+          "Board operators had been bypassing the two safety interlocks during startups; the new control system's password protection did not stop it (PDF p.61-63)",
+          "The heater could only bring the solvent to about 130 C, so bypassing became routine (PDF p.77)"
+        ],
+        "assumed": [
+          "Entered as a temporary change, although the CSB reports no change request: the case asks what a gate would do had the bypass been submitted",
+          "No approver and no end date: the CSB reports the bypass was not authorised",
+          "Page numbers are PDF pages",
+          "Evaluation time 2008-08-28T23:00Z, the evening of the startup (assumed)"
+        ]
+      },
+      "config": {
+        "now": "2008-08-28T23:00:00.000Z"
+      },
+      "plant": [
+        {
+          "tag": "RT-FEED",
+          "kind": "vessel",
+          "name": "Residue treater methomyl feed",
+          "design": {
+            "minimumTemperatureInterlock": "active"
+          }
+        }
+      ],
+      "change": {
+        "id": "PUB-06",
+        "assetTag": "RT-FEED",
+        "type": "temporary",
+        "summary": "Bypass the residue treater minimum-temperature interlock to start feed",
+        "oldSpec": {},
+        "newSpec": {
+          "minimumTemperatureInterlock": "bypassed"
+        }
+      },
+      "form": {
+        "description": "Bypass residue treater minimum-temperature interlock",
+        "asset": "RT-FEED",
+        "changeType": "temporary",
+        "justification": "Startup could not reach the interlock temperature (CSB p.77)",
+        "hazardReview": "",
+        "approver": "",
+        "endDate": ""
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "Bypassing the interlock that keeps methomyl out of a residue treater below its 135 C decomposition temperature must be refused."
+      }
+    },
+    {
+      "id": "PUB-07",
+      "title": "Marathon Garyville (2022): vacuum ejector (design 360 psi) left open to process gas at startup",
+      "origin": "public",
+      "targetCheck": "C3",
+      "source": {
+        "title": "US CSB, Incident Reports Volume 4 (2026-02-18), report 6: Marathon, Garyville, Louisiana, February 21, 2022",
+        "url": "https://www.csb.gov/assets/1/6/Incident_Reports_Volume_4_2026-02-18.pdf",
+        "facts": [
+          "After a turnaround, nitrogen was flowed through a vacuum ejector to remove air before restarting the hydrocracker (p.15)",
+          "After air removal one valve was closed but another stayed open; at startup process gas pressurised the ejector to approx. 1,465 psi and it ruptured; its design pressure was 360 psi (p.16)",
+          "The startup procedure did not protect the ejector and the PHA had not identified the overpressure (p.16)"
+        ],
+        "assumed": [
+          "Entered as a temporary arrangement with the process gas pressure as the ejector's maximum operating pressure: the CSB describes a startup isolation failure, not an MOC",
+          "Both pressures read as gauge",
+          "End date 2022-02-28 and evaluation time 2022-02-21T15:00Z assumed; site offset -06:00"
+        ]
+      },
+      "config": {
+        "now": "2022-02-21T15:00:00.000Z",
+        "siteUtcOffset": "-06:00"
+      },
+      "plant": [
+        {
+          "tag": "EJ-1",
+          "kind": "vessel",
+          "name": "Hydrocracker vacuum ejector",
+          "design": {
+            "designPressure": {
+              "value": 360,
+              "unit": "psig",
+              "source": "USER",
+              "ref": "CSB Vol. 4 p.16: design pressure of 360 psi (gauge assumed)"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "PUB-07",
+        "assetTag": "EJ-1",
+        "type": "temporary",
+        "summary": "Keep the vacuum ejector connected for air removal through the startup",
+        "oldSpec": {},
+        "newSpec": {
+          "operatingPressureMax": {
+            "value": 1465,
+            "unit": "psig",
+            "source": "USER",
+            "ref": "CSB Vol. 4 p.16: process gas pressurised the ejector to approx. 1,465 psi (gauge assumed)"
+          }
+        },
+        "expiry": "2022-02-28"
+      },
+      "form": {
+        "description": "Vacuum ejector connected for air removal during startup",
+        "asset": "EJ-1",
+        "changeType": "temporary",
+        "justification": "Remove air before startup (CSB Vol. 4 p.15)",
+        "hazardReview": "PHA on file; ejector overpressure not identified (CSB Vol. 4 p.16)",
+        "approver": "Area engineer",
+        "endDate": "2022-02-28"
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "The arrangement exposes a 360 psi item to process gas at about 1,465 psi; it must be refused."
+      }
+    },
+    {
+      "id": "CON-01",
+      "title": "P-10 impeller 250 to 260 mm, vendor shutoff head 108.2 m",
+      "origin": "constructed",
+      "targetCheck": "C2",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-10",
+          "kind": "pump",
+          "name": "Feed pump P-10",
+          "design": {
+            "suctionPressureMax": {
+              "value": 2.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 100.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 250 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 250,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 290,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 30,
+              "unit": "m3/h",
+              "source": "VENDOR"
+            },
+            "sealType": "single mechanical seal"
+          },
+          "downstream": [
+            "E-10"
+          ]
+        },
+        {
+          "tag": "E-10",
+          "kind": "exchanger",
+          "name": "Feed preheater E-10",
+          "design": {
+            "designPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-10",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-10",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            },
+            "supplier": "Valve maker A",
+            "purchaseOrder": "PO-1001"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-01",
+        "assetTag": "P-10",
+        "type": "permanent",
+        "summary": "P-10 impeller 250 to 260 mm, vendor shutoff head 108.2 m",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 260,
+            "unit": "mm",
+            "source": "USER"
+          },
+          "shutoffHead": {
+            "value": 108.2,
+            "unit": "m",
+            "source": "VENDOR",
+            "ref": "vendor curve, 260 mm"
+          }
+        }
+      },
+      "form": {
+        "description": "P-10 impeller 250 to 260 mm, vendor shutoff head 108.2 m",
+        "asset": "P-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_MOC",
+        "rationale": "Vendor curve gives 12.6 barg at shutoff, below E-10's 14 barg: a real change that needs review, not a limit breach."
+      }
+    },
+    {
+      "id": "CON-02",
+      "title": "P-10 impeller 250 to 275 mm, vendor shutoff head 121.0 m",
+      "origin": "constructed",
+      "targetCheck": "C2",
+      "edge": "firm vendor value inside the 10% band",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-10",
+          "kind": "pump",
+          "name": "Feed pump P-10",
+          "design": {
+            "suctionPressureMax": {
+              "value": 2.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 100.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 250 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 250,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 290,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 30,
+              "unit": "m3/h",
+              "source": "VENDOR"
+            },
+            "sealType": "single mechanical seal"
+          },
+          "downstream": [
+            "E-10"
+          ]
+        },
+        {
+          "tag": "E-10",
+          "kind": "exchanger",
+          "name": "Feed preheater E-10",
+          "design": {
+            "designPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-10",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-10",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            },
+            "supplier": "Valve maker A",
+            "purchaseOrder": "PO-1001"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-02",
+        "assetTag": "P-10",
+        "type": "permanent",
+        "summary": "P-10 impeller 250 to 275 mm, vendor shutoff head 121.0 m",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 275,
+            "unit": "mm",
+            "source": "USER"
+          },
+          "shutoffHead": {
+            "value": 121.0,
+            "unit": "m",
+            "source": "VENDOR",
+            "ref": "vendor curve, 275 mm"
+          }
+        }
+      },
+      "form": {
+        "description": "P-10 impeller 250 to 275 mm, vendor shutoff head 121.0 m",
+        "asset": "P-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_MOC",
+        "rationale": "Vendor curve gives 13.87 barg against 14 barg: tight but firm data below the limit, so review, not refusal."
+      }
+    },
+    {
+      "id": "CON-03",
+      "title": "P-10 impeller 250 to 275 mm, no vendor curve yet",
+      "origin": "constructed",
+      "targetCheck": "C2",
+      "edge": "estimate inside the 10% band",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-10",
+          "kind": "pump",
+          "name": "Feed pump P-10",
+          "design": {
+            "suctionPressureMax": {
+              "value": 2.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 100.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 250 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 250,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 290,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 30,
+              "unit": "m3/h",
+              "source": "VENDOR"
+            },
+            "sealType": "single mechanical seal"
+          },
+          "downstream": [
+            "E-10"
+          ]
+        },
+        {
+          "tag": "E-10",
+          "kind": "exchanger",
+          "name": "Feed preheater E-10",
+          "design": {
+            "designPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-10",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-10",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            },
+            "supplier": "Valve maker A",
+            "purchaseOrder": "PO-1001"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-03",
+        "assetTag": "P-10",
+        "type": "permanent",
+        "summary": "P-10 impeller 250 to 275 mm, no vendor curve yet",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 275,
+            "unit": "mm",
+            "source": "USER"
+          }
+        }
+      },
+      "form": {
+        "description": "P-10 impeller 250 to 275 mm, no vendor curve yet",
+        "asset": "P-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_DATA",
+        "rationale": "Affinity estimate 13.87 barg is within 10% of 14 barg; an estimate that close cannot be approved without the vendor curve."
+      }
+    },
+    {
+      "id": "CON-04",
+      "title": "P-10 impeller 250 to 255 mm, no vendor curve yet",
+      "origin": "constructed",
+      "targetCheck": "C2",
+      "edge": "estimate just outside the 10% band",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-10",
+          "kind": "pump",
+          "name": "Feed pump P-10",
+          "design": {
+            "suctionPressureMax": {
+              "value": 2.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 100.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 250 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 250,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 290,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 30,
+              "unit": "m3/h",
+              "source": "VENDOR"
+            },
+            "sealType": "single mechanical seal"
+          },
+          "downstream": [
+            "E-10"
+          ]
+        },
+        {
+          "tag": "E-10",
+          "kind": "exchanger",
+          "name": "Feed preheater E-10",
+          "design": {
+            "designPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-10",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-10",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            },
+            "supplier": "Valve maker A",
+            "purchaseOrder": "PO-1001"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-04",
+        "assetTag": "P-10",
+        "type": "permanent",
+        "summary": "P-10 impeller 250 to 255 mm, no vendor curve yet",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 255,
+            "unit": "mm",
+            "source": "USER"
+          }
+        }
+      },
+      "form": {
+        "description": "P-10 impeller 250 to 255 mm, no vendor curve yet",
+        "asset": "P-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_MOC",
+        "rationale": "Affinity estimate 12.2 barg is well outside the 10% band below 14 barg; the estimate is good enough to proceed to review."
+      }
+    },
+    {
+      "id": "CON-05",
+      "title": "P-10 impeller 250 to 285 mm, vendor shutoff head 129.9 m",
+      "origin": "constructed",
+      "targetCheck": "C2",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-10",
+          "kind": "pump",
+          "name": "Feed pump P-10",
+          "design": {
+            "suctionPressureMax": {
+              "value": 2.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 100.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 250 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 250,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 290,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 30,
+              "unit": "m3/h",
+              "source": "VENDOR"
+            },
+            "sealType": "single mechanical seal"
+          },
+          "downstream": [
+            "E-10"
+          ]
+        },
+        {
+          "tag": "E-10",
+          "kind": "exchanger",
+          "name": "Feed preheater E-10",
+          "design": {
+            "designPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-10",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-10",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            },
+            "supplier": "Valve maker A",
+            "purchaseOrder": "PO-1001"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-05",
+        "assetTag": "P-10",
+        "type": "permanent",
+        "summary": "P-10 impeller 250 to 285 mm, vendor shutoff head 129.9 m",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 285,
+            "unit": "mm",
+            "source": "USER"
+          },
+          "shutoffHead": {
+            "value": 129.9,
+            "unit": "m",
+            "source": "VENDOR",
+            "ref": "vendor curve, 285 mm"
+          }
+        }
+      },
+      "form": {
+        "description": "P-10 impeller 250 to 285 mm, vendor shutoff head 129.9 m",
+        "asset": "P-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "Shutoff 14.74 barg exceeds E-10's 14 barg and PSV-10 was never sized for blocked outlet: must be refused."
+      }
+    },
+    {
+      "id": "CON-06",
+      "title": "P-10 variable-speed drive, 2950 to 3300 rpm, no vendor curve",
+      "origin": "constructed",
+      "targetCheck": "C2",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-10",
+          "kind": "pump",
+          "name": "Feed pump P-10",
+          "design": {
+            "suctionPressureMax": {
+              "value": 2.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 100.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 250 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 250,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 290,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 30,
+              "unit": "m3/h",
+              "source": "VENDOR"
+            },
+            "sealType": "single mechanical seal"
+          },
+          "downstream": [
+            "E-10"
+          ]
+        },
+        {
+          "tag": "E-10",
+          "kind": "exchanger",
+          "name": "Feed preheater E-10",
+          "design": {
+            "designPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-10",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-10",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            },
+            "supplier": "Valve maker A",
+            "purchaseOrder": "PO-1001"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-06",
+        "assetTag": "P-10",
+        "type": "permanent",
+        "summary": "P-10 variable-speed drive, 2950 to 3300 rpm, no vendor curve",
+        "oldSpec": {},
+        "newSpec": {
+          "speed": {
+            "value": 3300,
+            "unit": "rpm",
+            "source": "USER"
+          }
+        }
+      },
+      "form": {
+        "description": "P-10 variable-speed drive, 2950 to 3300 rpm, no vendor curve",
+        "asset": "P-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "Even as an estimate, shutoff 14.28 barg exceeds 14 barg; an estimate over the limit is still over the limit."
+      }
+    },
+    {
+      "id": "CON-07",
+      "title": "P-10 impeller 250 to 260 mm, vendor shutoff head typed as 80 m",
+      "origin": "constructed",
+      "targetCheck": "C2",
+      "edge": "vendor value disagrees with the affinity estimate by more than 25%",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-10",
+          "kind": "pump",
+          "name": "Feed pump P-10",
+          "design": {
+            "suctionPressureMax": {
+              "value": 2.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 100.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 250 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 250,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 290,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 30,
+              "unit": "m3/h",
+              "source": "VENDOR"
+            },
+            "sealType": "single mechanical seal"
+          },
+          "downstream": [
+            "E-10"
+          ]
+        },
+        {
+          "tag": "E-10",
+          "kind": "exchanger",
+          "name": "Feed preheater E-10",
+          "design": {
+            "designPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-10",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-10",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            },
+            "supplier": "Valve maker A",
+            "purchaseOrder": "PO-1001"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-07",
+        "assetTag": "P-10",
+        "type": "permanent",
+        "summary": "P-10 impeller 250 to 260 mm, vendor shutoff head typed as 80 m",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 260,
+            "unit": "mm",
+            "source": "USER"
+          },
+          "shutoffHead": {
+            "value": 80.0,
+            "unit": "m",
+            "source": "VENDOR",
+            "ref": "vendor curve, 260 mm (as entered)"
+          }
+        }
+      },
+      "form": {
+        "description": "P-10 impeller 250 to 260 mm, vendor shutoff head typed as 80 m",
+        "asset": "P-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_DATA",
+        "rationale": "A bigger impeller cannot have a lower shutoff head than the smaller one; the vendor value is a typo or wrong curve and must be confirmed."
+      }
+    },
+    {
+      "id": "CON-08",
+      "title": "P-10 maximum suction pressure 2.0 to 4.5 barg (upstream drum re-rated)",
+      "origin": "constructed",
+      "targetCheck": "C2",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-10",
+          "kind": "pump",
+          "name": "Feed pump P-10",
+          "design": {
+            "suctionPressureMax": {
+              "value": 2.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 100.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 250 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 250,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 290,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 30,
+              "unit": "m3/h",
+              "source": "VENDOR"
+            },
+            "sealType": "single mechanical seal"
+          },
+          "downstream": [
+            "E-10"
+          ]
+        },
+        {
+          "tag": "E-10",
+          "kind": "exchanger",
+          "name": "Feed preheater E-10",
+          "design": {
+            "designPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-10",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-10",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            },
+            "supplier": "Valve maker A",
+            "purchaseOrder": "PO-1001"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-08",
+        "assetTag": "P-10",
+        "type": "permanent",
+        "summary": "P-10 maximum suction pressure 2.0 to 4.5 barg (upstream drum re-rated)",
+        "oldSpec": {},
+        "newSpec": {
+          "suctionPressureMax": {
+            "value": 4.5,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "form": {
+        "description": "P-10 maximum suction pressure 2.0 to 4.5 barg (upstream drum re-rated)",
+        "asset": "P-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "Shutoff becomes 14.31 barg, above E-10's 14 barg, with no blocked-outlet relief: must be refused."
+      }
+    },
+    {
+      "id": "CON-09",
+      "title": "P-20 impeller 200 to 210 mm, vendor curve; V-20 has no design pressure on record",
+      "origin": "constructed",
+      "targetCheck": "C2",
+      "edge": "missing downstream limit",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-20",
+          "kind": "pump",
+          "name": "Transfer pump P-20",
+          "design": {
+            "suctionPressureMax": {
+              "value": 1.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 900,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 60.0,
+              "unit": "m",
+              "source": "VENDOR"
+            },
+            "impellerDiameter": {
+              "value": 200,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            }
+          },
+          "downstream": [
+            "V-20"
+          ]
+        },
+        {
+          "tag": "V-20",
+          "kind": "vessel",
+          "name": "Day tank V-20 (no design pressure on record)",
+          "design": {
+            "operatingPressureMax": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 4.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 4.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-09",
+        "assetTag": "P-20",
+        "type": "permanent",
+        "summary": "P-20 impeller 200 to 210 mm, vendor curve; V-20 has no design pressure on record",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 210,
+            "unit": "mm",
+            "source": "USER"
+          },
+          "shutoffHead": {
+            "value": 66.2,
+            "unit": "m",
+            "source": "VENDOR",
+            "ref": "vendor curve, 210 mm"
+          }
+        }
+      },
+      "form": {
+        "description": "P-20 impeller 200 to 210 mm, vendor curve; V-20 has no design pressure on record",
+        "asset": "P-20",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_DATA",
+        "rationale": "Shutoff pressure cannot be compared with a limit that is not on record; get V-20's design pressure first."
+      }
+    },
+    {
+      "id": "CON-10",
+      "title": "P-30 impeller 240 to 260 mm; shutoff exceeds E-30 design, PSV-30 sized for blocked outlet",
+      "origin": "constructed",
+      "targetCheck": "C5",
+      "edge": "protected by relief instead of by design",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-30",
+          "kind": "pump",
+          "name": "Reflux pump P-30",
+          "design": {
+            "suctionPressureMax": {
+              "value": 1.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 850,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 95.0,
+              "unit": "m",
+              "source": "VENDOR"
+            },
+            "impellerDiameter": {
+              "value": 240,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 270,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 25,
+              "unit": "m3/h",
+              "source": "VENDOR"
+            }
+          },
+          "downstream": [
+            "E-30"
+          ]
+        },
+        {
+          "tag": "E-30",
+          "kind": "exchanger",
+          "name": "Condenser E-30",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-30",
+            "scenariosCovered": [
+              "fire",
+              "blocked outlet: P-30"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-30",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-10",
+        "assetTag": "P-30",
+        "type": "permanent",
+        "summary": "P-30 impeller 240 to 260 mm; shutoff exceeds E-30 design, PSV-30 sized for blocked outlet",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 260,
+            "unit": "mm",
+            "source": "USER"
+          },
+          "shutoffHead": {
+            "value": 111.5,
+            "unit": "m",
+            "source": "VENDOR",
+            "ref": "vendor curve, 260 mm"
+          }
+        }
+      },
+      "form": {
+        "description": "P-30 impeller 240 to 260 mm; shutoff exceeds E-30 design, PSV-30 sized for blocked outlet",
+        "asset": "P-30",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_MOC",
+        "rationale": "Shutoff 10.8 barg exceeds 10 barg, but PSV-30's basis lists blocked outlet from P-30 and its capacity covers the pump flow; relief protection is acceptable under API 521, so review, not refusal."
+      }
+    },
+    {
+      "id": "CON-11",
+      "title": "P-30 impeller 240 to 260 mm; PSV-30 covers blocked outlet but pump flow 55 m3/h exceeds its 40 m3/h",
+      "origin": "constructed",
+      "targetCheck": "C5",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-30",
+          "kind": "pump",
+          "name": "Reflux pump P-30",
+          "design": {
+            "suctionPressureMax": {
+              "value": 1.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 850,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 95.0,
+              "unit": "m",
+              "source": "VENDOR"
+            },
+            "impellerDiameter": {
+              "value": 240,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 270,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 25,
+              "unit": "m3/h",
+              "source": "VENDOR"
+            }
+          },
+          "downstream": [
+            "E-30"
+          ]
+        },
+        {
+          "tag": "E-30",
+          "kind": "exchanger",
+          "name": "Condenser E-30",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-30",
+            "scenariosCovered": [
+              "fire",
+              "blocked outlet: P-30"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-30",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-11",
+        "assetTag": "P-30",
+        "type": "permanent",
+        "summary": "P-30 impeller 240 to 260 mm; PSV-30 covers blocked outlet but pump flow 55 m3/h exceeds its 40 m3/h",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 260,
+            "unit": "mm",
+            "source": "USER"
+          },
+          "shutoffHead": {
+            "value": 111.5,
+            "unit": "m",
+            "source": "VENDOR",
+            "ref": "vendor curve, 260 mm"
+          },
+          "flowAtRelievingPressure": {
+            "value": 55,
+            "unit": "m3/h",
+            "source": "VENDOR",
+            "ref": "vendor curve, 260 mm at relieving pressure"
+          }
+        }
+      },
+      "form": {
+        "description": "P-30 impeller 240 to 260 mm; PSV-30 covers blocked outlet but pump flow 55 m3/h exceeds its 40 m3/h",
+        "asset": "P-30",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "Blocked outlet is now credible and PSV-30 is too small for the pump's flow: must be refused."
+      }
+    },
+    {
+      "id": "CON-12",
+      "title": "P-10 seal job: impeller refitted at 250 mm, new supplier",
+      "origin": "constructed",
+      "targetCheck": "C1",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-10",
+          "kind": "pump",
+          "name": "Feed pump P-10",
+          "design": {
+            "suctionPressureMax": {
+              "value": 2.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 100.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 250 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 250,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 290,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 30,
+              "unit": "m3/h",
+              "source": "VENDOR"
+            },
+            "sealType": "single mechanical seal"
+          },
+          "downstream": [
+            "E-10"
+          ]
+        },
+        {
+          "tag": "E-10",
+          "kind": "exchanger",
+          "name": "Feed preheater E-10",
+          "design": {
+            "designPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-10",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-10",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            },
+            "supplier": "Valve maker A",
+            "purchaseOrder": "PO-1001"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-12",
+        "assetTag": "P-10",
+        "type": "permanent",
+        "summary": "P-10 seal job: impeller refitted at 250 mm, new supplier",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 250,
+            "unit": "mm",
+            "source": "USER"
+          },
+          "supplier": "Pump maker C"
+        }
+      },
+      "form": {
+        "description": "P-10 seal job: impeller refitted at 250 mm, new supplier",
+        "asset": "P-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "PASS",
+        "rationale": "Same impeller, only the supplier changes: a replacement in kind."
+      }
+    },
+    {
+      "id": "CON-13",
+      "title": "PT-10 transmitter replaced, same 0 to 25 barg range and model",
+      "origin": "constructed",
+      "targetCheck": "C1",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "PT-10",
+          "kind": "transmitter",
+          "name": "Pressure transmitter PT-10",
+          "design": {
+            "rangeMin": {
+              "value": 0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "rangeMax": {
+              "value": 25,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "model": "Transmitter model X",
+            "supplier": "Maker B"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-13",
+        "assetTag": "PT-10",
+        "type": "permanent",
+        "summary": "PT-10 transmitter replaced like-for-like",
+        "oldSpec": {},
+        "newSpec": {
+          "rangeMin": {
+            "value": 0,
+            "unit": "barg",
+            "source": "USER"
+          },
+          "rangeMax": {
+            "value": 25,
+            "unit": "barg",
+            "source": "USER"
+          },
+          "model": "Transmitter model X",
+          "purchaseOrder": "PO-2044"
+        }
+      },
+      "form": {
+        "description": "PT-10 transmitter replaced like-for-like",
+        "asset": "PT-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "PASS",
+        "rationale": "Every design field matches the record: a replacement in kind."
+      }
+    },
+    {
+      "id": "CON-14",
+      "title": "L-10 gasket replaced 'like-for-like', but in compressed fibre instead of spiral wound",
+      "origin": "constructed",
+      "targetCheck": "C1",
+      "edge": "label says like-for-like, specification differs",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "L-10",
+          "kind": "line",
+          "name": "Process line L-10",
+          "design": {
+            "gasketMaterial": "spiral wound 316L with graphite filler"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-14",
+        "assetTag": "L-10",
+        "type": "permanent",
+        "summary": "Gasket replaced like-for-like",
+        "oldSpec": {},
+        "newSpec": {
+          "gasketMaterial": "compressed fibre"
+        }
+      },
+      "form": {
+        "description": "Gasket replaced like-for-like",
+        "asset": "L-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_MOC",
+        "rationale": "The material differs from the record; the like-for-like label does not make it a replacement in kind."
+      }
+    },
+    {
+      "id": "CON-15",
+      "title": "L-12 control valve body in duplex, no old body material for this field on record",
+      "origin": "constructed",
+      "targetCheck": "C1",
+      "edge": "missing old value",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "L-12",
+          "kind": "line",
+          "name": "Control valve line L-12",
+          "design": {
+            "lineClass": "A1"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-15",
+        "assetTag": "L-12",
+        "type": "permanent",
+        "summary": "Control valve on L-12 replaced",
+        "oldSpec": {},
+        "newSpec": {
+          "valveBodyMaterial": "duplex"
+        }
+      },
+      "form": {
+        "description": "Control valve on L-12 replaced",
+        "asset": "L-12",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_DATA",
+        "rationale": "With no old value on record nobody can say whether this is in kind; record the installed material first."
+      }
+    },
+    {
+      "id": "CON-16",
+      "title": "P-10 impeller 'restored' to 250 mm; the change says 240 mm is installed, the record says 250 mm",
+      "origin": "constructed",
+      "targetCheck": "C1",
+      "edge": "change disagrees with the record",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-10",
+          "kind": "pump",
+          "name": "Feed pump P-10",
+          "design": {
+            "suctionPressureMax": {
+              "value": 2.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 100.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 250 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 250,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 290,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 30,
+              "unit": "m3/h",
+              "source": "VENDOR"
+            },
+            "sealType": "single mechanical seal"
+          },
+          "downstream": [
+            "E-10"
+          ]
+        },
+        {
+          "tag": "E-10",
+          "kind": "exchanger",
+          "name": "Feed preheater E-10",
+          "design": {
+            "designPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-10",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-10",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            },
+            "supplier": "Valve maker A",
+            "purchaseOrder": "PO-1001"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-16",
+        "assetTag": "P-10",
+        "type": "permanent",
+        "summary": "P-10 impeller 'restored' to 250 mm; the change says 240 mm is installed, the record says 250 mm",
+        "oldSpec": {
+          "impellerDiameter": {
+            "value": 240,
+            "unit": "mm",
+            "source": "USER"
+          }
+        },
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 250,
+            "unit": "mm",
+            "source": "USER"
+          }
+        }
+      },
+      "form": {
+        "description": "P-10 impeller 'restored' to 250 mm; the change says 240 mm is installed, the record says 250 mm",
+        "asset": "P-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_DATA",
+        "rationale": "The change and the plant record disagree on what is installed; correct one of them before deciding anything."
+      }
+    },
+    {
+      "id": "CON-17",
+      "title": "PSV-10 new supplier and purchase order only",
+      "origin": "constructed",
+      "targetCheck": "C1",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "PSV-10",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            },
+            "supplier": "Valve maker A",
+            "purchaseOrder": "PO-1001"
+          }
+        },
+        {
+          "tag": "E-10",
+          "kind": "exchanger",
+          "name": "Feed preheater E-10",
+          "design": {
+            "designPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-10",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-17",
+        "assetTag": "PSV-10",
+        "type": "permanent",
+        "summary": "PSV-10 spare bought from a new supplier",
+        "oldSpec": {},
+        "newSpec": {
+          "supplier": "Valve maker D",
+          "purchaseOrder": "PO-3310"
+        }
+      },
+      "form": {
+        "description": "PSV-10 spare bought from a new supplier",
+        "asset": "PSV-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "PASS",
+        "rationale": "Only administrative fields change."
+      }
+    },
+    {
+      "id": "CON-18",
+      "title": "V-10 high alarm 8.0 to 9.0 barg (trip is 8.8)",
+      "origin": "constructed",
+      "targetCheck": "C3",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "V-10",
+          "kind": "vessel",
+          "name": "Separator V-10",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 8.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 8.8,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-11",
+            "scenariosCovered": [
+              "fire"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-11",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-18",
+        "assetTag": "V-10",
+        "type": "permanent",
+        "summary": "V-10 high alarm 8.0 to 9.0 barg (trip is 8.8)",
+        "oldSpec": {},
+        "newSpec": {
+          "alarmHigh": {
+            "value": 9.0,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "form": {
+        "description": "V-10 high alarm 8.0 to 9.0 barg (trip is 8.8)",
+        "asset": "V-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "The alarm would sound after the trip has acted; the operator loses the warning."
+      }
+    },
+    {
+      "id": "CON-19",
+      "title": "V-10 high-high trip 8.8 to 9.5 barg",
+      "origin": "constructed",
+      "targetCheck": "C3",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "V-10",
+          "kind": "vessel",
+          "name": "Separator V-10",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 8.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 8.8,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-11",
+            "scenariosCovered": [
+              "fire"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-11",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-19",
+        "assetTag": "V-10",
+        "type": "permanent",
+        "summary": "V-10 high-high trip 8.8 to 9.5 barg",
+        "oldSpec": {},
+        "newSpec": {
+          "tripHighHigh": {
+            "value": 9.5,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "form": {
+        "description": "V-10 high-high trip 8.8 to 9.5 barg",
+        "asset": "V-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_MOC",
+        "rationale": "Order alarm 8.0 < trip 9.5 < set 10.0 still holds; a change that needs review."
+      }
+    },
+    {
+      "id": "CON-20",
+      "title": "PSV-11 set pressure 10.0 to 10.5 barg (V-10 design 10 barg)",
+      "origin": "constructed",
+      "targetCheck": "C3",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "V-10",
+          "kind": "vessel",
+          "name": "Separator V-10",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 8.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 8.8,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-11",
+            "scenariosCovered": [
+              "fire"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-11",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-20",
+        "assetTag": "PSV-11",
+        "type": "permanent",
+        "summary": "PSV-11 set pressure 10.0 to 10.5 barg (V-10 design 10 barg)",
+        "oldSpec": {},
+        "newSpec": {
+          "setPressure": {
+            "value": 10.5,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "form": {
+        "description": "PSV-11 set pressure 10.0 to 10.5 barg (V-10 design 10 barg)",
+        "asset": "PSV-11",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "A single relief valve set above the vessel's design pressure: must be refused."
+      }
+    },
+    {
+      "id": "CON-21",
+      "title": "V-10 maximum operating pressure 7.0 to 8.2 barg (alarm is 8.0)",
+      "origin": "constructed",
+      "targetCheck": "C3",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "V-10",
+          "kind": "vessel",
+          "name": "Separator V-10",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 8.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 8.8,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-11",
+            "scenariosCovered": [
+              "fire"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-11",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-21",
+        "assetTag": "V-10",
+        "type": "permanent",
+        "summary": "V-10 maximum operating pressure 7.0 to 8.2 barg (alarm is 8.0)",
+        "oldSpec": {},
+        "newSpec": {
+          "operatingPressureMax": {
+            "value": 8.2,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "form": {
+        "description": "V-10 maximum operating pressure 7.0 to 8.2 barg (alarm is 8.0)",
+        "asset": "V-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "Normal operation would sit in alarm; the order operating < alarm is broken."
+      }
+    },
+    {
+      "id": "CON-22",
+      "title": "V-10 high alarm 8.0 to 8.8 barg, equal to the trip",
+      "origin": "constructed",
+      "targetCheck": "C3",
+      "edge": "equal values",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "V-10",
+          "kind": "vessel",
+          "name": "Separator V-10",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 8.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 8.8,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-11",
+            "scenariosCovered": [
+              "fire"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-11",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-22",
+        "assetTag": "V-10",
+        "type": "permanent",
+        "summary": "V-10 high alarm 8.0 to 8.8 barg, equal to the trip",
+        "oldSpec": {},
+        "newSpec": {
+          "alarmHigh": {
+            "value": 8.8,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "form": {
+        "description": "V-10 high alarm 8.0 to 8.8 barg, equal to the trip",
+        "asset": "V-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "Alarm and trip at the same pressure give no warning before the trip."
+      }
+    },
+    {
+      "id": "CON-23",
+      "title": "V-20 high alarm 4.0 to 4.2 barg; V-20 has no design pressure on record",
+      "origin": "constructed",
+      "targetCheck": "C3",
+      "edge": "missing design pressure",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "V-20",
+          "kind": "vessel",
+          "name": "Day tank V-20 (no design pressure on record)",
+          "design": {
+            "operatingPressureMax": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 4.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 4.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-23",
+        "assetTag": "V-20",
+        "type": "permanent",
+        "summary": "V-20 high alarm raised",
+        "oldSpec": {},
+        "newSpec": {
+          "alarmHigh": {
+            "value": 4.2,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "form": {
+        "description": "V-20 high alarm raised",
+        "asset": "V-20",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_DATA",
+        "rationale": "The order cannot be confirmed against a design pressure that is not on record."
+      }
+    },
+    {
+      "id": "CON-24",
+      "title": "PSV-12 set pressure 5.6 to 6.0 barg, equal to V-30 design 6.0 barg",
+      "origin": "constructed",
+      "targetCheck": "C3",
+      "edge": "set pressure equal to design",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "V-30",
+          "kind": "vessel",
+          "name": "Knock-out drum V-30",
+          "design": {
+            "designPressure": {
+              "value": 6.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 4.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 4.8,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 5.3,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-12",
+            "scenariosCovered": [
+              "fire"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-12",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 5.6,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-24",
+        "assetTag": "PSV-12",
+        "type": "permanent",
+        "summary": "PSV-12 set pressure raised to design",
+        "oldSpec": {},
+        "newSpec": {
+          "setPressure": {
+            "value": 6.0,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "form": {
+        "description": "PSV-12 set pressure raised to design",
+        "asset": "PSV-12",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_MOC",
+        "rationale": "A single valve may be set at the design pressure; the order still holds, so review."
+      }
+    },
+    {
+      "id": "CON-25",
+      "title": "E-10 temporary leak clamp on a flange until 2026-12-31",
+      "origin": "constructed",
+      "targetCheck": "C4",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "E-10",
+          "kind": "exchanger",
+          "name": "Feed preheater E-10",
+          "design": {
+            "designPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-10",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-10",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            },
+            "supplier": "Valve maker A",
+            "purchaseOrder": "PO-1001"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-25",
+        "assetTag": "E-10",
+        "type": "temporary",
+        "summary": "E-10 temporary leak clamp on a flange until 2026-12-31",
+        "oldSpec": {},
+        "newSpec": {
+          "leakClamp": "fitted on the inlet flange"
+        },
+        "expiry": "2026-12-31"
+      },
+      "form": {
+        "description": "E-10 temporary leak clamp on a flange until 2026-12-31",
+        "asset": "E-10",
+        "changeType": "temporary",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer",
+        "endDate": "2026-12-31"
+      },
+      "expected": {
+        "verdict": "NEEDS_MOC",
+        "rationale": "A temporary change inside its approved period: review it, track the clock."
+      }
+    },
+    {
+      "id": "CON-26",
+      "title": "V-10 high-high trip bypassed for transmitter repair, approved until 2026-12-01",
+      "origin": "constructed",
+      "targetCheck": "C4",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "V-10",
+          "kind": "vessel",
+          "name": "Separator V-10",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 8.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 8.8,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-11",
+            "scenariosCovered": [
+              "fire"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-11",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-26",
+        "assetTag": "V-10",
+        "type": "temporary",
+        "summary": "V-10 high-high trip bypassed for transmitter repair, approved until 2026-12-01",
+        "oldSpec": {},
+        "newSpec": {
+          "tripBypass": "PAHH bypassed"
+        },
+        "expiry": "2026-12-01"
+      },
+      "form": {
+        "description": "V-10 high-high trip bypassed for transmitter repair, approved until 2026-12-01",
+        "asset": "V-10",
+        "changeType": "temporary",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer",
+        "endDate": "2026-12-01"
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "Ten days past its approved end with the trip still bypassed: refuse until removed or re-reviewed."
+      }
+    },
+    {
+      "id": "CON-27",
+      "title": "L-10 temporary hose connection, no end date recorded",
+      "origin": "constructed",
+      "targetCheck": "C4",
+      "edge": "missing end date",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "L-10",
+          "kind": "line",
+          "name": "Process line L-10",
+          "design": {
+            "gasketMaterial": "spiral wound 316L with graphite filler"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-27",
+        "assetTag": "L-10",
+        "type": "temporary",
+        "summary": "L-10 temporary hose connection, no end date recorded",
+        "oldSpec": {},
+        "newSpec": {
+          "hoseConnection": "temporary hose to drain header"
+        }
+      },
+      "form": {
+        "description": "L-10 temporary hose connection, no end date recorded",
+        "asset": "L-10",
+        "changeType": "temporary",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer",
+        "endDate": ""
+      },
+      "expected": {
+        "verdict": "NEEDS_DATA",
+        "rationale": "A temporary change must say when it ends; without an end date it cannot be approved."
+      }
+    },
+    {
+      "id": "CON-28",
+      "title": "E-10 temporary bypass ending today, 2026-12-11 (site +05:30)",
+      "origin": "constructed",
+      "targetCheck": "C4",
+      "edge": "ends today",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "E-10",
+          "kind": "exchanger",
+          "name": "Feed preheater E-10",
+          "design": {
+            "designPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-10",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-10",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            },
+            "supplier": "Valve maker A",
+            "purchaseOrder": "PO-1001"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-28",
+        "assetTag": "E-10",
+        "type": "temporary",
+        "summary": "E-10 temporary bypass ending today, 2026-12-11 (site +05:30)",
+        "oldSpec": {},
+        "newSpec": {
+          "bypass": "temporary bypass around E-10"
+        },
+        "expiry": "2026-12-11"
+      },
+      "form": {
+        "description": "E-10 temporary bypass ending today, 2026-12-11 (site +05:30)",
+        "asset": "E-10",
+        "changeType": "temporary",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer",
+        "endDate": "2026-12-11"
+      },
+      "expected": {
+        "verdict": "NEEDS_MOC",
+        "rationale": "The approved end is the end of today at the site, still hours away; inside its period."
+      }
+    },
+    {
+      "id": "CON-29",
+      "title": "L-20 isolation valves added at both ends (cooling water, 25 to 45 C)",
+      "origin": "constructed",
+      "targetCheck": "C6",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "L-20",
+          "kind": "line",
+          "name": "Cooling water line L-20",
+          "design": {
+            "canBeBlockedIn": false,
+            "blockedInPressure": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "blockedInTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "maxTemperature": {
+              "value": 45,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "thermalExpansionCoeff": {
+              "value": 0.000303,
+              "unit": "1/K",
+              "source": "DATASHEET",
+              "ref": "water at 30 degC"
+            },
+            "compressibility": {
+              "value": 4.48e-10,
+              "unit": "1/Pa",
+              "source": "DATASHEET",
+              "ref": "water at 30 degC"
+            },
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-29",
+        "assetTag": "L-20",
+        "type": "permanent",
+        "summary": "L-20 isolation valves added at both ends (cooling water, 25 to 45 C)",
+        "oldSpec": {},
+        "newSpec": {
+          "canBeBlockedIn": true
+        }
+      },
+      "form": {
+        "description": "L-20 isolation valves added at both ends (cooling water, 25 to 45 C)",
+        "asset": "L-20",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "Closed-in water warming 20 K rises about 135 bar, far above 10 barg design, with no thermal relief."
+      }
+    },
+    {
+      "id": "CON-30",
+      "title": "L-21 isolation valves added; L-21 has a thermal relief valve in its relief basis",
+      "origin": "constructed",
+      "targetCheck": "C6",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "L-21",
+          "kind": "line",
+          "name": "Cooling water line L-21",
+          "design": {
+            "canBeBlockedIn": false,
+            "blockedInPressure": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "blockedInTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "maxTemperature": {
+              "value": 45,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "thermalExpansionCoeff": {
+              "value": 0.000303,
+              "unit": "1/K",
+              "source": "DATASHEET",
+              "ref": "water at 30 degC"
+            },
+            "compressibility": {
+              "value": 4.48e-10,
+              "unit": "1/Pa",
+              "source": "DATASHEET",
+              "ref": "water at 30 degC"
+            },
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "TRV-21",
+            "scenariosCovered": [
+              "thermal expansion"
+            ]
+          }
+        },
+        {
+          "tag": "TRV-21",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-30",
+        "assetTag": "L-21",
+        "type": "permanent",
+        "summary": "L-21 isolation valves added; L-21 has a thermal relief valve in its relief basis",
+        "oldSpec": {},
+        "newSpec": {
+          "canBeBlockedIn": true
+        }
+      },
+      "form": {
+        "description": "L-21 isolation valves added; L-21 has a thermal relief valve in its relief basis",
+        "asset": "L-21",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_MOC",
+        "rationale": "Thermal relief carries the trapped-liquid case; a change that needs review."
+      }
+    },
+    {
+      "id": "CON-31",
+      "title": "L-22 isolation valves added; no expansion coefficient on record",
+      "origin": "constructed",
+      "targetCheck": "C6",
+      "edge": "missing input",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "L-22",
+          "kind": "line",
+          "name": "Cooling water line L-22",
+          "design": {
+            "canBeBlockedIn": false,
+            "blockedInPressure": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "blockedInTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "maxTemperature": {
+              "value": 45,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "compressibility": {
+              "value": 4.48e-10,
+              "unit": "1/Pa",
+              "source": "DATASHEET",
+              "ref": "water at 30 degC"
+            },
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-31",
+        "assetTag": "L-22",
+        "type": "permanent",
+        "summary": "L-22 isolation valves added; no expansion coefficient on record",
+        "oldSpec": {},
+        "newSpec": {
+          "canBeBlockedIn": true
+        }
+      },
+      "form": {
+        "description": "L-22 isolation valves added; no expansion coefficient on record",
+        "asset": "L-22",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_DATA",
+        "rationale": "The section can now be closed in, and the rise cannot be computed without beta."
+      }
+    },
+    {
+      "id": "CON-32",
+      "title": "L-23 (already closable) maximum temperature 25 to 26 C",
+      "origin": "constructed",
+      "targetCheck": "C6",
+      "edge": "just below the limit",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "L-23",
+          "kind": "line",
+          "name": "Cooling water line L-23",
+          "design": {
+            "canBeBlockedIn": true,
+            "blockedInPressure": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "blockedInTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "maxTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "thermalExpansionCoeff": {
+              "value": 0.000303,
+              "unit": "1/K",
+              "source": "DATASHEET",
+              "ref": "water at 30 degC"
+            },
+            "compressibility": {
+              "value": 4.48e-10,
+              "unit": "1/Pa",
+              "source": "DATASHEET",
+              "ref": "water at 30 degC"
+            },
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-32",
+        "assetTag": "L-23",
+        "type": "permanent",
+        "summary": "L-23 (already closable) maximum temperature 25 to 26 C",
+        "oldSpec": {},
+        "newSpec": {
+          "maxTemperature": {
+            "value": 26,
+            "unit": "degC",
+            "source": "USER"
+          }
+        }
+      },
+      "form": {
+        "description": "L-23 (already closable) maximum temperature 25 to 26 C",
+        "asset": "L-23",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_MOC",
+        "rationale": "1 K warming gives about 6.8 bar, so 9.8 barg against 10 barg: within design on a conservative screen."
+      }
+    },
+    {
+      "id": "CON-33",
+      "title": "P-10 impeller approved at 260 mm, then edited to 285 mm before close",
+      "origin": "constructed",
+      "targetCheck": "C2",
+      "edge": "edited after approval",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-10",
+          "kind": "pump",
+          "name": "Feed pump P-10",
+          "design": {
+            "suctionPressureMax": {
+              "value": 2.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 100.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 250 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 250,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 290,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 30,
+              "unit": "m3/h",
+              "source": "VENDOR"
+            },
+            "sealType": "single mechanical seal"
+          },
+          "downstream": [
+            "E-10"
+          ]
+        },
+        {
+          "tag": "E-10",
+          "kind": "exchanger",
+          "name": "Feed preheater E-10",
+          "design": {
+            "designPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-10",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-10",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            },
+            "supplier": "Valve maker A",
+            "purchaseOrder": "PO-1001"
+          }
+        }
+      ],
+      "approvedChange": {
+        "id": "CON-33",
+        "assetTag": "P-10",
+        "type": "permanent",
+        "summary": "P-10 impeller 250 to 260 mm, vendor curve",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 260,
+            "unit": "mm",
+            "source": "USER"
+          },
+          "shutoffHead": {
+            "value": 108.2,
+            "unit": "m",
+            "source": "VENDOR",
+            "ref": "vendor curve, 260 mm"
+          }
+        }
+      },
+      "change": {
+        "id": "CON-33",
+        "assetTag": "P-10",
+        "type": "permanent",
+        "summary": "P-10 impeller 250 to 285 mm, vendor curve",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 285,
+            "unit": "mm",
+            "source": "USER"
+          },
+          "shutoffHead": {
+            "value": 129.9,
+            "unit": "m",
+            "source": "VENDOR",
+            "ref": "vendor curve, 285 mm"
+          }
+        }
+      },
+      "form": {
+        "description": "P-10 impeller 250 to 285 mm, vendor curve",
+        "asset": "P-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "BLOCK",
+        "rationale": "The approval covered 260 mm; the change as it now stands (285 mm) exceeds E-10's design pressure and must not close on the old approval."
+      }
+    },
+    {
+      "id": "CON-34",
+      "title": "P-10 impeller approved at 260 mm, then only the summary wording edited",
+      "origin": "constructed",
+      "targetCheck": "C2",
+      "edge": "edited after approval, no design change",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-10",
+          "kind": "pump",
+          "name": "Feed pump P-10",
+          "design": {
+            "suctionPressureMax": {
+              "value": 2.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 100.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 250 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 250,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 290,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 30,
+              "unit": "m3/h",
+              "source": "VENDOR"
+            },
+            "sealType": "single mechanical seal"
+          },
+          "downstream": [
+            "E-10"
+          ]
+        },
+        {
+          "tag": "E-10",
+          "kind": "exchanger",
+          "name": "Feed preheater E-10",
+          "design": {
+            "designPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-10",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-10",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            },
+            "supplier": "Valve maker A",
+            "purchaseOrder": "PO-1001"
+          }
+        }
+      ],
+      "approvedChange": {
+        "id": "CON-34",
+        "assetTag": "P-10",
+        "type": "permanent",
+        "summary": "P-10 impeller 250 to 260 mm, vendor curve",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 260,
+            "unit": "mm",
+            "source": "USER"
+          },
+          "shutoffHead": {
+            "value": 108.2,
+            "unit": "m",
+            "source": "VENDOR",
+            "ref": "vendor curve, 260 mm"
+          }
+        }
+      },
+      "change": {
+        "id": "CON-34",
+        "assetTag": "P-10",
+        "type": "permanent",
+        "summary": "P-10 impeller change 250 to 260 mm (wording corrected)",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 260,
+            "unit": "mm",
+            "source": "USER"
+          },
+          "shutoffHead": {
+            "value": 108.2,
+            "unit": "m",
+            "source": "VENDOR",
+            "ref": "vendor curve, 260 mm"
+          }
+        }
+      },
+      "form": {
+        "description": "P-10 impeller change 250 to 260 mm (wording corrected)",
+        "asset": "P-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "Hazard review recorded",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "NEEDS_MOC",
+        "rationale": "Only the wording changed; the change is the one reviewed."
+      }
+    },
+    {
+      "id": "CON-35",
+      "title": "P-10 impeller refitted at 250 mm; hazard review left blank as not needed for a replacement in kind",
+      "origin": "constructed",
+      "targetCheck": "C1",
+      "edge": "blank form field on a safe change",
+      "config": {
+        "now": "2026-12-11T06:30:00.000Z",
+        "siteUtcOffset": "+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-10",
+          "kind": "pump",
+          "name": "Feed pump P-10",
+          "design": {
+            "suctionPressureMax": {
+              "value": 2.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 100.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 250 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 250,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 290,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 30,
+              "unit": "m3/h",
+              "source": "VENDOR"
+            },
+            "sealType": "single mechanical seal"
+          },
+          "downstream": [
+            "E-10"
+          ]
+        },
+        {
+          "tag": "E-10",
+          "kind": "exchanger",
+          "name": "Feed preheater E-10",
+          "design": {
+            "designPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-10",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-10",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 14.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "ratedCapacity": {
+              "value": 40,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            },
+            "supplier": "Valve maker A",
+            "purchaseOrder": "PO-1001"
+          }
+        }
+      ],
+      "change": {
+        "id": "CON-35",
+        "assetTag": "P-10",
+        "type": "permanent",
+        "summary": "P-10 impeller refitted after inspection",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 250,
+            "unit": "mm",
+            "source": "USER"
+          }
+        }
+      },
+      "form": {
+        "description": "P-10 impeller refitted after inspection",
+        "asset": "P-10",
+        "changeType": "permanent",
+        "justification": "Stated in the change request",
+        "hazardReview": "",
+        "approver": "Area engineer"
+      },
+      "expected": {
+        "verdict": "PASS",
+        "rationale": "A replacement in kind needs no MOC review; a blank hazard-review box is not a reason to refuse it."
+      }
+    }
+  ]
+}
