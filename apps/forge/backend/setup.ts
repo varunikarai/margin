@@ -1,8 +1,11 @@
 /**
  * Runs when the app is installed or upgraded on a site (lifecycle trigger).
  *
- * 0. Finds the MOC project, or creates it (company-managed, led by the admin
- *    who installed or upgraded the app) on a site that has none.
+ * 0. Finds Margin's project, or creates it (company-managed, led by the admin
+ *    who installed or upgraded the app). MOC is tried first; a MOC project
+ *    without Margin's marker (backend/marker.ts) belongs to someone else and is
+ *    never touched, so setup moves on to the next free key (PMOC, MGNMOC,
+ *    MARGINMOC) and records the key it used for the rest of the app.
  * 1. Seeds the two demo changes as work items in the MOC project, each with
  *    its proposed change in the `margin.change` property.
  * 1b. Seeds the plant records around them (backend/records.ts): incident
@@ -23,7 +26,9 @@
  * steps 0 to 3. Every step logs and carries on; a failure never breaks the
  * install, and a failed step is retried a minute later.
  * Nothing here deletes anything, so a reinstall reuses the project and items.
- * The project key defaults to MOC (set MARGIN_PROJECT_KEY to change it).
+ * MARGIN_PROJECT_KEY names the project outright: setup then uses that project
+ * even if Margin did not create it. After "Remove sample data" (the admin
+ * page), setup seeds no sample until "Re-create sample data".
  */
 
 import { route } from "@forge/api";
@@ -33,21 +38,29 @@ import { DEMO_CHANGES } from "./core/demo.ts";
 import { APPROVAL_PATH, MOC_WORKFLOW_NAME, gateTransitions } from "./core/mocWorkflow.ts";
 import { type ForgeRule, type Placement, type StatusRead, type WfRead, findOurRule, withValidator, withValidators } from "./core/workflow.ts";
 import { JiraError, jiraJson, writeChangeProperty } from "./jira.ts";
+import { DEMO_PROPERTY, type SetupMarker, markSample, readSetupMarker, saveSetupStatus, writeSetupMarker } from "./marker.ts";
 import { assignMocWorkflow, ensureMocWorkflow } from "./mocSetup.ts";
 import { plantSource, seedPlantIfEmpty } from "./plantSource.ts";
+import { DEFAULT_PROJECT_KEY, explicitProjectKey, saveProjectKey } from "./project.ts";
 import { seedRecords } from "./records.ts";
 
 export const VALIDATOR_MODULE_KEY = "margin-change-validator";
 export const CLOSE_VALIDATOR_MODULE_KEY = "margin-close-validator";
 
-interface Project {
+export interface Project {
   id: string;
   key: string;
+  name?: string;
   issueTypes: { id: string; name: string; subtask: boolean }[];
 }
 
-function projectKey(): string {
-  return (process.env["MARGIN_PROJECT_KEY"] ?? "MOC").trim();
+/** Tried in order after MOC when MOC belongs to another project or Jira refuses it. */
+export const FALLBACK_PROJECT_KEYS = ["PMOC", "MGNMOC", "MARGINMOC"] as const;
+
+/** The keys setup may use, in order: MARGIN_PROJECT_KEY alone when set. */
+export function candidateKeys(): string[] {
+  const explicit = explicitProjectKey();
+  return explicit ? [explicit] : [DEFAULT_PROJECT_KEY, ...FALLBACK_PROJECT_KEYS];
 }
 
 function adf(text: string) {
@@ -64,9 +77,9 @@ async function issueExists(key: string): Promise<boolean> {
   }
 }
 
-export const DEMO_PROPERTY = "margin.demo";
+export { DEMO_PROPERTY };
 
-async function readDemoKeys(projectKey: string): Promise<Record<string, string>> {
+export async function readDemoKeys(projectKey: string): Promise<Record<string, string>> {
   try {
     const r = await jiraJson<{ value?: Record<string, string> }>(route`/rest/api/3/project/${projectKey}/properties/${DEMO_PROPERTY}`);
     return r.body.value ?? {};
@@ -111,6 +124,8 @@ export async function seedDemoChanges(project: Project): Promise<Record<string, 
     }
     // Always (re)write the change, so an upgrade restores the demo inputs.
     await writeChangeProperty(key, demo.change, "app");
+    // And the marker "Remove sample data" goes by, on items an earlier version made too.
+    await markSample(key, demo.slot, project.key);
     out[demo.slot] = key;
   }
   await jiraJson(route`/rest/api/3/project/${project.key}/properties/${DEMO_PROPERTY}`, { method: "PUT", body: out });
@@ -257,16 +272,18 @@ async function readProject(key: string): Promise<Project | undefined> {
   }
 }
 
-/**
- * Return the project, creating it when the site has none. The lead is the
- * admin named in the lifecycle event (only an admin can install or upgrade an
- * app); with no admin named, nothing is created. Needs manage:jira-configuration
- * and the Administer Jira permission, which the app already has to edit workflows.
- */
-export async function findOrCreateProject(key: string, event: LifecycleEvent): Promise<Project> {
-  const found = await readProject(key);
-  if (found) return found;
+/** Jira refused the key itself: another project has it (one the app cannot see, or one in the trash). */
+export class KeyUnavailableError extends Error {
+  override name = "KeyUnavailableError";
+}
 
+/**
+ * Create the project with `key`. The lead is the admin named in the lifecycle
+ * event (only an admin can install or upgrade an app); with no admin named,
+ * nothing is created. Needs manage:jira-configuration and the Administer Jira
+ * permission, which the app already has to edit workflows.
+ */
+export async function createProject(key: string, event: LifecycleEvent): Promise<Project> {
   const lead = event.installerAccountId ?? event.upgraderAccountId;
   if (!lead) {
     throw new Error(
@@ -299,6 +316,8 @@ export async function findOrCreateProject(key: string, event: LifecycleEvent): P
         return project;
       } catch (e) {
         if (!(e instanceof JiraError && e.status === 400)) throw e;
+        // The key itself is refused: no template or name will change that.
+        if (e.message.includes("projectKey")) throw new KeyUnavailableError(`Jira refused the key ${key}: ${e.message}`);
         refusals.push(`${template.projectTypeKey} "${name}": ${e.message}`);
         if (!e.message.includes("projectName")) break; // refused for another reason: try the next template
       }
@@ -308,6 +327,45 @@ export async function findOrCreateProject(key: string, event: LifecycleEvent): P
     `could not create project ${key}: ${refusals.join(" | ")}. ` +
       `If the key is taken by a project in the trash, restore or purge it; otherwise create a company-managed project ` +
       `with key ${key} by hand and reinstall Margin (see INSTALL.md).`,
+  );
+}
+
+export interface ChosenProject {
+  project: Project;
+  /** Margin's marker on it, when it had one before this run. */
+  marker?: SetupMarker;
+  created: boolean;
+  /** Keys passed over and why, for the log and the admin page. */
+  notes: string[];
+}
+
+/**
+ * Margin's project: the first candidate key whose project carries Margin's
+ * marker, or that is free and can be created. A project at a candidate key
+ * without the marker is another team's: it is passed over, never written to.
+ * With MARGIN_PROJECT_KEY set, that project is used as it is.
+ */
+export async function chooseProject(event: LifecycleEvent): Promise<ChosenProject> {
+  const explicit = explicitProjectKey() !== undefined;
+  const notes: string[] = [];
+  for (const key of candidateKeys()) {
+    const found = await readProject(key);
+    if (found) {
+      const marker = await readSetupMarker(key);
+      if (marker || explicit) return { project: found, marker, created: false, notes };
+      notes.push(`${key} belongs to another project ("${found.name ?? key}"), so Margin left it alone`);
+      continue;
+    }
+    try {
+      return { project: await createProject(key, event), created: true, notes };
+    } catch (e) {
+      if (!(e instanceof KeyUnavailableError)) throw e;
+      notes.push(e.message);
+    }
+  }
+  throw new Error(
+    `no project key Margin may use (${candidateKeys().join(", ")}): ${notes.join("; ")}. ` +
+      `Set MARGIN_PROJECT_KEY to a free key, or to a project Margin should use, and reinstall (see INSTALL.md).`,
   );
 }
 
@@ -348,8 +406,10 @@ export const SETUP_QUEUE = "margin-setup";
  */
 export async function runSetup(ev: LifecycleEvent, limits: SetupLimits = CONSUMER_LIMITS): Promise<string[]> {
   const started = Date.now();
-  const key = projectKey();
   const failed: string[] = [];
+  const notes: string[] = [];
+  const at = new Date(started).toISOString();
+  await saveSetupStatus({ at, running: true, notes, failed });
   if (plantSource() === "sql") {
     try {
       console.log(`setup: equipment register seeded with ${await seedPlantIfEmpty()} item(s)`);
@@ -358,21 +418,50 @@ export async function runSetup(ev: LifecycleEvent, limits: SetupLimits = CONSUME
       console.error(`setup: equipment register: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
-  let project: Project;
+  let chosen: ChosenProject;
   try {
-    project = await findOrCreateProject(key, ev);
+    chosen = await chooseProject(ev);
   } catch (e) {
-    console.error(`setup: ${e instanceof Error ? e.message : String(e)}`);
-    return [...failed, "project"];
+    const why = e instanceof Error ? e.message : String(e);
+    console.error(`setup: ${why}`);
+    failed.push("project");
+    await saveSetupStatus({ at, notes: [...notes, why], failed, seconds: (Date.now() - started) / 1000 });
+    return failed;
+  }
+  const project = chosen.project;
+  for (const n of chosen.notes) {
+    console.log(`setup: ${n}`);
+    notes.push(n);
+  }
+  if (chosen.notes.length > 0) notes.push(`Margin's project is ${project.key}`);
+  try {
+    await saveProjectKey(project.key);
+  } catch (e) {
+    failed.push("project key");
+    console.error(`setup: could not record the project key ${project.key}: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  const sampleRemoved = chosen.marker?.sampleRemoved;
+  try {
+    const marker: SetupMarker = { ...chosen.marker, by: "margin", createdProject: chosen.created || chosen.marker?.createdProject === true, at };
+    await writeSetupMarker(project.key, marker);
+  } catch (e) {
+    failed.push("marker");
+    console.error(`setup: could not mark ${project.key} as Margin's: ${e instanceof Error ? e.message : String(e)}`);
   }
 
   let keys: Record<string, string> = {};
-  try {
-    keys = await seedDemoChanges(project);
-    console.log(`setup: demo changes ${JSON.stringify(keys)}`);
-  } catch (e) {
-    failed.push("demo changes");
-    console.error(`setup: seeding failed: ${e instanceof Error ? e.message : String(e)}`);
+  if (sampleRemoved) {
+    const line = `sample data removed ${sampleRemoved}; not re-created (use "Re-create sample data" on the admin page)`;
+    console.log(`setup: ${line}`);
+    notes.push(line);
+  } else {
+    try {
+      keys = await seedDemoChanges(project);
+      console.log(`setup: demo changes ${JSON.stringify(keys)}`);
+    } catch (e) {
+      failed.push("demo changes");
+      console.error(`setup: seeding failed: ${e instanceof Error ? e.message : String(e)}`);
+    }
   }
 
   if (Object.keys(keys).length > 0) await seedRecords(project, keys);
@@ -414,7 +503,9 @@ export async function runSetup(ev: LifecycleEvent, limits: SetupLimits = CONSUME
       console.error(`selftest failed: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
-  console.log(`setup: finished in ${((Date.now() - started) / 1000).toFixed(1)} s${failed.length ? `; failed: ${failed.join(", ")}` : ""}`);
+  const seconds = (Date.now() - started) / 1000;
+  console.log(`setup: finished in ${seconds.toFixed(1)} s${failed.length ? `; failed: ${failed.join(", ")}` : ""}`);
+  await saveSetupStatus({ at, projectKey: project.key, notes, failed, seconds });
   return failed;
 }
 
@@ -435,7 +526,7 @@ function setupBody(ev: LifecycleEvent): Record<string, string> {
  */
 export async function run(event: unknown, context?: TriggerContext): Promise<void> {
   const ev = (event ?? {}) as LifecycleEvent;
-  console.log(`setup: ${JSON.stringify(ev.eventType ?? "lifecycle")} for project ${projectKey()} (${context?.installContext ?? "no install context"})`);
+  console.log(`setup: ${JSON.stringify(ev.eventType ?? "lifecycle")} (${context?.installContext ?? "no install context"})`);
   // The app is also installed in Confluence (for the datasheets). That install
   // fires this trigger too, at the same moment as the Jira one on an upgrade;
   // one run per site is enough, and two at once could seed twice.

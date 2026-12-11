@@ -25,7 +25,7 @@ function message(err: unknown): string {
 
 /** The whole page in one call. Computes every verdict; records none. */
 export async function getExplorer(now?: Date) {
-  const project = mocProjectKey();
+  const project = await mocProjectKey();
   const plant = await getPlant();
   const plantHash = hashOf(plant);
   const { items, truncated } = await projectItems(project);

@@ -54,6 +54,14 @@ vi.mock("@forge/events", () => {
   return { Queue, InvocationError, InvocationErrorCode: { FUNCTION_RETRY_REQUEST: "FUNCTION_RETRY_REQUEST" } };
 });
 
+const store = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("@forge/kvs", () => ({
+  kvs: {
+    get: vi.fn(async (k: string) => store.get(k)),
+    set: vi.fn(async (k: string, v: unknown) => void store.set(k, v)),
+  },
+}));
+
 // The MOC workflow steps have their own tests (moc-setup.test.ts); here they run for real unless a test stubs them.
 const moc = vi.hoisted(() => ({ stub: false }));
 vi.mock("../backend/mocSetup.ts", async (importActual) => {
@@ -75,6 +83,8 @@ const project = { id: "10202", key: "MOC", issueTypes: [{ id: "1", name: "Sub-ta
 
 beforeEach(() => {
   calls.length = 0;
+  store.clear();
+  delete process.env["MARGIN_PROJECT_KEY"];
   q.pushed.length = 0;
   q.refuse = false;
   moc.stub = false;
@@ -298,6 +308,7 @@ describe("the trigger queues the setup; the consumer does it", () => {
     let n = 1;
     h.responder.fn = (method, path) => {
       if (path === "/rest/api/3/project/MOC") return project;
+      if (path === "/rest/api/3/project/MOC/properties/margin.setup" && method === "GET") return { value: { by: "margin", createdProject: true } };
       if (path.endsWith("/properties/margin.demo") && method === "GET") throw new JiraError("missing", 404);
       if (path === "/rest/api/3/issue" && method === "POST") return { key: `MOC-${n++}` };
       if (path.startsWith("/rest/api/3/workflowscheme/project")) return { values: [{ workflowScheme: { defaultWorkflow: "W" } }] };

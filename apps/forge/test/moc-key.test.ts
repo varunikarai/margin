@@ -4,12 +4,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../backend/jira.ts", () => ({ readChangeProperty: vi.fn() }));
 vi.mock("../backend/store.ts", () => ({ saveRecord: vi.fn() }));
 vi.mock("../backend/package.ts", () => ({ writePackage: vi.fn() }));
+const store = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("@forge/kvs", () => ({ kvs: { get: vi.fn(async (k: string) => store.get(k)), set: vi.fn(async (k: string, v: unknown) => void store.set(k, v)) } }));
 
 import { checkChange, draftMocPackage, explainVerdict } from "../backend/action.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { readChangeProperty } from "../backend/jira.ts";
 import { writePackage } from "../backend/package.ts";
-import { notMocKey } from "../backend/project.ts";
+import { mocProjectKey, notMocKey, saveProjectKey } from "../backend/project.ts";
 import { saveRecord } from "../backend/store.ts";
 
 const read = vi.mocked(readChangeProperty);
@@ -28,6 +30,7 @@ beforeEach(() => {
 
 afterEach(() => {
   delete process.env["MARGIN_PROJECT_KEY"];
+  store.clear();
 });
 
 function nothingTouched() {
@@ -37,21 +40,39 @@ function nothingTouched() {
 }
 
 describe("notMocKey", () => {
-  it("accepts a key in the MOC project", () => {
-    expect(notMocKey("MOC-3")).toBeNull();
-    expect(notMocKey("MOC-1234")).toBeNull();
+  it("accepts a key in the MOC project", async () => {
+    expect(await notMocKey("MOC-3")).toBeNull();
+    expect(await notMocKey("MOC-1234")).toBeNull();
   });
 
-  it("refuses another project, a one-letter slip, a lower-case key and a bare issue id", () => {
+  it("refuses another project, a one-letter slip, a lower-case key and a bare issue id", async () => {
     for (const key of ["HR-5", "MOX-1", "MO-1", "MOCC-1", "moc-3", "10023"]) {
-      expect(notMocKey(key)).toBe(`${key} is not a MOC work item. Margin's tools take MOC keys only, for example MOC-3.`);
+      expect(await notMocKey(key)).toBe(`${key} is not a MOC work item. Margin's tools take MOC keys only, for example MOC-3.`);
     }
   });
 
-  it("follows MARGIN_PROJECT_KEY", () => {
+  it("follows MARGIN_PROJECT_KEY", async () => {
     process.env["MARGIN_PROJECT_KEY"] = "PLANT";
-    expect(notMocKey("PLANT-7")).toBeNull();
-    expect(notMocKey("MOC-3")).toContain("PLANT keys only");
+    expect(await notMocKey("PLANT-7")).toBeNull();
+    expect(await notMocKey("MOC-3")).toContain("PLANT keys only");
+  });
+
+  it("follows the key setup recorded when MOC belonged to another project", async () => {
+    await saveProjectKey("PMOC");
+    expect(await notMocKey("PMOC-4")).toBeNull();
+    expect(await notMocKey("MOC-3")).toBe("MOC-3 is not a PMOC work item. Margin's tools take PMOC keys only, for example PMOC-3.");
+  });
+
+  it("MARGIN_PROJECT_KEY wins over the recorded key", async () => {
+    await saveProjectKey("PMOC");
+    process.env["MARGIN_PROJECT_KEY"] = "PLANT";
+    expect(await mocProjectKey()).toBe("PLANT");
+  });
+
+  it("an unreadable store falls back to MOC", async () => {
+    const { kvs } = await import("@forge/kvs");
+    vi.mocked(kvs.get).mockRejectedValueOnce(new Error("storage down"));
+    expect(await mocProjectKey()).toBe("MOC");
   });
 });
 

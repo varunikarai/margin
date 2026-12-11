@@ -184,7 +184,7 @@ describe("datasheets", () => {
     let page = 600;
     h.responder.fn = (a, method, path) => {
       if (path === "/rest/api/3/serverInfo") return { baseUrl: "https://x.atlassian.net" };
-      if (a === "confluence" && path.startsWith("/wiki/api/v2/spaces")) return { results: [{ id: "77", key: "PLANT" }] };
+      if (a === "confluence" && path.startsWith("/wiki/api/v2/spaces")) return { results: [{ id: "77", key: "PLANT", name: "Plant Engineering" }] };
       if (a === "confluence" && method === "GET") return { results: [] };
       if (path === "/wiki/api/v2/pages") return { id: String(page++), _links: { base: "https://x.atlassian.net/wiki", webui: `/p/${page}` } };
       return {};

@@ -4,20 +4,56 @@
  */
 
 import { route } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { CHANGE_PROPERTY } from "./core/change.ts";
 import type { ExplorerIssue } from "./core/explorer.ts";
 import { type Actor, jiraJson, readChangeProperty } from "./jira.ts";
 
-/** Same setting and default as the install trigger (setup.ts): MARGIN_PROJECT_KEY, else MOC. */
-export function mocProjectKey(): string {
-  const key = (process.env["MARGIN_PROJECT_KEY"] ?? "MOC").trim();
+/** The key Margin tries first for its project when MARGIN_PROJECT_KEY is not set. */
+export const DEFAULT_PROJECT_KEY = "MOC";
+/** App storage: the key setup settled on (MOC, or a fallback when MOC belongs to another project). */
+export const PROJECT_KEY_STORE = "margin:project-key";
+
+/** MARGIN_PROJECT_KEY when an admin set it, else undefined. Throws on a value that is not a project key. */
+export function explicitProjectKey(): string | undefined {
+  const raw = process.env["MARGIN_PROJECT_KEY"];
+  if (raw === undefined || raw.trim() === "") return undefined;
+  const key = raw.trim();
   // Goes into JQL, so only a real project key is accepted.
   if (!isProjectKey(key)) throw new Error(`MARGIN_PROJECT_KEY is not a Jira project key: ${JSON.stringify(key)}`);
   return key;
 }
 
+let warnedStore = false;
+
+/**
+ * The key of Margin's project: MARGIN_PROJECT_KEY when set; else the key setup
+ * recorded (MOC, or the free key it used because MOC belongs to another
+ * project on the site); else MOC. An unreadable store falls back to MOC and
+ * logs it once: a tool then refuses the fallback project's keys, it never
+ * reads another project.
+ */
+export async function mocProjectKey(): Promise<string> {
+  const explicit = explicitProjectKey();
+  if (explicit) return explicit;
+  try {
+    const stored = await kvs.get<string>(PROJECT_KEY_STORE);
+    if (typeof stored === "string" && isProjectKey(stored)) return stored;
+  } catch (e) {
+    if (!warnedStore) console.error(`project key: could not read ${PROJECT_KEY_STORE}, using ${DEFAULT_PROJECT_KEY}: ${e instanceof Error ? e.message : String(e)}`);
+    warnedStore = true;
+  }
+  return DEFAULT_PROJECT_KEY;
+}
+
+/** Record the key setup settled on, for every other part of the app. */
+export async function saveProjectKey(key: string): Promise<void> {
+  if (!isProjectKey(key)) throw new Error(`not a Jira project key: ${JSON.stringify(key)}`);
+  await kvs.set(PROJECT_KEY_STORE, key);
+}
+
 /** A Jira project key: the only shape that may be written into a JQL string. */
-function isProjectKey(key: string): boolean {
+export function isProjectKey(key: string): boolean {
   return /^[A-Z][A-Z0-9_]{0,254}$/.test(key);
 }
 
@@ -28,8 +64,8 @@ function isProjectKey(key: string): boolean {
  * read, recorded or written. An issue id (digits only) is refused the same way:
  * it does not say which project it is in.
  */
-export function notMocKey(issueKey: string): string | null {
-  const project = mocProjectKey();
+export async function notMocKey(issueKey: string): Promise<string | null> {
+  const project = await mocProjectKey();
   if (issueKey.split("-")[0] === project) return null;
   return `${issueKey} is not a ${project} work item. Margin's tools take ${project} keys only, for example ${project}-3.`;
 }

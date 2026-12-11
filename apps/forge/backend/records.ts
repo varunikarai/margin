@@ -12,10 +12,12 @@
  */
 
 import { route } from "@forge/api";
+import { kvs } from "@forge/kvs";
 import { DEMO_CHANGES } from "./core/demo.ts";
 import { hashOf } from "./core/history.ts";
 import { DATASHEET_TAGS, DEMO_INCIDENTS, DEMO_LINKS, datasheetBody, datasheetTitle, slotsForTag } from "./core/records.ts";
 import { type Actor, JiraError, confluenceJson, jiraJson } from "./jira.ts";
+import { markSample } from "./marker.ts";
 import { getPlant } from "./plantSource.ts";
 
 export const RECORDS_PROPERTY = "margin.records";
@@ -32,15 +34,30 @@ export interface RecordsState {
   pages: Record<string, { id: string; hash: string }>;
 }
 
+export const DEFAULT_SPACE_KEY = "PLANT";
+/** Tried after PLANT when PLANT is another team's space or Confluence refuses it. */
+export const FALLBACK_SPACE_KEYS = ["MGNPLANT", "MARGINPLANT"] as const;
+/** The name Margin gives its space; a space with another name at PLANT is not Margin's. */
+export const SPACE_NAME = "Plant Engineering";
+/** App storage: the space key Margin settled on. */
+export const SPACE_KEY_STORE = "margin:space-key";
+
+/** MARGIN_CONFLUENCE_SPACE when an admin set it, else undefined. */
+export function explicitSpaceKey(): string | undefined {
+  const raw = process.env["MARGIN_CONFLUENCE_SPACE"]?.trim();
+  return raw ? raw : undefined;
+}
+
+/** The space key as far as it is known without Confluence: set, else PLANT. */
 export function spaceKey(): string {
-  return (process.env["MARGIN_CONFLUENCE_SPACE"] ?? "PLANT").trim();
+  return explicitSpaceKey() ?? DEFAULT_SPACE_KEY;
 }
 
 function adf(text: string) {
   return { type: "doc", version: 1, content: [{ type: "paragraph", content: [{ type: "text", text }] }] };
 }
 
-async function readState(projectKey: string): Promise<RecordsState> {
+export async function readState(projectKey: string): Promise<RecordsState> {
   try {
     const r = await jiraJson<{ value?: Partial<RecordsState> }>(route`/rest/api/3/project/${projectKey}/properties/${RECORDS_PROPERTY}`);
     return { items: r.body.value?.items ?? {}, pages: r.body.value?.pages ?? {}, spaceKey: r.body.value?.spaceKey };
@@ -77,6 +94,11 @@ export async function seedIncidents(project: Project, state: RecordsState): Prom
     state.items[inc.slot] = created.body.key;
     console.log(`records: created ${created.body.key} for ${inc.slot}`);
   }
+  // The marker "Remove sample data" goes by, on items an earlier version made too.
+  for (const inc of DEMO_INCIDENTS) {
+    const key = state.items[inc.slot];
+    if (key) await markSample(key, inc.slot, project.key);
+  }
 }
 
 interface IssueLink {
@@ -108,22 +130,66 @@ export interface Space {
   key: string;
 }
 
-/** The Confluence space for the datasheets: found by key, or created. */
-export async function findOrCreateSpace(key: string = spaceKey()): Promise<Space> {
-  const found = await confluenceJson<{ results: Space[] }>(route`/wiki/api/v2/spaces?keys=${key}`);
-  if (found.body.results[0]) return found.body.results[0];
+async function readSpace(key: string): Promise<(Space & { name?: string }) | undefined> {
+  return (await confluenceJson<{ results: (Space & { name?: string })[] }>(route`/wiki/api/v2/spaces?keys=${key}`)).body.results[0];
+}
+
+async function createSpace(key: string): Promise<Space> {
   await confluenceJson(route`/wiki/rest/api/space`, {
     method: "POST",
     body: {
       key,
-      name: "Plant Engineering",
+      name: SPACE_NAME,
       description: { plain: { value: "Equipment datasheets for the plant, kept next to the changes Margin checks.", representation: "plain" } },
     },
   });
   console.log(`records: created Confluence space ${key}`);
-  const again = await confluenceJson<{ results: Space[] }>(route`/wiki/api/v2/spaces?keys=${key}`);
-  if (!again.body.results[0]) throw new Error(`Confluence space ${key} was created but cannot be read back`);
-  return again.body.results[0];
+  const again = await readSpace(key);
+  if (!again) throw new Error(`Confluence space ${key} was created but cannot be read back`);
+  return again;
+}
+
+async function storedSpaceKey(): Promise<string | undefined> {
+  try {
+    const k = await kvs.get<string>(SPACE_KEY_STORE);
+    return typeof k === "string" && k ? k : undefined;
+  } catch (e) {
+    console.error(`records: could not read ${SPACE_KEY_STORE}: ${e instanceof Error ? e.message : String(e)}`);
+    return undefined;
+  }
+}
+
+async function rememberSpace(space: Space): Promise<Space> {
+  try {
+    await kvs.set(SPACE_KEY_STORE, space.key);
+  } catch (e) {
+    console.error(`records: could not record the space key ${space.key}: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  return space;
+}
+
+/**
+ * The Confluence space for the datasheets and MOC packages. A key that is
+ * named (MARGIN_CONFLUENCE_SPACE, or the one Margin recorded) is found or
+ * created as it is. Otherwise PLANT is used only if it is free or is Margin's
+ * own "Plant Engineering" space; another team's PLANT space is never written
+ * to, and the next free key is used instead.
+ */
+export async function findOrCreateSpace(key?: string): Promise<Space> {
+  const named = key ?? explicitSpaceKey() ?? (await storedSpaceKey());
+  if (named) return rememberSpace((await readSpace(named)) ?? (await createSpace(named)));
+  const passed: string[] = [];
+  for (const k of [DEFAULT_SPACE_KEY, ...FALLBACK_SPACE_KEYS]) {
+    const found = await readSpace(k);
+    if (found) {
+      if (found.name === SPACE_NAME) return rememberSpace(found);
+      passed.push(`${k} is another space ("${found.name ?? k}")`);
+      console.log(`records: Confluence space ${k} is "${found.name ?? k}", not Margin's; trying the next key`);
+      continue;
+    }
+    return rememberSpace(await createSpace(k));
+  }
+  throw new Error(`no Confluence space key Margin may use: ${passed.join("; ")}. Set MARGIN_CONFLUENCE_SPACE (see INSTALL.md).`);
 }
 
 interface Page {
@@ -209,7 +275,7 @@ export async function linkDatasheet(issueKey: string, page: { id: string; url: s
 
 /** One datasheet page per tag, each listing and linked from the work items on that equipment. */
 export async function seedDatasheets(state: RecordsState, keys: Record<string, string>): Promise<void> {
-  const space = await findOrCreateSpace(state.spaceKey ?? spaceKey());
+  const space = await findOrCreateSpace(state.spaceKey);
   state.spaceKey = space.key;
   const server = await jiraJson<{ baseUrl: string }>(route`/rest/api/3/serverInfo`);
   const changeTags = Object.fromEntries(DEMO_CHANGES.map((d) => [d.slot, String(d.change["assetTag"])]));

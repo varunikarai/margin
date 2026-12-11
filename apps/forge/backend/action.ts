@@ -73,7 +73,7 @@ export async function checkChange(payload: CheckChangeInput & { context?: unknow
   try {
     // By key, the run is about a work item, so it goes into that item's history.
     if (issueKey) {
-      const outside = notMocKey(issueKey);
+      const outside = await notMocKey(issueKey);
       if (outside) return { verdict: "ERROR", error: outside, allowedOnApproval: false };
       // The key checks the change recorded on the item; values beside it would be dropped.
       const beside = inputsBesideKey(payload as Record<string, unknown>);
@@ -133,7 +133,7 @@ export async function explainVerdict(payload: { issueKey?: string; context?: unk
   const issueKey = typeof payload.issueKey === "string" ? payload.issueKey.trim() : "";
   if (!issueKey) return { verdict: "ERROR", error: "issueKey is required, for example MOC-3", allowedOnApproval: false };
   try {
-    const outside = notMocKey(issueKey);
+    const outside = await notMocKey(issueKey);
     if (outside) return { verdict: "ERROR", error: outside, allowedOnApproval: false };
     const { assessment: a } = await checkIssueAndRecord(issueKey, "user", { surface: "explain_verdict", who: caller(payload, context) });
     return { ...toolOutput(a), explanation: explain(a) };
@@ -154,7 +154,7 @@ export async function draftMocPackage(payload: { issueKey?: string; context?: un
   if (!issueKey) return { outcome: "ERROR", error: "issueKey is required, for example MOC-13" };
   try {
     // Before the read: a package page and a link must not land on an item in another project.
-    const outside = notMocKey(issueKey);
+    const outside = await notMocKey(issueKey);
     if (outside) return { outcome: "ERROR", error: outside };
     const r = await writePackage(issueKey, { who: caller(payload, context), cloudId: siteOf(payload, context) });
     return {

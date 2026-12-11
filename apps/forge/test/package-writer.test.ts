@@ -88,7 +88,7 @@ function site(opts: { refuseUser?: number; pages?: { id: string; title: string; 
       links.set(b.globalId, b);
       return { id: 1 };
     }
-    if (c.api === "confluence" && c.path.startsWith("/wiki/api/v2/spaces?keys=")) return { results: [{ id: "S1", key: "PLANT" }] };
+    if (c.api === "confluence" && c.path.startsWith("/wiki/api/v2/spaces?keys=")) return { results: [{ id: "S1", key: "PLANT", name: "Plant Engineering" }] };
     if (c.api === "confluence" && c.method === "GET" && c.path.startsWith("/wiki/api/v2/pages?")) {
       const title = decodeURIComponent(/title=([^&]*)/.exec(c.path)![1]!);
       const p = pages.find((x) => x.title === title);

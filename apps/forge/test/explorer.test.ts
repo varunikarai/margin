@@ -270,9 +270,9 @@ describe("getExplorer", () => {
 
   it("uses MARGIN_PROJECT_KEY like setup does, and refuses one that is not a project key", async () => {
     process.env["MARGIN_PROJECT_KEY"] = "PLANT";
-    expect(mocProjectKey()).toBe("PLANT");
+    expect(await mocProjectKey()).toBe("PLANT");
     process.env["MARGIN_PROJECT_KEY"] = 'MOC" OR project = "HR';
-    expect(() => mocProjectKey()).toThrow("not a Jira project key");
+    await expect(mocProjectKey()).rejects.toThrow("not a Jira project key");
   });
 
   it("refuses to write anything but a project key into the JQL, before any search", async () => {
