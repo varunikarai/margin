@@ -67,6 +67,17 @@ Screenshots from the development site, 2026-12-05.
 - **Engine:** typed physical units (adding a pressure to a length is an
   error), a pure `evaluate(change, plant)` and checks C1 to C6. Every
   result carries its inputs, units, sources and each arithmetic step.
+- **Plant map:** above the gauges, the pressure path the change puts load on:
+  the pump, its discharge line, the items it feeds and the relief valve that
+  protects each, drawn from the engine's own trace and the register's
+  topology. Each node carries its tag, its decision in words (EXCEEDED,
+  WITHIN, NOT CONFIRMED, NO DATA, BASIS INVALID) and its numbers, the same
+  numbers "show the maths" shows; the failing chain is red and bold. One plain
+  line says it ("P-101 at shutoff can reach 10.80 barg (estimate); E-101 is
+  rated 10.00 barg."), and a button per node shows the inputs it rests on with
+  their sources. A line that can be closed in full of liquid (C6) is drawn as
+  one node. A change with no pressure path, such as a temporary-change clock,
+  draws no map.
 - **MOC workflow:** setup creates a management-of-change lifecycle in Jira
   (Draft → Technical review → Hazard review → Approved → Implemented (PSSR)
   → Closed, modelled on management of change under OSHA 29 CFR 1910.119(l),
