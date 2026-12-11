@@ -31,15 +31,15 @@ export interface Case {
 type Tool = { verdict?: string; allowedOnApproval?: boolean; error?: string; outcome?: string };
 
 const mm = (value: number) => ({ value, unit: "mm" });
-const barg = (value: number) => ({ value, unit: "barg" });
+const barg = (value: number) => ({ value, unit: "barg", source: "DATASHEET" as const });
 
 /** P-101 with a 260 mm impeller: C2 10.80 barg against E-101's 10 barg, so BLOCK. */
 const BLOCKED = { assetTag: "P-101", type: "permanent", newSpec: { impellerDiameter: mm(260) } };
 /** P-102 with a 260 mm impeller: NEEDS_MOC, approval may proceed. */
 const ALLOWED = { assetTag: "P-102", type: "permanent", newSpec: { impellerDiameter: mm(260) } };
 
-const approve = async (key: string) => (await validate({ issue: { key }, transition: { from: "3", to: "4" } })).result;
-const closeIt = async (key: string) => (await close({ issue: { key }, transition: { from: "5", to: "6" } })).result;
+const approve = async (key: string) => (await validate({ issue: { key }, transition: { from: { id: "3" }, to: { id: "4" } } })).result;
+const closeIt = async (key: string) => (await close({ issue: { key }, transition: { from: { id: "5" }, to: { id: "6" } } })).result;
 const tool = async (payload: Record<string, unknown>) => (await checkChange(payload as never)) as Tool;
 const explainTool = async (payload: Record<string, unknown>) => (await explainVerdict(payload as never)) as Tool;
 const packageTool = async (payload: Record<string, unknown>) => (await draftMocPackage(payload as never)) as Tool;
