@@ -233,6 +233,35 @@ modules:
           type: string
           required: true
           description: Key of a MOC work item that records the change, for example MOC-13
+  jira:entityProperty:
+    - key: margin-verdict-search
+      entityType: issue
+      propertyKey: margin
+      values:
+        - path: verdict
+          type: string
+          searchAlias: marginVerdict
+        - path: allowed
+          type: string
+        - path: failingCheck
+          type: string
+          searchAlias: marginFailingCheck
+        - path: failingChecks
+          type: string
+        - path: approvalHolds
+          type: string
+          searchAlias: marginApprovalHolds
+        - path: temporary
+          type: string
+        - path: overdue
+          type: string
+          searchAlias: marginOverdue
+        - path: assetTag
+          type: string
+        - path: checkedAt
+          type: date
+        - path: source
+          type: string
   rovo:skill:
     - key: review-plant-change
       source:
