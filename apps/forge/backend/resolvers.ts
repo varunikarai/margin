@@ -24,6 +24,7 @@ import {
 } from "./core/history.ts";
 import { type ProposalInput, buildChange, equipmentOptions, fieldsNotFor, overStored, proposalFromChange, temperatureOrderError } from "./core/proposal.ts";
 import { checkRaw } from "./core/run.ts";
+import { type PlantMap, plantMap } from "./core/plantMap.ts";
 import { type Assessment, nextStep } from "./core/verdict.ts";
 import { equipmentHistory } from "./graph.ts";
 import { readChangeProperty, writeChangeProperty } from "./jira.ts";
@@ -89,6 +90,16 @@ async function history(key: string, sw?: Stopwatch): Promise<{ records: VerdictR
   }
 }
 
+/** The plant map for the panel; a fault in drawing it only hides the map, never the verdict. */
+function mapOf(a: Assessment, plant: Equipment[]): PlantMap | null {
+  try {
+    return plantMap(a, plant);
+  } catch (err) {
+    console.error(`plant map ${a.changeId}: ${message(err)}`);
+    return null;
+  }
+}
+
 /** The verdict, what to do next, the approval notice and the history, for a change as it is now. */
 function view(raw: unknown, assessment: Assessment | null, records: VerdictRecord[], plant: Equipment[], extra: { historyError?: string; recordError?: string }) {
   const state = approvalState(records, changeHash(raw), hashOf(plant));
@@ -98,6 +109,7 @@ function view(raw: unknown, assessment: Assessment | null, records: VerdictRecor
   );
   return {
     assessment,
+    map: assessment ? mapOf(assessment, plant) : null,
     next: assessment ? nextStep(assessment) : undefined,
     notice,
     approvedAt: state.approved?.at,
