@@ -160,6 +160,12 @@ export function buildChange(input: ProposalInput): Record<string, unknown> {
     );
   }
   const type = blank(input.changeType) ? "permanent" : input.changeType;
+  // Said permanent, the end date would be dropped the same way, and C4 never runs.
+  if (type === "permanent" && !blank(input.expiry)) {
+    throw new ChangeDataError(
+      'an end date (expiry) was given for a permanent change. Give changeType "temporary" to check it against that end date, or leave out the expiry',
+    );
+  }
   // A permanent change with only a description would be checked against nothing and
   // come back PASS ("within the limits checked"), whatever the description says. A
   // temporary one still has its end date checked (C4), so it may carry text alone.
