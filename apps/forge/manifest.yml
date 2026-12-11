@@ -394,6 +394,11 @@ permissions:
     - read:page:confluence
     - write:page:confluence
     - write:confluence-space
+    - delete:page:confluence
+    - read:jira-user
+    - read:app-data:jira
+    - write:app-data:jira
+    - read:chat:rovo
     - storage:app
 app:
   runtime:
