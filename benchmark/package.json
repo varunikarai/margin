@@ -1,0 +1,20 @@
+{
+  "name": "@margin/benchmark",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Pre-registered benchmark of Margin against naive approval gates.",
+  "scripts": {
+    "benchmark": "node --experimental-strip-types --no-warnings run.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@margin/engine": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
