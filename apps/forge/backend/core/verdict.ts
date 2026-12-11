@@ -213,9 +213,12 @@ export function refusalMessage(a: Assessment): string {
     lines.push(`${c.checkId} ${c.status}${c.estimate ? " (estimate)" : ""}:`);
     for (const step of c.arithmetic) lines.push(`  ${step}`);
   }
-  if (a.engineVersion) lines.push(`Engine ${a.engineVersion}. Open the Margin panel for the full trace.`);
   const text = lines.join("\n");
-  return text.length <= MAX_MESSAGE_LENGTH ? text : `${text.slice(0, MAX_MESSAGE_LENGTH - 1)}…`;
+  // The engine version says which rules gave the verdict, so a long trace is
+  // cut before it, never the version line itself.
+  const footer = a.engineVersion ? `\nEngine ${a.engineVersion}. Open the Margin panel for the full trace.` : "";
+  if (text.length + footer.length <= MAX_MESSAGE_LENGTH) return text + footer;
+  return `${text.slice(0, MAX_MESSAGE_LENGTH - footer.length - 1)}…${footer}`;
 }
 
 /**

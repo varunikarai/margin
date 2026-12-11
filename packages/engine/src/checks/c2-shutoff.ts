@@ -14,6 +14,11 @@
  * A vendor H0 is cross-checked against that same estimate. If the two differ
  * by more than VENDOR_HEAD_TOLERANCE, the vendor value is treated as unconfirmed
  * (a typo or the wrong curve) and the check cannot pass.
+ *
+ * Beside the verdict, C2 reports P(exceed): the chance that the true shutoff
+ * pressure reaches the tightest downstream design pressure if the true H0 lies
+ * anywhere within SHUTOFF_HEAD_TOLERANCE of the H0 used, all values equally
+ * likely. It is display only: the verdict never reads it.
  * Derivation and limits: docs/ENGINEERING-BASIS.md#c2.
  */
 
@@ -46,13 +51,45 @@ import {
 } from "../units.ts";
 
 export const C2_ID = "C2";
-export const C2_VERSION = "C2-1.1.1";
+export const C2_VERSION = "C2-1.2.0";
 /**
  * Largest relative difference allowed between a vendor shutoff head and the
  * affinity-law estimate from the reference impeller before C2 asks for the
  * curve to be confirmed. See docs/ENGINEERING-BASIS.md#c2.
  */
 export const VENDOR_HEAD_TOLERANCE = 0.25;
+
+/**
+ * Half-width of the error model behind P(exceed): the true shutoff head is
+ * taken as uniform within +/-10% of the H0 used. 10% is the upper end of the
+ * API 610 shop-test tolerance on shutoff head as reported by Webber, Blaikie
+ * and Winslow (2018). See docs/ENGINEERING-BASIS.md#c2-exceed.
+ */
+export const SHUTOFF_HEAD_TOLERANCE = 0.1;
+
+/**
+ * P(exceed) under the C2 error model: the chance that p_s + rho*g*H0*(1 + e)
+ * reaches the limit when e is uniform on [-tol, +tol]. Worst-case suction and
+ * density are already worst cases, so only H0 carries the error.
+ *
+ *   e* = (limit - p_max) / (rho*g*H0),   P = clamp((tol - e*) / (2*tol), 0, 1)
+ *
+ * Display only. With no pump rise (H0 = 0) the answer is 1 at or above the
+ * limit and 0 below it.
+ */
+export function exceedProbability(
+  pMax: Quantity,
+  rise: Quantity,
+  limit: Quantity,
+  tol: number = SHUTOFF_HEAD_TOLERANCE,
+): number {
+  compare(pMax, limit); // dimension guard
+  if (!(tol > 0)) throw new EngineInputError("shutoff head tolerance must be positive");
+  const margin = limit.si - pMax.si;
+  if (rise.si <= 0) return margin <= 0 ? 1 : 0;
+  const eStar = margin / rise.si;
+  return Math.min(1, Math.max(0, (tol - eStar) / (2 * tol)));
+}
 
 export const C2_FORMULA =
   "p_max = p_s,max + rho_max * g * H0;  H0_new = H0_ref * (D_new/D_ref)^2 * (N_new/N_ref)^2 when no vendor value";
@@ -307,10 +344,12 @@ export const C2: Check = {
     if (estimatedInputs.length > 0) estimate = true;
 
     let worst: { status: Status; eq: Equipment; limit: Quantity } | undefined;
+    let tightest: { eq: Equipment; limit: Quantity } | undefined;
     for (const eq of downstream) {
       const limitM = eq.design["designPressure"]!;
       inputs[`${eq.tag}.designPressure`] = limitM;
       const limit = toQ(limitM);
+      if (!tightest || limit.si < tightest.limit.si) tightest = { eq, limit };
       let status: Status;
       if (atOrAbove(pMax, limit)) {
         status = "BLOCK";
@@ -329,6 +368,22 @@ export const C2: Check = {
         }
       }
       if (!worst || STATUS_SEVERITY[status] > STATUS_SEVERITY[worst.status]) worst = { status, eq, limit };
+    }
+
+    // P(exceed), display only: computed after the verdicts above and never read
+    // by them. With several downstream items the tightest limit decides, since
+    // one H0 error moves p_max against all of them at once.
+    let pExceed: number | undefined;
+    if (tightest) {
+      pExceed = exceedProbability(pMax, rise, tightest.limit);
+      const tolPct = (SHUTOFF_HEAD_TOLERANCE * 100).toFixed(0);
+      const eStarText =
+        rise.si > 0
+          ? `e* = (limit - p_max) / (rho·g·H0) = (${to(tightest.limit, "barg").toFixed(4)} - ${to(pMax, "barg").toFixed(4)}) bar / ${fmtDelta(rise, "bar")} = ${((tightest.limit.si - pMax.si) / rise.si).toFixed(4)}; P = (${SHUTOFF_HEAD_TOLERANCE} - e*) / ${2 * SHUTOFF_HEAD_TOLERANCE}, clamped to 0..1`
+          : "no pump rise, so P is 1 at or above the limit and 0 below it";
+      arithmetic.push(
+        `P(exceed ${tightest.eq.tag} design pressure) = ${(pExceed * 100).toFixed(1)}% if the true H0 is anywhere within ±${tolPct}% of ${fmt(h0, "m", 3)} (API 610 shutoff-head test tolerance): ${eStarText}  [display only, verdict unchanged]`,
+      );
     }
 
     // A known limit exceeded still blocks. Otherwise an item with no design
@@ -380,6 +435,7 @@ export const C2: Check = {
         shutoffHead: { value: to(h0, "m"), unit: "m" },
         pressureRise: { value: to(rise, "bar"), unit: "bar" },
         shutoffDischargePressure: { value: to(pMax, "barg"), unit: "barg" },
+        ...(pExceed !== undefined ? { exceedProbability: { value: pExceed, unit: "1" } } : {}),
       },
       formula: C2_FORMULA,
       formulaVersion: C2_VERSION,

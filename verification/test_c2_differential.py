@@ -104,7 +104,8 @@ def python_result(case: dict) -> dict:
         r = verify(case)
     except Rejected:
         return {"rejected": True}
-    return {"status": r.status, "estimate": r.estimate, "p": r.shutoff_pressure_barg}
+    return {"status": r.status, "estimate": r.estimate, "p": r.shutoff_pressure_barg,
+            "p_exceed": r.exceed_probability}
 
 
 def engine_pressure_barg(outputs: dict) -> float | None:
@@ -151,6 +152,13 @@ def mismatches(runs) -> list:
         p_ts = engine_pressure_barg(ts.get("outputs"))
         if py["p"] is not None and p_ts is not None and abs(py["p"] - p_ts) > 1e-6 * max(1.0, abs(py["p"])):
             found.append((case["id"], "pressure", py["p"], p_ts))
+            continue
+        # P(exceed), display only (C2-1.2.0): both give it, or neither, and to 1e-9.
+        pe_ts = ((ts.get("outputs") or {}).get("exceedProbability") or {}).get("value")
+        if (py["p_exceed"] is None) != (pe_ts is None):
+            found.append((case["id"], "P(exceed) present", py["p_exceed"], pe_ts))
+        elif pe_ts is not None and abs(py["p_exceed"] - pe_ts) > 1e-9:
+            found.append((case["id"], "P(exceed)", py["p_exceed"], pe_ts))
     return found
 
 
@@ -171,6 +179,17 @@ def test_engine_and_verifier_agree_when_a_limit_is_missing(runs):
     assert partial, "generator produced no missing-limit cases"
     bad = mismatches(partial)
     assert not bad, f"{len(bad)} of {len(partial)} cases disagree; first 5: {bad[:5]}"
+
+
+@needs_node
+def test_p_exceed_is_compared_on_enough_cases_and_spans_its_range(runs):
+    """C2-1.2.0: the P(exceed) comparison above is not vacuous. Many cases carry it, and
+    the generator reaches 0, 1 and values strictly between, so the clamp and the slope are both exercised."""
+    values = [ts["outputs"]["exceedProbability"]["value"] for _, _, ts in runs
+              if (ts.get("outputs") or {}).get("exceedProbability")]
+    assert len(values) > 0.8 * N_CASES
+    assert any(v == 0 for v in values) and any(v == 1 for v in values)
+    assert sum(1 for v in values if 0 < v < 1) > 100
 
 
 N_BELOW = 600

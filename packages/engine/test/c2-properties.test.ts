@@ -6,8 +6,10 @@ import {
   C2,
   DEFAULT_CONFIG,
   EngineInputError,
+  SHUTOFF_HEAD_TOLERANCE,
   estimateShutoffHead,
   evaluate,
+  exceedProbability,
   shutoffDischarge,
 } from "../src/index.ts";
 import { q } from "../src/units.ts";
@@ -319,5 +321,76 @@ describe("C2 refuses a suction pressure below absolute zero", () => {
     expect(() => C2.run(swap(260, vacuum), plantWithLimit(10), cfg)).toThrow(EngineInputError);
     expect(() => C2.run(swap(260, { suctionPressureMax: { value: -100, unit: "kPag", source: "USER" } }), plantWithLimit(10), cfg)).not.toThrow();
     expect(() => C2.run(swap(260, { suctionPressureMax: { value: -110, unit: "kPag", source: "USER" } }), plantWithLimit(10), cfg)).toThrow(/below absolute zero/);
+  });
+});
+
+describe("C2 P(exceed), display only (C2-1.2.0)", () => {
+  const pOf = (r: ReturnType<typeof C2.run>) => r.outputs["exceedProbability"]?.value;
+
+  it("the P-101 baseline and the headline swap, by hand", () => {
+    // 240 mm: p_max 9.421575 barg, rise 7.921575 bar. e* = 0.578425 / 7.921575; P = (0.1 - e*) / 0.2 = 13.5%.
+    const base = C2.run(swap(240), plantWithLimit(10), cfg);
+    expect(base.status).toBe("PASS");
+    expect(pOf(base)).toBeCloseTo((0.1 - 0.578425 / 7.921575) / 0.2, 6);
+    // 260 mm: p_max 10.796848 barg, rise 9.296848 bar. e* = -0.796848 / 9.296848; P = 92.9%.
+    const swapped = C2.run(swap(260), plantWithLimit(10), cfg);
+    expect(swapped.status).toBe("BLOCK");
+    expect(pOf(swapped)).toBeCloseTo((0.1 + 0.796848 / 9.296848) / 0.2, 6);
+    expect(swapped.outputs["exceedProbability"]!.unit).toBe("1");
+    expect(swapped.arithmetic.join("\n")).toContain("P(exceed E-1 design pressure) = 92.9% if the true H0 is anywhere within ±10%");
+    expect(swapped.arithmetic.join("\n")).toContain("[display only, verdict unchanged]");
+  });
+
+  it("is one half at the limit, and 0 or 1 beyond the tolerance", () => {
+    fc.assert(
+      fc.property(fc.double({ min: 1e5, max: 1e8, noNaN: true }), fc.double({ min: 1e3, max: 1e7, noNaN: true }), (p, rise) => {
+        const at = (limitPa: number) => exceedProbability(q(p, "Pa"), q(rise, "Pa"), q(limitPa, "Pa"));
+        const t = SHUTOFF_HEAD_TOLERANCE;
+        return Math.abs(at(p) - 0.5) < 1e-12 && at(p + 1.001 * t * rise) === 0 && at(p - 1.001 * t * rise) === 1;
+      }),
+    );
+  });
+
+  it("never rises with the limit and stays within 0..1", () => {
+    fc.assert(
+      fc.property(fc.double({ min: 200, max: 270, noNaN: true }), fc.double({ min: 2, max: 60, noNaN: true }), fc.double({ min: 1, max: 3, noNaN: true }), (mm, lo, k) => {
+        const a = pOf(C2.run(swap(mm), plantWithLimit(lo), cfg))!;
+        const b = pOf(C2.run(swap(mm), plantWithLimit(lo * k), cfg))!;
+        return b >= 0 && b <= a && a <= 1;
+      }),
+    );
+  });
+
+  it("an estimate that passes has P(exceed) = 0 when suction is not a vacuum: why a 10% band covers a 10% head tolerance", () => {
+    fc.assert(
+      fc.property(fc.double({ min: 200, max: 270, noNaN: true }), fc.double({ min: 2, max: 60, noNaN: true }), (mm, limit) => {
+        fc.pre(mm !== 240);
+        const r = C2.run(swap(mm), plantWithLimit(limit), cfg);
+        return r.status !== "PASS" || pOf(r) === 0;
+      }),
+    );
+    // The edge: gauge p_max at 89.99% of the gauge limit still passes, with P = 0.
+    const edge = C2.run(swap(260), plantWithLimit(10.796848 / 0.8999), cfg);
+    expect(edge.status).toBe("PASS");
+    expect(pOf(edge)).toBe(0);
+  });
+
+  it("uses the tightest of several downstream limits", () => {
+    const plant = plantWithLimit(16);
+    plant[0]!.downstream = ["E-1", "E-2"];
+    plant.push({ tag: "E-2", kind: "exchanger", design: { designPressure: { value: 10, unit: "barg", source: "DATASHEET" } } });
+    const r = C2.run(swap(240), plant, cfg);
+    expect(pOf(r)).toBeCloseTo(pOf(C2.run(swap(240), plantWithLimit(10), cfg))!, 12);
+    expect(r.arithmetic.join(" ")).toContain("P(exceed E-2 design pressure)");
+  });
+
+  it("is absent with no known limit, and the verdict is the same as before C2-1.2.0", () => {
+    const plant = plantWithLimit(10);
+    delete plant[1]!.design["designPressure"];
+    expect(C2.run(swap(260), plant, cfg).outputs["exceedProbability"]).toBeUndefined();
+    // Display only: a firm PASS with a real chance of exceeding stays a PASS (vendor 98 m at 245 mm: 29.9%).
+    const firm = C2.run(swap(245, { shutoffHead: { value: 98, unit: "m", source: "VENDOR" } }), plantWithLimit(10), cfg);
+    expect(firm.status).toBe("PASS");
+    expect(pOf(firm)).toBeGreaterThan(0.29);
   });
 });

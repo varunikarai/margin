@@ -21,7 +21,7 @@ import { parseInstant } from "./time.ts";
 export * from "./contracts.ts";
 export * as units from "./units.ts";
 export { C1, classify as classifyReplacement } from "./checks/c1-rik.ts";
-export { C2, shutoffDischarge, estimateShutoffHead } from "./checks/c2-shutoff.ts";
+export { C2, shutoffDischarge, estimateShutoffHead, exceedProbability, SHUTOFF_HEAD_TOLERANCE } from "./checks/c2-shutoff.ts";
 export { C3, C3_SIMMER_FRACTION } from "./checks/c3-setpoints.ts";
 export { C4, C4_WARNING_DAYS, parseExpiry } from "./checks/c4-clock.ts";
 export { C5, coversBlockedOutlet } from "./checks/c5-relief.ts";

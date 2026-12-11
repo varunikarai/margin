@@ -10,6 +10,7 @@ TOL = DOC["tolerance"]["relative"]
 OUTPUT_FIELDS = {
     "shutoffHead": "shutoff_head_m",
     "shutoffDischargePressure": "shutoff_pressure_barg",
+    "exceedProbability": "exceed_probability",
 }
 
 

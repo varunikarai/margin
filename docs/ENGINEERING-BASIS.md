@@ -10,7 +10,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | Check | Status | Author | Verifier |
 |---|---|---|---|
 | [C1 Replacement in kind](#c1) | written, engine done (C1-1.1.0), vectors c1-001..013; verifier written, open G1 and G2 for the author ([verification](../verification/README.md)) | Aeshvarya | Varunika |
-| [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.1.1), vectors c2-001..011; verifier done and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
+| [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.2.0), vectors c2-001..011; verifier done and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | written, engine done (C3-1.2.0), vectors c3-001..013; verifier written, open G1 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C4 Temporary-change clock](#c4) | written, engine done (C4-1.2.0 on top of C4-1.1.0), vectors c4-001..013; verifier written and agrees ([verification](../verification/README.md)); C4-1.2.0 time zone rules await Varunika's sign-off | Aeshvarya | Varunika |
 | [C5 Relief basis](#c5) | written, engine done (C5-1.0.1) except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..014; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
@@ -41,9 +41,13 @@ checked; **partial** says what is left out):
 <a id="c2"></a>
 ## C2: Pump shutoff pressure vs downstream design pressure
 
-**Version:** C2-1.1.1
+**Version:** C2-1.2.0
 
-**Changes:** C2-1.1.1 (2026-12-07): a maximum suction pressure below absolute
+**Changes:** C2-1.2.0 (2026-12-11): a display-only P(exceed) beside the
+verdict, from a cited shutoff-head tolerance ([below](#c2-exceed)), and the
+10% estimate band now has a derived basis. No verdict changes: every shared
+vector keeps its status, estimate flag and numbers.
+C2-1.1.1 (2026-12-07): a maximum suction pressure below absolute
 zero (a gauge value under −1.01325 barg) is rejected, as the table of
 rejected input says. Before, it lowered p_max, and a BLOCK could become a
 PASS (found by a probe, PR 77). Output for every physical input is unchanged.
@@ -113,11 +117,63 @@ estimate's own uncertainty above (exponent 1.9 to 2.1 moves H₀ by under 1% for
 slipped decimal. The cross-check is skipped only when a new speed has no
 reference speed to scale from.
 
+<a id="c2-exceed"></a>
+### P(exceed): how likely the true shutoff pressure reaches the limit (C2-1.2.0, display only)
+**What the source gives.** Webber, Blaikie and Winslow (Fluor), "Head Off
+Centrifugal Pump Problems", *Chemical Processing*, 2018-05-25 (read
+2026-12-11, see [Sources](#c2-sources)), write about pumps whose shutoff head
+is selected close to the downstream design pressure, and say that once the
+API 610 (11th edition, 2010) test tolerances are applied, the actual shutoff
+head "could be 5 to 10% higher" than predicted. Their tolerance table is an
+image that was not read, and the per-head-band split (secondary summaries say
+±10%, ±8% or ±5% by rated head) has not been checked against API 610 itself,
+which was not read. So C2 takes the upper end, **±10% of H₀**, for every pump.
+This is a shop-test acceptance band for a vendor curve. It says nothing
+about how far an affinity-law estimate can be from the truth: for that no
+measured figure has been read (the trim-law papers below are unread).
+
+**Error model.** The true shutoff head is H₀(1 + e), with e uniform on
+[−0.10, +0.10]: the source gives a bound, not a spread, so every value inside
+it is taken as equally likely (own choice). Worst-case suction and density
+are already worst cases, so only H₀ carries the error. The true pressure
+reaches the limit when e ≥ e*, so
+
+  e* = (p_limit − p_max) / (ρgH₀),  P(exceed) = clamp((0.10 − e*) / 0.20, 0, 1)
+
+With several downstream items the lowest design pressure decides, because
+one H₀ error moves p_max against all of them at once. With H₀ = 0 the
+pressure is exact: P is 1 at or above the limit, 0 below it. With no known
+limit there is no P.
+
+**Display only.** P(exceed) is the output `exceedProbability` (a fraction,
+unit `1`) with its own arithmetic line, computed after the verdict and never
+read by it. Nothing in the table below depends on it.
+
+**The 10% estimate band, derived.** An estimate passes only when gauge p_max
+is below 90% of the gauge limit. If H₀ is up to 10% low, gauge p_max is up to
+10% × ρgH₀ low, and with suction at or above 0 barg ρgH₀ is at most gauge
+p_max, so the true value is at most 1.10 × gauge p_max. That reaches the
+limit only from 1/1.10 = 90.9% of it, above the 90% band edge. So a 10% band
+covers a ±10% head tolerance with 0.9 points to spare, and every estimate
+that passes has P(exceed) = 0 (tested). It covers a tolerance up to 1/0.9 − 1
+= 11.1%, and it does not hold for a suction below 0 barg (a vacuum), where
+ρgH₀ is larger than gauge p_max. The band does not cover the affinity law's
+own error, for which no number has been read.
+
+**On the demo plant** (E-101 at 10.0 barg): the 260 mm swap (estimate,
+10.80 barg, BLOCK) shows 92.9%; the 240 mm replacement (firm, 9.42 barg, PASS)
+13.5%; the 245 mm swap (estimate, 9.76 barg, NEEDS_DATA) 35.2%; the 260 mm
+impeller with the vendor's 100 m (firm, 9.84 barg, PASS) **40.3%**; P-102
+against 16 barg 0%. A firm vendor value gets no band at all, so a firm PASS
+within 10% of the limit can carry a large P(exceed). Whether the band should
+also apply to a firm vendor value is a decision for the C2 author; C2-1.2.0
+does not change it.
+
 ### Verdict
 | Condition | Status |
 |---|---|
 | p_max ≥ design pressure of any downstream item | **BLOCK** |
-| p_max below, but the result is an estimate (see below) and p_max is within the site band (default 10% of the gauge limit) | **NEEDS_DATA** |
+| p_max below, but the result is an estimate (see below) and p_max is within the site band (default 10% of the gauge limit, which covers a ±10% shutoff-head tolerance: [derivation](#c2-exceed)) | **NEEDS_DATA** |
 | otherwise | **PASS** |
 | missing design data | **NEEDS_DATA** (never a guess) |
 | a downstream item has no design pressure on record, or is not in the plant model, and no known limit is exceeded | **NEEDS_DATA**: the item is never skipped |
@@ -172,7 +228,13 @@ Shared vectors: `test-vectors/c2-shutoff.json`. Properties: monotonic in D, ρ,
 H₀ and p_s; ∂p_max/∂p_s = 1; identity for an unchanged impeller;
 H(kD) = k²H(D) and steps compose; speed enters squared; exactly-at-limit is
 BLOCK; verdict monotonic in the limit; impossible input rejected; missing data
-gives NEEDS_DATA.
+gives NEEDS_DATA. P(exceed) (C2-1.2.0): the P-101 cases by hand; one half
+at the limit, 0 and 1 beyond the tolerance; never rises with the limit; an
+estimate that passes has P = 0 when suction is at least 0 barg, including at
+89.99% of the gauge limit (a tolerance above 11.1% fails this); the tightest
+of several limits decides; absent with no known limit; the verdict is the
+same with P replaced by a constant. The vectors carry `exceedProbability`
+where it is above 0, and the differential compares it to 1e-9.
 
 <a id="c2-sources"></a>
 ### Sources
@@ -187,8 +249,11 @@ principles) and **Constant of the method** (a fixed value every surface uses).
 | How well the trim law predicts head after a trim | Šavar, Kozmar and Sutlović (2009), "Improving centrifugal pump efficiency by impeller trimming", *Desalination*, doi:10.1016/j.desal.2008.11.018 | DOI (further reading; no number used) |
 | The same, from measured data | Xu (2026), "Data-driven modification of the impeller trimming law for post-trimming head prediction", *Measurement*, doi:10.1016/j.measurement.2026.123999 | DOI (further reading; no number used) |
 | A scaled H₀ is always `estimate: true` and the app asks for the vendor curve | none | Own choice (agreed by both authors, 2026-11-30) |
-| Vendor H₀ more than 25% from the estimate is unconfirmed | none | Own choice (C2 author, 2026-12-03) |
-| Estimate band of 10% of the gauge limit | none | Own choice (site-configurable) |
+| Shutoff head of a tested pump can be up to 10% above its predicted curve under API 610 tolerances | Webber, Blaikie and Winslow (2018), "Head Off Centrifugal Pump Problems", *Chemical Processing*, 2018-05-25, chemicalprocessing.com/articles/2018/head-off-centrifugal-pump-problems; cites API 610, 11th ed. (2010); their tolerance table (an image) not read | READ 2026-12-11 (the 5 to 10% sentence) |
+| API 610 shop-test tolerance on shutoff head | API 610 / ISO 13709, performance tolerance table | NOT READ (no number taken from it directly) |
+| P(exceed) error model: true H₀ uniform within ±10% of the H₀ used | the 10% from the row above; uniform because the source gives a bound, not a spread | Own choice (C2-1.2.0, 2026-12-11) |
+| Vendor H₀ more than 25% from the estimate is unconfirmed | No source supports 25%. The source above bounds a vendor curve to about 10% of test; 25% leaves at least 15 points for the affinity law's own error, for which no measured figure has been read | Own choice (C2 author, 2026-12-03) |
+| Estimate band of 10% of the gauge limit | covers a ±10% shutoff-head tolerance (the row above) when suction is at least 0 barg: [derivation](#c2-exceed) | Own derivation (site-configurable) |
 | g = 9.81 m/s² | none | Constant of the method |
 | A relief valve sized for a scenario may allow accumulation above MAWP; a scenario it was never sized for gets none | ASME Section VIII Division 1 / Section XIII, as in [C5's sources](#c5) | NOT READ |
 
