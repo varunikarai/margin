@@ -48,10 +48,9 @@ modules:
   jira:globalPage:
     - key: margin-explorer
       title: Margin plant explorer
-      resource: explorer
+      resource: ui
       resolver:
         function: explorer-resolver-fn
-      render: native
   action:
     - key: check_change
       name: Check a plant change
@@ -376,8 +375,12 @@ resources:
     path: src/frontend/context.tsx
   - key: register
     path: src/frontend/register.tsx
+  # The UI Kit explorer, kept unused as the freeze fallback until the Custom UI explorer
+  # screen replaces it: point margin-explorer back at it with `resource: explorer` + `render: native`.
   - key: explorer
     path: src/frontend/explorer.tsx
+  - key: ui
+    path: static/ui
 permissions:
   scopes:
     - read:jira-work

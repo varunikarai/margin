@@ -20,3 +20,6 @@ __pycache__/
 
 # Claude Code local worktrees and settings
 .claude/
+
+# Custom UI build output (apps/forge/ui → apps/forge/static/ui)
+apps/forge/static/
