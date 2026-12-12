@@ -9,9 +9,19 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Strings that look like URLs but are never fetched: the SVG/XHTML namespaces and
-// React's error-decoder links inside its minified messages.
-const ALLOWED = ["http://www.w3.org/", "https://reactjs.org", "https://react.dev"];
+// Strings that look like URLs but are never fetched: the SVG/XHTML namespaces, React's
+// error-decoder links, and the help links inside @forge/bridge's and iframe-resizer's
+// console messages. `https://${` is the bridge building a URL for an Atlassian host it
+// checks itself (requestJira and friends go through the host frame, not this CSP).
+const ALLOWED = [
+  "http://www.w3.org/",
+  "https://reactjs.org",
+  "https://react.dev",
+  "https://developer.atlassian.com/",
+  "https://go.atlassian.com/",
+  "https://iframe-resizer.com/",
+  "https://${",
+];
 const URL_RE = /https?:\/\/[^\s"'`)<>]*/g;
 const ABSOLUTE_ASSET_RE = /(?:src|href)="\//;
 
