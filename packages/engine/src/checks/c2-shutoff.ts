@@ -401,7 +401,7 @@ export const C2: Check = {
           ? `e* = (limit - p_max) / (rho·g·H0) = (${to(tightest.limit, "barg").toFixed(4)} - ${to(pMax, "barg").toFixed(4)}) bar / ${fmtDelta(rise, "bar")} = ${((tightest.limit.si - pMax.si) / rise.si).toFixed(4)}; P = (${SHUTOFF_HEAD_TOLERANCE} - e*) / ${2 * SHUTOFF_HEAD_TOLERANCE}, clamped to 0..1`
           : "no pump rise, so P is 1 at or above the limit and 0 below it";
       arithmetic.push(
-        `P(exceed ${tightest.eq.tag} design pressure) = ${(pExceed * 100).toFixed(1)}% if the true H0 is anywhere within ±${tolPct}% of ${fmt(h0, "m", 3)} (API 610 shutoff-head test tolerance): ${eStarText}  [display only, verdict unchanged]`,
+        `P(exceed ${tightest.eq.tag} design pressure) = ${(pExceed * 100).toFixed(1)}% if the true H0 is anywhere within ±${tolPct}% of ${fmt(h0, "m", 3)} (assumed: the upper end of the 5 to 10% in Webber et al., 2018): ${eStarText}  [display only, verdict unchanged]`,
       );
     }
 

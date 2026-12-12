@@ -338,6 +338,9 @@ describe("C2 P(exceed), display only (C2-1.2.0)", () => {
     expect(pOf(swapped)).toBeCloseTo((0.1 + 0.796848 / 9.296848) / 0.2, 6);
     expect(swapped.outputs["exceedProbability"]!.unit).toBe("1");
     expect(swapped.arithmetic.join("\n")).toContain("P(exceed E-1 design pressure) = 92.9% if the true H0 is anywhere within ±10%");
+    // The source printed is the one that was read, not the standard it cites.
+    expect(swapped.arithmetic.join("\n")).toContain("5 to 10% in Webber et al., 2018");
+    expect(swapped.arithmetic.join("\n")).not.toContain("API 610");
     expect(swapped.arithmetic.join("\n")).toContain("[display only, verdict unchanged]");
   });
 
