@@ -203,6 +203,7 @@ gives it again from a clone (after `npm ci` at the root).
 | Six checks, four verdicts | count | `ls packages/engine/src/checks`; the four statuses in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Seven demo changes and their verdicts | measured by test | `cd apps/forge && npx vitest run test/demo.test.ts` |
 | 40 requests: 16 refused (9 BLOCK, 7 NEEDS_DATA), 16 to MOC review, 8 pass | measured on invented data, not a real-world rate | `node --experimental-strip-types --no-warnings demo-plant/measure.ts --check` (fails if [docs/MEASURED.md](docs/MEASURED.md) or the sentence under "Measured" drifts) |
+| Red team: 105 attacks across 7 categories, 2 got past (both values ten times off, an engine hand-off) | measured on an in-memory site against the real validators and tools | `npm run redteam` (fails if the line in [docs/MEASURED.md](docs/MEASURED.md#red-team) drifts) |
 | Test counts (engine, Forge app, Python verifiers) | measured | `npm test` prints the engine and Forge app counts; `pytest -q verification` the Python count. CI runs all three on every PR |
 | Shared vectors and differential agreement | measured | `pytest -q verification` (the `*_vectors` and `*_differential` tests; the differentials need Node and `npm ci`); vectors per file in [test-vectors/](test-vectors/) |
 | Newest 200 work items (plant explorer, daily clock) | a limit in the code | `MAX_ITEMS` in `apps/forge/backend/project.ts` |
