@@ -193,27 +193,19 @@ Setup puts the project on a management-of-change lifecycle modelled on OSHA
 1910.119(i). Margin gates two transitions.
 
 ```mermaid
-stateDiagram-v2
-    direction LR
-    state "Technical review" as TR
-    state "Hazard review" as HR
-    state "Implemented (PSSR)" as IM
-    [*] --> Draft
-    Draft --> TR: Submit
-    TR --> HR: Send to hazard review
-    HR --> Approved: Approve, gated by Margin
-    Approved --> IM: Mark implemented
-    IM --> Closed: Close, gated by Margin
-    IM --> Closed: Close, temporary change removed
-    IM --> TR: Extend, new review
-    TR --> Draft: Return to draft
-    HR --> Draft: Return to draft
-    Approved --> Draft: Return to draft
-    TR --> Rejected: Reject
-    HR --> Rejected: Reject
-    Rejected --> Draft: Reopen
-    Closed --> [*]
+flowchart LR
+    D[Draft] --> TR[Technical<br/>review] --> HR[Hazard<br/>review]
+    HR ==>|"Approve<br/>Margin gate"| AP[Approved]
+    AP --> IM["Implemented<br/>(PSSR)"]
+    IM ==>|"Close<br/>Margin gate"| CL[Closed]
+    IM -->|"Close: temporary<br/>change removed"| CL
+    IM -.->|"Extend:<br/>new review"| TR
+    classDef gate fill:#FFF4E0,stroke:#F5A524,stroke-width:2px,color:#12355B
+    class AP,CL gate
 ```
+
+*Return to draft* from either review or from Approved, *Reject* from either
+review, and *Reopen* from Rejected complete the workflow.
 
 ## The gate
 
@@ -255,7 +247,7 @@ flowchart LR
     MCP[MCP tools]
   end
   WV & PN & GP & CL & RV & MCP --> CK[checkRaw]
-  PS[(Plant data<br/>Forge SQL register)] --> CK
+  PS[(Plant data<br/>demo plant or<br/>Forge SQL register)] --> CK
   AP -->|CSV import| PS
   CK --> E{{Engine<br/>evaluate, pure}}
   E --> AS[Assessment<br/>verdict, limits,<br/>arithmetic]
@@ -263,6 +255,8 @@ flowchart LR
   AS --> IX[(Issue property<br/>indexed for JQL)]
   AS --> PKG[MOC package<br/>Confluence page]
   TWG[Teamwork Graph<br/>equipment history] --> PN & PKG
+  classDef core fill:#12355B,stroke:#12355B,color:#FFFFFF
+  class E core
 ```
 
 The full diagram, where every piece of data lives and who acts as whom:
