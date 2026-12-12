@@ -91,3 +91,16 @@ export function approvalView(r: ExplorerRow): ApprovalView {
     ...(r.approvedAt ? { detail: back ? `${utc(r.approvedAt)}, since moved back to ${r.status}` : utc(r.approvedAt) } : {}),
   };
 }
+
+/**
+ * What the path drawing points at: the item the governing limit belongs to, and the value it is
+ * read at. Only when the limit comes from the check the path is drawn from. The drawing shows the
+ * change alone, so a limit passed together with approved changes (B7) would put 10.24 barg on an
+ * item the same drawing calls WITHIN; the sentence under it tells that part.
+ */
+export function pathCallout(row: ExplorerRow): { governingTag?: string; value?: string } {
+  const line = row.governing;
+  if (!line || !row.map || line.checkId !== row.map.checkId) return {};
+  const node = row.map.nodes.find((n) => line.name.startsWith(`${n.tag} `));
+  return node ? { governingTag: node.tag, value: `${line.value.toFixed(2)} ${line.unit}` } : {};
+}
