@@ -171,7 +171,7 @@ assigns nothing.
 <img src="docs/img/agents/11-reviewer-moc13-block.jpg" width="640" alt="Margin MOC reviewer in Rovo beside the P-101 260 mm work item: BLOCK, approval may not proceed, with the C2 and C5 arithmetic lines as returned by the engine">
 
 <details>
-<summary><b>More screens</b>: MOC package in Confluence, plant explorer, JQL search, playground</summary>
+<summary><b>More screens</b>: MOC package in Confluence, plant explorer, register admin page, JQL search, playground</summary>
 <br>
 
 **The MOC package.** One button (or the `draft_moc_package` tool) writes the
@@ -185,7 +185,12 @@ an empty sign-off table.
 whether its approval still holds, and the overdue temporary changes flagged
 by the daily C4 clock.
 
-<img src="docs/img/plant-explorer.png" width="700" alt="Margin plant explorer filtered to approval refused: NEEDS_DATA, BLOCK, overdue and flagged by the daily C4 clock, edited after approval, BLOCK">
+<img src="docs/img/plant-explorer.png" width="760" alt="Margin plant explorer, all 13 work items. Verdicts now: 4 BLOCK, 1 NEEDS_DATA, 2 NEEDS_MOC, 1 PASS. Rows: the P-101 260 mm impeller BLOCK, not approved; the E-101 temporary hose bypass BLOCK and overdue, flagged by the daily C4 clock; L-101 isolation valves BLOCK; the P-101 suction change BLOCK, approved on older plant data; P-101 at 245 mm NEEDS_DATA">
+
+**The register admin page.** The equipment register every check reads, a CSV
+check and import, and the sample data, which can be removed and re-created.
+
+<img src="docs/img/admin-register.png" width="560" alt="Margin equipment register admin page: demo plant in use (50 items), so Import is off and Check shows what an import would change; a CSV box with the columns tag, kind, name, field, value, unit, source, ref; import history; and the sample data list of ten work items with buttons Remove sample data, Re-create sample data and Refresh">
 
 **Search the verdicts with JQL.** `issue.property[margin].verdict = BLOCK`, or
 the short names `marginVerdict`, `marginFailingCheck`, `marginApprovalHolds`
