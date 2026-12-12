@@ -164,6 +164,19 @@ with *Draft comment* and *Refine in Chat*. Forge log:
 `check_change MOC-13: BLOCK` at 09:19:43Z. The draft was not posted.
 
 ![The picker before enabling](img/agents/9-assign-picker-not-listed.jpg)
+**After the sample reset.** The reset recreates the sample items under new
+keys; the 260 mm impeller change became MOC-23 and the overdue bypass MOC-27.
+The clock refresh at setup wrote the property on all seven, so
+`project = MOC AND issue.property[margin].verdict = BLOCK` returned MOC-23
+(C2), MOC-27 (C4, overdue yes) and MOC-29 (C6) with no other step. With the
+reviewer enabled, the work item's *Agents* menu lists it first as
+"Margin MOC reviewer (Recommended)". Assigned to MOC-23, it answered "BLOCK.
+Approval may not proceed.", "P-101: C2 10.80 barg ≥ E-101 design pressure
+10.00 barg." and the C1, C2 and C5 lines.
+
+![Agents menu recommends the reviewer](img/agents/15-picker-recommends-reviewer.jpg)
+![The assigned agent's answer on MOC-23](img/agents/16-assigned-answer-after-reset.jpg)
+
 ![Browse agents: Margin MOC reviewer, Assign agent](img/agents/10-browse-agents-assignable.jpg)
 ![The assigned session starts](img/agents/13-assigned-session-started.jpg)
 ![The assigned agent's answer on MOC-13](img/agents/14-assigned-answer-moc13.jpg)
