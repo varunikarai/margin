@@ -195,6 +195,12 @@ describe("check_change action / MCP tool", () => {
     expect(await checkChange({ assetTag: "P-102", impellerDiameterMm: 250 })).toMatchObject({ verdict: "NEEDS_MOC" });
   });
 
+  it("refuses an end date on a change said to be permanent (C4 would be skipped)", async () => {
+    const out = (await checkChange({ assetTag: "P-102", impellerDiameterMm: 250, changeType: "permanent", expiry: "2020-01-01" })) as { verdict: string; error: string; allowedOnApproval: boolean };
+    expect(out).toMatchObject({ verdict: "ERROR", allowedOnApproval: false });
+    expect(out.error).toContain("given for a permanent change");
+  });
+
   it("still checks by key when the other inputs are blank, as some clients send them", async () => {
     read.mockResolvedValue(change("change-1"));
     expect(await checkChange({ issueKey: "MOC-3", assetTag: "", impellerDiameterMm: " ", description: undefined })).toMatchObject({ verdict: "BLOCK" });
@@ -263,6 +269,29 @@ describe("check_change action / MCP tool", () => {
     expect(await checkChange({ assetTag: "P-101", speedRpm: 2950, densityMaxKgM3: 1300 })).toMatchObject({ verdict: "BLOCK" });
     // Keys that look like no field (the platform's own) and blank values are left alone.
     expect(await checkChange({ assetTag: "P-101", impellerDiameterMm: 260, cloudId: "x", densityKgM3: "" } as never)).toMatchObject({ verdict: "BLOCK" });
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("refuses near misses with brackets, commas, slashes or full-width letters, and names that carry a value no input reads", async () => {
+    // Each was dropped and the rest checked: P-601 at its own impeller passed, though 2000 kg/m3 is BLOCK (C2 8.05 barg against V-601's 8).
+    expect(await checkChange({ assetTag: "P-601", impellerDiameterMm: 160, densityMaxKgM3: 2000 })).toMatchObject({ verdict: "BLOCK" });
+    for (const [given, meant] of [["Density Max (kg/m3)", "densityMaxKgM3"], ["maxDensity_kg/m3", "densityMaxKgM3"], ["speed (rpm)", "speedRpm"], ["trip high-high, barg", "tripHighHighBarg"], ["ＩmpellerDiameterMm", "impellerDiameterMm"]]) {
+      const out = (await checkChange({ assetTag: "P-601", impellerDiameterMm: 160, [given!]: 2000 } as never)) as { verdict: string; error?: string };
+      expect(out.verdict).toBe("ERROR");
+      expect(out.error).toContain(`"${given}" is not an input; the field is "${meant}"`);
+    }
+    for (const given of ["specificGravity", "SG", "vendorHead", "relief_set", "flow_m3h"]) {
+      const out = (await checkChange({ assetTag: "P-601", impellerDiameterMm: 160, [given]: 2 } as never)) as { verdict: string; allowedOnApproval: boolean; error?: string };
+      expect(out).toMatchObject({ verdict: "ERROR", allowedOnApproval: false });
+      expect(out.error).toContain(`"${given}": not an input of this tool, so not checked`);
+    }
+    // Beside a key, the same names are refused instead of answering with the stored change's verdict.
+    for (const given of ["Impeller Diameter (mm)", "specificGravity"]) {
+      expect(await checkChange({ issueKey: "MOC-4", [given]: 300 } as never)).toMatchObject({ verdict: "ERROR", allowedOnApproval: false });
+    }
+    // The platform's own keys still pass.
+    expect(await checkChange({ assetTag: "P-601", impellerDiameterMm: 160, cloudId: "x", installContext: "ari:cloud:jira::site/x", accountId: "a" } as never)).toMatchObject({ verdict: "PASS" });
+    expect(read).not.toHaveBeenCalled();
     expect(save).not.toHaveBeenCalled();
   });
 

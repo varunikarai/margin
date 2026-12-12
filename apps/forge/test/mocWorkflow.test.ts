@@ -214,11 +214,19 @@ describe("closeGate (the real engine, fixed clock)", () => {
     expect(closeGate(checkRaw("MOC-7", temporary, loadPlant(), new Date("2026-11-20T00:00:00Z")))).toEqual({ allowed: true });
   });
 
-  it("lets a permanent change close on C4 alone when no approval is known", () => {
+  it("refuses to close a refused permanent change when no approval is known (fail closed)", () => {
     const a = checkRaw("MOC-3", permanent, loadPlant(), new Date("2026-12-05T00:00:00Z"));
     expect(a.status).toBe("BLOCK");
-    expect(closeGate(a)).toEqual({ allowed: true });
-    expect(closeGate(a, { changeEdited: false, plantChanged: false })).toEqual({ allowed: true });
+    for (const d of [closeGate(a), closeGate(a, { changeEdited: false, plantChanged: false })]) {
+      expect(d.allowed).toBe(false);
+      expect(d.message).toMatch(/^Margin: no approval of MOC-3 is in the verdict history Close reads, and checked now it is BLOCK: P-101: C2 10\.80 barg/);
+      expect(d.message).toContain('"Extend: new review"');
+    }
+  });
+
+  it("lets an allowed permanent change close when no approval is known", () => {
+    const p102 = DEMO_CHANGES.find((d) => d.slot === "change-2")!.change;
+    expect(closeGate(checkRaw("MOC-2", p102, loadPlant(), new Date("2026-12-05T00:00:00Z")))).toEqual({ allowed: true });
   });
 
   describe("an approval that no longer covers the change", () => {

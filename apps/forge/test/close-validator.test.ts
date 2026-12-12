@@ -61,9 +61,13 @@ describe("close validator", () => {
     expect(await validateClose(event("MOC-7"))).toEqual({ result: true });
   });
 
-  it("lets a permanent change with no approval on record close on C4 alone", async () => {
-    read.mockResolvedValue(change("change-1"));
-    expect(await validateClose(event("MOC-3"))).toEqual({ result: true });
+  it("lets an allowed permanent change with no approval on record close, and refuses a refused one (fail closed)", async () => {
+    read.mockResolvedValue(change("change-2")); // P-102 260 mm: NEEDS_MOC
+    expect(await validateClose(event("MOC-4"))).toEqual({ result: true });
+    read.mockResolvedValue(change("change-1")); // P-101 260 mm: BLOCK on C2
+    const r = await validateClose(event("MOC-3"));
+    expect(r.result).toBe(false);
+    expect(r.errorMessage).toMatch(/^Margin: no approval of MOC-3 is in the verdict history Close reads, and checked now it is BLOCK/);
   });
 
   it("stores the run in the history as a close check, with who closed it", async () => {
@@ -79,9 +83,9 @@ describe("close validator", () => {
   });
 
   it("refuses a close it cannot record", async () => {
-    read.mockResolvedValue(change("change-1"));
+    read.mockResolvedValue(change("change-2"));
     save.mockRejectedValue(new Error("store down"));
-    const r = await validateClose(event("MOC-3"));
+    const r = await validateClose(event("MOC-4"));
     expect(r.result).toBe(false);
     expect(r.errorMessage).toContain("could not be stored");
   });

@@ -24,6 +24,8 @@ jobs:
         run: node --experimental-strip-types --no-warnings demo-plant/measure.ts --check
       - name: Playground builds
         run: npm run build:playground
+      - name: Benchmark results are current
+        run: npm run benchmark -- --check
 
   forge:
     name: Forge app (build + manifest + lint)

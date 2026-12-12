@@ -3,13 +3,16 @@
   "private": true,
   "workspaces": [
     "packages/*",
-    "apps/*"
+    "apps/*",
+    "benchmark"
   ],
   "scripts": {
     "test": "npm run test --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint:forge": "npm run lint --workspace @margin/forge",
     "playground": "npm run dev --workspace @margin/playground",
-    "build:playground": "npm run build --workspace @margin/playground"
+    "build:playground": "npm run build --workspace @margin/playground",
+    "benchmark": "npm run benchmark --workspace @margin/benchmark --",
+    "redteam": "npm run redteam --workspace @margin/forge"
   }
 }
