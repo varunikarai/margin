@@ -42,7 +42,13 @@ Rovo agent and the MCP tools relay the engine's verdict unchanged.
 
 ## The verdict, on the work item
 
-<img src="docs/img/panel-block.png" width="560" alt="Margin panel on the P-101 260 mm change: BLOCK, approval refused, C2 10.80 barg against E-101's 10.00 barg design pressure, with plain-language help for barg, shutoff pressure and design pressure">
+<table>
+<tr>
+<td width="33%" valign="top"><b>BLOCK</b>: P-101, 240 → 260 mm<br><img src="docs/img/panel-block.png" alt="Margin panel on 'P-101: replace impeller 240 mm → 260 mm': BLOCK, approval refused. P-101: C2 10.80 barg ≥ E-101 design pressure 10.00 barg. Next: do not approve; change the proposal or attach the vendor curve's shutoff head. Gauge EXCEEDED: 10.80 barg of 10.00 barg (108.0% of limit), over by 0.80 barg on an estimate."></td>
+<td width="33%" valign="top"><b>NEEDS_MOC</b>: P-102, same impeller<br><img src="docs/img/panel-needs-moc.png" alt="Margin panel on 'P-102: replace impeller 240 mm → 260 mm': NEEDS_MOC, may be approved. Not a replacement in kind; MOC review required. C2 10.80 barg < E-102 design pressure 16.00 barg. Gauge WITHIN, ESTIMATE: 10.80 barg of 16.00 barg (67.5% of limit), 5.20 barg headroom."></td>
+<td width="33%" valign="top"><b>PASS</b>: P-101, same 240 mm, new supplier<br><img src="docs/img/panel-pass.png" alt="Margin panel on 'P-101: replacement impeller from a new supplier (240 mm, same spec)': PASS, may be approved. Within the limits checked. C2 9.42 barg < E-101 design pressure 10.00 barg. Gauge WITHIN: 9.42 barg of 10.00 barg (94.2% of limit), 0.58 barg headroom."></td>
+</tr>
+</table>
 
 **Same engine, same impeller, opposite verdicts.** The only input that differs
 is the design pressure of the exchanger downstream.
