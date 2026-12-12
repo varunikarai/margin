@@ -1,7 +1,10 @@
 # Install Margin on a Jira site
 
-For a Jira site admin. Margin needs nothing on the site beforehand: if the site
-has no project with key `MOC`, the app creates one.
+For a Jira site admin. Margin needs nothing on the site beforehand: it creates
+its own project, normally with key `MOC`. On a site that already has a `MOC`
+project of its own, Margin leaves that project alone and uses the next free
+key (`PMOC`, then `MGNMOC`, then `MARGINMOC`). The Margin admin page shows which
+key it used (section 2).
 
 You need the **Administer Jira** permission on a Jira Cloud site. Margin runs on
 Forge and stores nothing outside Atlassian.
@@ -45,7 +48,14 @@ Margin's setup runs once, right after the install, as the app:
    creates **Plant Changes** (key `MOC`): company-managed, Kanban, led by the
    admin who installed the app. If another project already has that name it
    is called *Plant Changes (MOC)*. If Jira refuses the software template it
-   uses the business task-tracking template instead.
+   uses the business task-tracking template instead. Margin marks the project
+   it made (project property `margin.setup`). A `MOC` project without that
+   mark belongs to someone else: setup writes nothing to it, attaches no check
+   to its workflows, and goes on to `PMOC`, then `MGNMOC`, then `MARGINMOC`,
+   using the first that is free or already Margin's. A key Jira refuses (a
+   project the app cannot see, or one in the trash) is passed over the same
+   way. The plant explorer, the daily clock and the agent tools all follow the
+   key setup used.
 2. **Demo changes.** It creates seven work items in that project, covering all
    four outcomes (three BLOCK: one on C2, one an overdue temporary change on
    C4, and *L-101: isolation valves added at both ends* on C6, the closed-in
@@ -56,7 +66,9 @@ Margin's setup runs once, right after the install, as the app:
 3. **Plant records.** Around the demo changes it creates three incident work
    items, links each change to the incidents on its equipment, and writes a
    datasheet page per piece of equipment in a Confluence space **Plant
-   Engineering** (key `PLANT`), linked from each of its work items. What it
+   Engineering** (key `PLANT`), linked from each of its work items. A `PLANT`
+   space with another name is someone else's: Margin writes nothing there and
+   uses `MGNPLANT` (then `MARGINPLANT`) instead. What it
    made is recorded on the project (property `margin.records`). The panel's
    *Equipment history* reads these back from the Teamwork Graph.
 4. **MOC workflow.** It creates a global workflow, **Margin MOC workflow**,
@@ -146,6 +158,12 @@ step failed (`setup: finished … failed: …` or `giving up`); uninstall and
 install again, and setup reuses the project and whatever demo items and
 records the earlier runs made.
 
+**Which key it used, and how the run went:** Jira settings (cog) → **Apps** →
+**Margin equipment register** → *Sample data*. It names the project, lists the
+sample items with their keys, and shows the last setup run: when, how long,
+the key, any key it passed over and why ("MOC belongs to another project
+("Mobile Ops"), so Margin left it alone"), and any step that failed.
+
 How long it takes, measured: on the development site, an uninstall and
 install (Jira and Confluence) with app 8.9.0 on 2026-12-06 queued the job in
 0.6 s and finished setup in 20.6 s, reusing the project, demo items, records
@@ -186,14 +204,16 @@ trigger needs no new permission, so the update that adds it is a minor version.
 
 It creates nothing and logs the reason when:
 
-- the key `MOC` is held by a project in the trash: restore it, or delete it
-  permanently, then reinstall;
-- Jira refuses both templates: create a company-managed project with key `MOC`
-  yourself (*Projects → Create project → Kanban → company-managed*), then
-  reinstall.
+- every key it may use (`MOC`, `PMOC`, `MGNMOC`, `MARGINMOC`) is taken by
+  another project or refused by Jira: set `MARGIN_PROJECT_KEY` (below);
+- Jira refuses both templates: create a company-managed project yourself
+  (*Projects → Create project → Kanban → company-managed*), then set
+  `MARGIN_PROJECT_KEY` to its key and reinstall.
 
 To use a different key in a copy installed from source:
 `forge variables set -e development MARGIN_PROJECT_KEY <KEY>`, deploy, reinstall.
+A project named this way is used as it is, even one Margin did not create:
+setup adds the sample items to it and Margin's check to its workflows.
 The project must be company-managed: Margin adds its check through Jira's
 workflow API for company-managed projects.
 
@@ -308,7 +328,24 @@ development environment shows each tool with `_development` added to its
 name. To have an agent use the tools the way Margin's Rovo skill does, give it
 [`skills/review-plant-change/SKILL.md`](skills/review-plant-change/SKILL.md).
 
-## 5. Uninstall
+## 5. Remove or re-create the sample data
+
+Jira settings → **Apps** → **Margin equipment register** → *Sample data*
+(Jira administrators only).
+
+- **Remove sample data** asks first, then deletes the sample work items (the
+  seven changes and three incidents). It deletes an item only when setup
+  recorded it and the item still carries setup's `margin.sample` mark for
+  that slot and is still in Margin's project; anything else is kept and
+  listed with the reason. It does not delete the project, the Margin MOC
+  workflow or scheme, any status, the datasheet pages in Confluence (Margin
+  has no permission to delete pages) or the verdict history. After a removal,
+  an app upgrade does not bring the sample back.
+- **Re-create sample data** queues one setup run (the same one an install
+  runs). About a minute later the sample items are back, with new keys; the
+  datasheet pages are reused and updated to link the new items.
+
+## 6. Uninstall
 
 admin.atlassian.com → **Apps** → **Sites** → *your site* → **Connected apps**
 → **View app details** on Margin → **Uninstall** (top right). From source:
@@ -323,7 +360,7 @@ What goes and what stays:
   an uninstalled app's storage only for a limited period.
 - **Stays:** the project, its work items (incidents included) and their links,
   the Plant Engineering space and its datasheets, each item's `margin.change`,
-  the `margin.demo` and `margin.records` records, the **Margin MOC workflow**
+  the `margin.demo`, `margin.records` and `margin.setup` records, the **Margin MOC workflow**
   and its scheme, and Margin's checks on the workflows. Margin never deletes
   anything on your site. If you are not reinstalling, move the project back
   to its old scheme (*Project settings → Workflows → Switch scheme*), delete

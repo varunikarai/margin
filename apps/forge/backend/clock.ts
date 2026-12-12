@@ -33,7 +33,7 @@ export const CLOCK_KEY = "margin.clock";
 
 /** Read the clock now and store what it found. */
 export async function runClock(now: Date = new Date()): Promise<ClockRun> {
-  const project = mocProjectKey();
+  const project = await mocProjectKey();
   const plant = await getPlant();
   const { items, truncated } = await projectItems(project, { as: "app", openOnly: true });
   const run = clockRun(project, items, plant, now, truncated);

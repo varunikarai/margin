@@ -22,6 +22,7 @@ import { invoke } from "@forge/bridge";
 import { plainError, utc } from "./look";
 import { Failure, Loading } from "./parts";
 import { splitValueHint } from "./registerHints";
+import { SampleData } from "./sample";
 
 interface RegisterError {
   line: number;
@@ -399,6 +400,7 @@ function Register() {
       ) : (
         <Loading text="Reading the import history..." />
       )}
+      <SampleData />
     </Stack>
   );
 }

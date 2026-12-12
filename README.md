@@ -4,6 +4,10 @@
 
 **The engineering check every plant change has to pass before Jira lets it through.**
 
+**Judging?** [JUDGES.md](JUDGES.md): install, the seven sample verdicts with
+their numbers, where to look, how to remove the sample, and how to re-run
+every number.
+
 Ravi logs a bigger impeller on pump P-101 as like-for-like. Margin does the
 arithmetic: at shutoff the pump can now reach **10.8 barg**, above the
 **10.0 barg** design pressure of exchanger E-101, a case its relief study
@@ -13,15 +17,18 @@ exchanger is rated 16 barg, goes through.
 > Built for Atlassian Codegeist 2026, Specialized Industries.
 > **Status: in development.** All six checks are in the engine, and everything
 > under "What works today" runs on the development Jira site: app version
-> 8.19.0, deployed 2026-12-11 from main `7ee7f3f` (later commits change docs
-> only). That site was set up before the seventh demo change (L-101) was
-> added, so it shows six; a new install gets all seven.
+> 9.5.0, deployed 2026-12-12 from `a/judges-reset` `eeff8ec` (main with this
+> branch merged). The same day its sample was removed and re-created from the admin
+> page, so the seven changes are now MOC-23 to MOC-29 and the incidents
+> MOC-30 to MOC-32. The screenshots below were taken earlier, on MOC-13, the
+> same P-101 change.
 
 ## Try it in five minutes
 1. **Install, nothing to set up.** Install from the link in
    [apps/forge/INSTALL.md](apps/forge/INSTALL.md), in Jira and then in
    Confluence on the same site. Within a minute or two the app creates the
-   **Plant Changes** project (key `MOC`), puts it on its MOC workflow with
+   **Plant Changes** project (key `MOC`, or `PMOC` if your site already has
+   a `MOC` project, which Margin leaves alone), puts it on its MOC workflow with
    Margin's checks on *Approve* and *Close*, and adds seven demo changes
    and the equipment records. Refresh the project.
 2. **The refusal.** Open *P-101: replace impeller 240 mm → 260 mm*, move it
@@ -173,8 +180,9 @@ Screenshots from the development site, 2026-12-05.
   assigned to it (once a site admin enables it for work items): it checks the
   item and drafts the verdict for the assigner to post. Checked on the
   development site: [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 210 engine, 652 Forge app and 309 independent Python verifier
-  tests, plus shared vectors and a differential run between the two.
+- **Tests:** 229 engine, 804 Forge app and 320 independent Python verifier
+  tests, plus shared vectors and a differential run between the two (`npm
+  test` also runs the playground's 24 and the benchmark's 11).
 
 ```bash
 npm ci

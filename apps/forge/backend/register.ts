@@ -18,6 +18,7 @@ import { hashOf } from "./core/history.ts";
 import { jiraJson } from "./jira.ts";
 import { RegisterUnavailableError, type RegisterState, getPlant, plantSource, registerState, replacePlant } from "./plantSource.ts";
 import { type ImportRecord, appendImport, listImports } from "./registerHistory.ts";
+import { recreateSample, removeSample, sampleStatus } from "./sample.ts";
 
 export const REGISTER_MODULE = "margin-register";
 const MAX_CSV_CHARS = 2_000_000;
@@ -177,6 +178,24 @@ resolver.define("registerExport", async ({ context }) => {
   await onlyAdminsFromAdminPage(context);
   const now = await current();
   return now.error ? { error: now.error } : { csv: writeRegister(now.items) };
+});
+
+// Sample data: the same admin-only guard as the register.
+resolver.define("sampleStatus", async ({ context }) => {
+  await onlyAdminsFromAdminPage(context);
+  return sampleStatus();
+});
+
+resolver.define("removeSample", async ({ payload, context }) => {
+  await onlyAdminsFromAdminPage(context);
+  // The page asks the admin first; the resolver refuses a call that did not.
+  if ((payload as { confirm?: unknown })?.confirm !== "remove") return { error: "Removal was not confirmed; nothing was removed." };
+  return removeSample(context?.accountId as string | undefined);
+});
+
+resolver.define("recreateSample", async ({ context }) => {
+  await onlyAdminsFromAdminPage(context);
+  return recreateSample(context?.accountId as string | undefined);
 });
 
 export const handler = resolver.getDefinitions();

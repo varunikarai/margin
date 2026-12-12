@@ -32,10 +32,13 @@ vi.mock("../backend/jira.ts", () => {
   return { JiraError: h.JiraError, jiraJson: call("jira"), confluenceJson: call("confluence") };
 });
 
+const store = vi.hoisted(() => new Map<string, unknown>());
+vi.mock("@forge/kvs", () => ({ kvs: { get: vi.fn(async (k: string) => store.get(k)), set: vi.fn(async (k: string, v: unknown) => void store.set(k, v)) } }));
+
 import { DEMO_INCIDENTS, DEMO_LINKS, datasheetBody, datasheetTitle, slotsForTag } from "../backend/core/records.ts";
 import { loadPlant } from "../backend/core/plant.ts";
 import { hashOf } from "../backend/core/history.ts";
-import { type RecordsState, linkDatasheet, seedDatasheets, seedIncidents, seedLinks, seedRecords, upsertPage } from "../backend/records.ts";
+import { type RecordsState, findOrCreateSpace, linkDatasheet, seedDatasheets, seedIncidents, seedLinks, seedRecords, upsertPage } from "../backend/records.ts";
 
 const project = { id: "10202", key: "MOC", issueTypes: [{ id: "1", name: "Task", subtask: false }, { id: "2", name: "Bug", subtask: false }] };
 const changeKeys = { "change-1": "MOC-13", "change-2": "MOC-14", "change-3": "MOC-15", "change-4": "MOC-16", "change-5": "MOC-17", "change-6": "MOC-18" };
@@ -43,6 +46,8 @@ const p101 = loadPlant().find((e) => e.tag === "P-101")!;
 
 beforeEach(() => {
   calls.length = 0;
+  store.clear();
+  delete process.env["MARGIN_CONFLUENCE_SPACE"];
   vi.spyOn(console, "log").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -184,7 +189,7 @@ describe("datasheets", () => {
     let page = 600;
     h.responder.fn = (a, method, path) => {
       if (path === "/rest/api/3/serverInfo") return { baseUrl: "https://x.atlassian.net" };
-      if (a === "confluence" && path.startsWith("/wiki/api/v2/spaces")) return { results: [{ id: "77", key: "PLANT" }] };
+      if (a === "confluence" && path.startsWith("/wiki/api/v2/spaces")) return { results: [{ id: "77", key: "PLANT", name: "Plant Engineering" }] };
       if (a === "confluence" && method === "GET") return { results: [] };
       if (path === "/wiki/api/v2/pages") return { id: String(page++), _links: { base: "https://x.atlassian.net/wiki", webui: `/p/${page}` } };
       return {};
@@ -214,5 +219,53 @@ describe("seedRecords", () => {
     expect(calls.filter((c) => c.path === "/rest/api/3/issueLink")).toHaveLength(DEMO_LINKS.length);
     const saves = calls.filter((c) => c.method === "PUT" && c.path.endsWith("margin.records"));
     expect(saves.at(-1)!.body).toMatchObject({ items: { "incident-1": "MOC-40", "incident-2": "MOC-41", "incident-3": "MOC-42" }, pages: {} });
+  });
+});
+
+describe("the datasheet space on a busy site", () => {
+  /** `spaces`: key → name of spaces that exist. */
+  function site(spaces: Record<string, string>) {
+    h.responder.fn = (a, method, path, body) => {
+      if (a !== "confluence") return {};
+      const m = /\/wiki\/api\/v2\/spaces\?keys=(.+)$/.exec(path);
+      if (m) return { results: spaces[m[1]!] !== undefined ? [{ id: `id-${m[1]}`, key: m[1], name: spaces[m[1]!] }] : [] };
+      if (path === "/wiki/rest/api/space" && method === "POST") {
+        const b = body as { key: string; name: string };
+        spaces[b.key] = b.name;
+        return {};
+      }
+      return {};
+    };
+  }
+  const creates = () => calls.filter((c) => c.method === "POST" && c.path === "/wiki/rest/api/space").map((c) => (c.body as { key: string }).key);
+
+  it("creates PLANT when it is free, and records it", async () => {
+    site({});
+    expect((await findOrCreateSpace()).key).toBe("PLANT");
+    expect(creates()).toEqual(["PLANT"]);
+    expect(store.get("margin:space-key")).toBe("PLANT");
+  });
+
+  it("reuses Margin's own Plant Engineering space at PLANT", async () => {
+    site({ PLANT: "Plant Engineering" });
+    expect((await findOrCreateSpace()).key).toBe("PLANT");
+    expect(creates()).toEqual([]);
+  });
+
+  it("never writes into another team's PLANT space: uses MGNPLANT instead, and the MOC package follows it", async () => {
+    site({ PLANT: "Plant Operations Wiki" });
+    expect((await findOrCreateSpace()).key).toBe("MGNPLANT");
+    expect(creates()).toEqual(["MGNPLANT"]);
+    calls.length = 0;
+    // The package writer asks with no key; the recorded one wins.
+    expect((await findOrCreateSpace()).key).toBe("MGNPLANT");
+    expect(calls.filter((c) => c.path.includes("keys=PLANT"))).toEqual([]);
+  });
+
+  it("uses a space named in MARGIN_CONFLUENCE_SPACE as it is", async () => {
+    site({ DOCS: "Engineering docs" });
+    process.env["MARGIN_CONFLUENCE_SPACE"] = "DOCS";
+    expect((await findOrCreateSpace()).key).toBe("DOCS");
+    expect(creates()).toEqual([]);
   });
 });
