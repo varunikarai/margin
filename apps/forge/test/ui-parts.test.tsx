@@ -27,12 +27,16 @@ describe("Annunciator", () => {
     expect(screen.getByLabelText("Within limits")).toBeTruthy();
   });
 
-  it("lights Review for NEEDS_MOC and NEEDS_DATA", () => {
-    for (const s of ["NEEDS_MOC", "NEEDS_DATA"] as const) {
-      const { container, unmount } = render(<Annunciator status={s} />);
-      expect(container.querySelector('[aria-current="true"]')!.textContent).toBe("Review");
-      unmount();
-    }
+  it("lights Review for NEEDS_MOC, which Jira lets through to review", () => {
+    const { container } = render(<Annunciator status="NEEDS_MOC" />);
+    expect(container.querySelector('[aria-current="true"]')!.textContent).toBe("Review");
+  });
+
+  it("lights Blocked for NEEDS_DATA, which Jira refuses like BLOCK", () => {
+    const { container } = render(<Annunciator status="NEEDS_DATA" />);
+    const lit = container.querySelector('[aria-current="true"]')!;
+    expect(lit.textContent).toBe("Blocked");
+    expect(lit.className).toContain("ann-NEEDS_DATA");
   });
 
   it("lights nothing with no verdict", () => {

@@ -9,8 +9,12 @@ const CELLS: { cell: Cell; word: string; name: string }[] = [
   { cell: "blocked", word: "Blocked", name: "Blocked" },
 ];
 
-/** Which cell lights. PASS lights nothing: normal is quiet. */
-const LIT: Record<Status, Cell | null> = { PASS: null, NEEDS_MOC: "review", NEEDS_DATA: "review", BLOCK: "blocked" };
+/**
+ * Which cell lights, by what Jira does with the approval. PASS lights nothing: normal is quiet.
+ * NEEDS_MOC goes on to review; BLOCK and NEEDS_DATA are both refused, so both light Blocked
+ * (red for BLOCK, teal for NEEDS_DATA, and the status mark beside it names which).
+ */
+const LIT: Record<Status, Cell | null> = { PASS: null, NEEDS_MOC: "review", NEEDS_DATA: "blocked", BLOCK: "blocked" };
 
 /** A three-cell annunciator: only the active cell lights. `null` (no verdict) leaves every cell dark. */
 export function Annunciator({ status }: { status: Status | null }) {
