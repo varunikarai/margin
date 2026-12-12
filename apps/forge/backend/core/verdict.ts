@@ -53,6 +53,8 @@ export interface Assessment {
   checks: CheckLine[];
   engineVersion: string;
   computedAt: string;
+  /** The approved changes this one was checked together with (core/together.ts); absent when there were none. */
+  together?: string[];
 }
 
 /**
@@ -203,6 +205,15 @@ export function refusalLead(a: Assessment): string {
   if (a.status === "NEEDS_DATA" && a.checks.some((c) => c.checkId === "UNITS")) {
     return `Refused by Margin: ${who} sets a value ten times or more off the plant record, so its unit may be wrong. Correct it in the Margin panel, then try again.`;
   }
+  const b7 = a.checks.find((c) => c.checkId === "B7" && c.status === a.status);
+  if (b7) {
+    const others = (a.together ?? []).join(" and ");
+    const hit = a.limits.find((l) => l.checkId === "B7");
+    if (hit) {
+      return `Refused by Margin: ${who} passes alone, but together with ${others}, already approved, it exceeds ${hit.name}, ${hit.value.toFixed(2)} ${hit.unit} against ${hit.limit.toFixed(2)} ${hit.unit}. Do not approve both.`;
+    }
+    return `Refused by Margin: ${who} passes alone, but cannot be approved together with ${others}, already approved. The reason is below.`;
+  }
   if (a.status === "NEEDS_DATA") {
     return `Refused by Margin: ${who} cannot be confirmed with the data on record. Add the missing data in the Margin panel, then try again.`;
   }
@@ -238,6 +249,10 @@ export function nextStep(a: Assessment): string {
   const ids = new Set(worst.map((c) => c.checkId));
   switch (a.status) {
     case "BLOCK":
+      if (ids.has("B7")) {
+        const others = (a.together ?? []).join(" and ");
+        return `Do not approve. Alone it holds; with ${others} already approved it does not. Change this proposal so both hold, or take ${others} out of force first.`;
+      }
       if (ids.has("C3") && !ids.has("C2") && !ids.has("C5")) {
         return "Do not approve. The protection layers are out of order: restore operating < alarm < trip < relief set ≤ design (see the arithmetic for which pair), then save it again in the Margin panel.";
       }
@@ -252,6 +267,9 @@ export function nextStep(a: Assessment): string {
       }
       return "Do not approve. Change the proposal so it stays below the limit, or take the limit itself through a design review, then save it again in the Margin panel.";
     case "NEEDS_DATA":
+      if (ids.has("B7")) {
+        return `Settle this change with ${(a.together ?? []).join(" and ")}, already approved on the same equipment: they cannot be confirmed together (see the arithmetic for what is missing or contradicts).`;
+      }
       if (ids.has("INPUT")) return "Record or correct the change in the Margin panel (Edit change); it is checked again when saved.";
       if (ids.has("UNITS")) {
         return "Check the unit of the value named above and correct it in the Margin panel (Edit change). If it is right, correct the plant register first; the change is checked again when saved.";

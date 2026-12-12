@@ -22,13 +22,14 @@ import {
   EngineInputError,
   STATUS_SEVERITY,
 } from "./contracts.ts";
+import { C1_ADMIN_FIELDS } from "./checks/c1-rik.ts";
 import { C2 } from "./checks/c2-shutoff.ts";
 import { C3 } from "./checks/c3-setpoints.ts";
 import { C5 } from "./checks/c5-relief.ts";
 import { C6 } from "./checks/c6-thermal.ts";
 import { parseInstant } from "./time.ts";
 
-export const JOINT_VERSION = "J-1.0.0";
+export const JOINT_VERSION = "J-1.1.0";
 
 /** The checks whose limits two changes can share. C1 and C4 judge one change on its own. */
 export const JOINT_CHECKS: readonly Check[] = [C2, C3, C5, C6];
@@ -116,22 +117,35 @@ function show(x: unknown): string {
   return isMeasured(x) ? `${x.value} ${x.unit}` : JSON.stringify(x);
 }
 
-/** Merge one field map across changes; a field two changes set differently is a conflict. */
+/** The value already on the plant record: for a quantity, the same number in the same unit (the source may differ). */
+function asRecorded(v: unknown, recorded: unknown): boolean {
+  if (isMeasured(v) && isMeasured(recorded)) return v.value === recorded.value && v.unit === recorded.unit;
+  return sameValue(v, recorded);
+}
+
+/**
+ * Merge one field map across changes; a field two changes set differently is a
+ * conflict. Two cases are not: an administrative field (a supplier, a note), which
+ * no limit depends on, and a change that keeps the value on record (a like-for-like
+ * replacement) beside one that changes it: the new value is the one to check.
+ */
 function mergeFields(
   tag: string,
   label: string,
   changes: Change[],
   pick: (c: Change) => Record<string, unknown> | undefined,
+  record: Readonly<Record<string, unknown>>,
   conflicts: string[],
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const from: Record<string, string> = {};
   for (const c of changes) {
     for (const [k, v] of Object.entries(pick(c) ?? {})) {
-      if (!(k in out)) {
+      const recorded = Object.hasOwn(record, k) ? record[k] : undefined;
+      if (!Object.hasOwn(out, k) || (asRecorded(out[k], recorded) && !asRecorded(v, recorded))) {
         out[k] = v;
         from[k] = c.id;
-      } else if (!sameValue(out[k], v)) {
+      } else if (!sameValue(out[k], v) && !asRecorded(v, recorded) && !C1_ADMIN_FIELDS.includes(k)) {
         conflicts.push(
           `${tag}.${k}${label}: ${from[k]} sets ${show(out[k])}, ${c.id} sets ${show(v)}; one item cannot have both`,
         );
@@ -211,8 +225,9 @@ export function evaluateJoint(
   const merged = new Map<string, Change>();
   for (const tag of [...byAsset.keys()].sort(byCodeUnit)) {
     const cs = byAsset.get(tag)!;
-    const newSpec = mergeFields(tag, "", cs, (c) => c.newSpec, conflicts);
-    const setpoints = mergeFields(tag, " (proposed setpoint)", cs, (c) => c.proposedSetpoints, conflicts);
+    const item = plant.find((e) => e.tag === tag);
+    const newSpec = mergeFields(tag, "", cs, (c) => c.newSpec, { ...item?.design, reliefBasis: item?.reliefBasis }, conflicts);
+    const setpoints = mergeFields(tag, " (proposed setpoint)", cs, (c) => c.proposedSetpoints, {}, conflicts);
     merged.set(tag, {
       id: cs.map((c) => c.id).join(" + "),
       assetTag: tag,

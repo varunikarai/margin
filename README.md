@@ -4,7 +4,7 @@
 
 **The engineering check every plant change has to pass before Jira lets it through.**
 
-**Judging?** [JUDGES.md](JUDGES.md): install, the seven sample verdicts with
+**Judging?** [JUDGES.md](JUDGES.md): install, the eight sample verdicts with
 their numbers, where to look, how to remove the sample, and how to re-run
 every number.
 
@@ -29,7 +29,7 @@ exchanger is rated 16 barg, goes through.
    Confluence on the same site. Within a minute or two the app creates the
    **Plant Changes** project (key `MOC`, or `PMOC` if your site already has
    a `MOC` project, which Margin leaves alone), puts it on its MOC workflow with
-   Margin's checks on *Approve* and *Close*, and adds seven demo changes
+   Margin's checks on *Approve* and *Close*, and adds eight demo changes
    and the equipment records. Refresh the project.
 2. **The refusal.** Open *P-101: replace impeller 240 mm → 260 mm*, move it
    through Technical review and Hazard review, and choose *Approve*. Jira
@@ -84,10 +84,13 @@ Screenshots from the development site, 2026-12-05; the plant map, 2026-12-12 (ap
 - **Engine:** typed physical units (adding a pressure to a length is an
   error), a pure `evaluate(change, plant)` and checks C1 to C6. Every
   result carries its inputs, units, sources and each arithmetic step.
-  `evaluateJoint` (B7, engine only, not yet wired into Approve) runs C2, C3,
-  C5 and C6 on the combined state of every open change on one pressure path,
-  so two changes that each pass alone are refused together
-  ([basis](docs/ENGINEERING-BASIS.md#b7)).
+- **Changes that only fail together (B7):** on *Approve*, C2, C3, C5 and C6
+  run again with every change already approved on the same pressure path in
+  force. Two sample changes on P-101 each pass alone, a 260 mm impeller on its
+  vendor curve (9.84 barg) and a higher suction pressure (9.82 barg); once one
+  is approved, Jira refuses the other: 10.24 barg against E-101's 10.00
+  ([basis](docs/ENGINEERING-BASIS.md#b7)). Not yet deployed to the
+  development site.
 - **Plant map:** above the gauges, the pressure path the change puts load on:
   the pump, its discharge line, the items it feeds and the relief valve that
   protects each, drawn from the engine's own trace and the register's
@@ -127,7 +130,7 @@ Screenshots from the development site, 2026-12-05; the plant map, 2026-12-12 (ap
 - **Playground, no install:** one static page (`apps/playground`, 89 KiB,
   a single file) runs the same engine and the same check path as the Jira
   app on the demo plant, in the browser, with no server and no network calls.
-  Pick one of the seven demo changes, or edit a pump (impeller, speed, vendor
+  Pick one of the eight demo changes, or edit a pump (impeller, speed, vendor
   shutoff head), a vessel's setpoints or a line, and the verdict, the four
   status lozenges and every arithmetic step update as you type: P-101's
   impeller at 240 mm is PASS, 240.5 to 248.5 mm NEEDS_DATA, 249 mm and up
@@ -205,9 +208,9 @@ Screenshots from the development site, 2026-12-05; the plant map, 2026-12-12 (ap
   assigned to it (once a site admin enables it for work items): it checks the
   item and drafts the verdict for the assigner to post. Checked on the
   development site: [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 276 engine, 829 Forge app and 361 independent Python verifier
+- **Tests:** 279 engine, 849 Forge app and 364 independent Python verifier
   tests, plus shared vectors and a differential run between the two (`npm
-  test` also runs the playground's 24 and the benchmark's 11).
+  test` also runs the playground's 25 and the benchmark's 11).
 
 ```bash
 npm ci
@@ -248,7 +251,7 @@ thousands of random changes. All six checks have their Python verifier. Both
 sides agree on every shared vector, and the differential runs agree on 3,000
 of 3,000 random changes per check (C1: the 2,744 the basis decides); the few
 known disagreements are pinned by tests. B7's joint evaluation has a Python
-mirror on top of those verifiers; it agrees on 7 of 7 vectors and on 2,000 of
+mirror on top of those verifiers; it agrees on 10 of 10 vectors and on 2,000 of
 2,000 random sets of open changes.
 Questions remain open for the authors of C1 and C2, and neither side
 applies C5's MAWP and 105% / 110% set-pressure rule yet; each is listed in

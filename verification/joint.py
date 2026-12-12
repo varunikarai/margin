@@ -1,5 +1,5 @@
 """Independent mirror of B7: the joint evaluation of the open changes on one
-pressure path (docs/ENGINEERING-BASIS.md#b7, J-1.0.0).
+pressure path (docs/ENGINEERING-BASIS.md#b7, J-1.1.0).
 
 Written from the basis section and the shared vectors, with the single-change
 verdicts taken from the independent verifiers (c2.py, c3.py, c5.py, c6.py),
@@ -18,7 +18,9 @@ The rules, in the order the basis gives them:
 3. Combined state of each asset: its changes (the candidate included),
    sorted by id, merged field by field over newSpec and proposedSetpoints.
    A field a later change sets to a value different from the first is a
-   conflict; any conflict makes the verdict NEEDS_DATA with no runs.
+   conflict; any conflict makes the verdict NEEDS_DATA with no runs. Not a
+   conflict (J-1.1.0): an administrative field, or a value equal to the one on
+   the plant record beside a value that differs from it (the new value is used).
 4. For each asset with a combined change, in tag order, the checks C2, C3,
    C5, C6 that apply to it run on the plant with every other asset's combined
    numbers (value + unit) laid over its record; the asset's own record is not
@@ -38,8 +40,10 @@ import c3
 import c5
 import c6
 
-FORMULA_VERSION = "J-1.0.0"
+FORMULA_VERSION = "J-1.1.0"
 SEVERITY = {"PASS": 0, "NEEDS_MOC": 1, "NEEDS_DATA": 2, "BLOCK": 3}
+# Basis, B7 rule 3: no limit depends on these.
+ADMINISTRATIVE = {"supplier", "purchaseOrder", "workOrder", "requestedBy", "notes", "label"}
 C2_TRIGGERS = ("impellerDiameter", "speed", "shutoffHead", "suctionPressureMax", "densityMax")
 
 
@@ -103,15 +107,27 @@ def _quantity(x: Any) -> bool:
             and isinstance(x.get("unit"), str))
 
 
-def _merge(changes: list[dict], key: str) -> tuple[dict, int]:
-    out: dict[str, Any] = {}
-    conflicts = 0
+def _on_record(v: Any, recorded: Any) -> bool:
+    if _quantity(v) and _quantity(recorded):
+        return v["value"] == recorded["value"] and v["unit"] == recorded["unit"]
+    return same(v, recorded)
+
+
+def _merge(changes: list[dict], key: str, record: dict) -> tuple[dict, int]:
+    """One value per field. The values that move the field off its record count;
+    with none, the first value stands. Every moving value that differs from the
+    first moving one is a conflict, unless the field is administrative."""
+    asked: dict[str, list] = {}
     for ch in changes:
         for k, v in (ch.get(key) or {}).items():
-            if k not in out:
-                out[k] = v
-            elif not same(out[k], v):
-                conflicts += 1
+            asked.setdefault(k, []).append(v)
+    out: dict[str, Any] = {}
+    conflicts = 0
+    for k, values in asked.items():
+        moving = [v for v in values if not _on_record(v, record.get(k))]
+        out[k] = (moving or values)[0]
+        if k not in ADMINISTRATIVE:
+            conflicts += sum(not same(out[k], v) for v in moving)
     return out, conflicts
 
 
@@ -160,8 +176,10 @@ def verify(vector: dict[str, Any]) -> JointResult:
     combined: dict[str, dict] = {}
     n_conflicts = 0
     for tag in sorted(assets):
-        new, k1 = _merge(assets[tag], "newSpec")
-        sp, k2 = _merge(assets[tag], "proposedSetpoints")
+        item = next((e for e in plant if e["tag"] == tag), {})
+        record = {**(item.get("design") or {}), "reliefBasis": item.get("reliefBasis")}
+        new, k1 = _merge(assets[tag], "newSpec", record)
+        sp, k2 = _merge(assets[tag], "proposedSetpoints", {})
         n_conflicts += k1 + k2
         ch = {"id": " + ".join(c["id"] for c in assets[tag]), "assetTag": tag,
               "type": "temporary" if any(c["type"] == "temporary" for c in assets[tag]) else "permanent",

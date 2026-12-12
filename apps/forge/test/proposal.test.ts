@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
 // The panel also reads the package link and the C4 clock (app properties) and stores a
 // verdict record. Without these, each test passed through the "could not store / could
 // not read" paths and printed `No "JiraError" export is defined on the mock`.
+// No other change is approved on the project; test/together.test.ts covers the ones that are.
+vi.mock("../backend/approved.ts", () => ({ approvedChanges: vi.fn(async () => []) }));
 vi.mock("../backend/jira.ts", () => ({
   JiraError: h.JiraError,
   readChangeProperty: vi.fn(),

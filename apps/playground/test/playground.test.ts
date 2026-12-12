@@ -18,7 +18,7 @@ import { checksBlock, esc, statusKey, verdictBlock } from "../src/view.ts";
 const now = new Date("2026-12-10T00:00:00Z");
 
 /**
- * The seven seeded changes and the verdicts the Jira app pins for them
+ * The eight seeded changes and the verdicts the Jira app pins for them
  * (apps/forge/test/demo.test.ts, EXPECTED). Copied, not imported: importing a
  * test file would run its tests here too.
  */
@@ -30,6 +30,7 @@ const PINNED: Record<string, { status: string; allowed: boolean; checks: string 
   "change-5": { status: "BLOCK", allowed: false, checks: "C1:NEEDS_MOC C4:BLOCK" },
   "change-6": { status: "NEEDS_DATA", allowed: false, checks: "C1:NEEDS_MOC C2:NEEDS_DATA C5:PASS" },
   "change-7": { status: "BLOCK", allowed: false, checks: "C1:NEEDS_MOC C6:BLOCK" },
+  "change-8": { status: "NEEDS_MOC", allowed: true, checks: "C1:NEEDS_MOC C2:PASS C5:PASS" },
 };
 
 const demo = (slot: string): State => ({ ...initialState(), mode: "demo", demo: slot });
@@ -52,8 +53,8 @@ function engineVerdict(raw: Record<string, unknown>) {
   return evaluate(change, PLANT, DEFAULT_CONFIG, undefined, now);
 }
 
-describe("the seven demo changes", () => {
-  it("are the seven the Jira app seeds", () => {
+describe("the eight demo changes", () => {
+  it("are the eight the Jira app seeds", () => {
     expect(DEMO_CHANGES.map((d) => d.slot)).toEqual(Object.keys(PINNED));
   });
 

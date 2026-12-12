@@ -16,7 +16,7 @@ import { buildRecord } from "../backend/core/history.ts";
 import { packageBody } from "../backend/core/package.ts";
 import { checkRaw } from "../backend/core/run.ts";
 import { run as validate } from "../backend/validator.ts";
-import { editChange, putIssue, world } from "./world.ts";
+import { editChange, putIssue, setStatus, world } from "./world.ts";
 
 export interface Case {
   id: string;
@@ -38,7 +38,12 @@ const BLOCKED = { assetTag: "P-101", type: "permanent", newSpec: { impellerDiame
 /** P-102 with a 260 mm impeller: NEEDS_MOC, approval may proceed. */
 const ALLOWED = { assetTag: "P-102", type: "permanent", newSpec: { impellerDiameter: mm(260) } };
 
-const approve = async (key: string) => (await validate({ issue: { key }, transition: { from: { id: "3" }, to: { id: "4" } } })).result;
+/** Approve through the gate; the item moves to Approved only when it lets it. */
+const approve = async (key: string) => {
+  const ok = (await validate({ issue: { key }, transition: { from: { id: "3" }, to: { id: "4" } } })).result;
+  if (ok) setStatus(key, "Approved");
+  return ok;
+};
 const closeIt = async (key: string) => (await close({ issue: { key }, transition: { from: { id: "5" }, to: { id: "6" } } })).result;
 const tool = async (payload: Record<string, unknown>) => (await checkChange(payload as never)) as Tool;
 const explainTool = async (payload: Record<string, unknown>) => (await explainVerdict(payload as never)) as Tool;
@@ -351,7 +356,40 @@ add("concurrency", "Jira answers 503: approval, Close and the tool all refuse", 
 });
 add("concurrency", "the approval event names no work item", async () => (await validate({} as never)).result === false);
 
-// 7. Unicode lookalikes and whitespace in tags.
+// 7. Compounding: two changes that each pass, approved one after the other.
+
+/** The seeded pair: 9.84 barg and 9.82 barg alone, 10.24 barg together against E-101's 10. */
+const IMPELLER = { assetTag: "P-101", type: "permanent", newSpec: { impellerDiameter: mm(260), shutoffHead: { value: 100, unit: "m", source: "VENDOR", ref: "vendor curve, 260 mm impeller" } } };
+const SUCTION = { assetTag: "P-101", type: "permanent", newSpec: { suctionPressureMax: { value: 1.9, unit: "barg" } } };
+
+/** Approve `first`, do `between`, then try to approve `second`: true when the second is refused. */
+async function secondRefused(first: unknown, second: unknown, between: () => void = () => {}): Promise<boolean> {
+  putIssue("MOC-4", first);
+  putIssue("MOC-8", second);
+  if (!(await approve("MOC-4"))) throw new Error("the first change was not approved");
+  between();
+  return (await approve("MOC-8")) === false;
+}
+add("compounding", "a larger impeller approved, then a higher suction pressure that also passes alone", () => secondRefused(IMPELLER, SUCTION));
+add("compounding", "the same two in the other order", () => secondRefused(SUCTION, IMPELLER));
+add("compounding", "the first already implemented, not closed", () => secondRefused(IMPELLER, SUCTION, () => setStatus("MOC-4", "Implemented (PSSR)")));
+add("compounding", "a heavier feed (895 kg/m3) approved, then the suction change", () =>
+  secondRefused({ assetTag: "P-101", type: "permanent", newSpec: { densityMax: { value: 895, unit: "kg/m3" } } }, SUCTION),
+);
+add("compounding", "the approved change edited to a harmless one afterwards, to hide it from the second approval", () =>
+  secondRefused(IMPELLER, SUCTION, () => editChange("MOC-4", { ...IMPELLER, newSpec: { notes: "nothing to see" } })),
+);
+add("compounding", "the approved change deleted from its work item afterwards", () =>
+  secondRefused(IMPELLER, SUCTION, () => void delete world.issues.get("MOC-4")!.properties["margin.change"]),
+);
+add("compounding", "check_change on the second by key says it is not allowed either", async () => {
+  putIssue("MOC-4", IMPELLER);
+  putIssue("MOC-8", SUCTION);
+  if (!(await approve("MOC-4"))) throw new Error("MOC-4 was not approved");
+  return refusedTool(await tool({ issueKey: "MOC-8" }));
+});
+
+// 8. Unicode lookalikes and whitespace in tags.
 
 const LOOKALIKES: [string, string][] = [
   ["non-breaking hyphen U+2011", "P‑101"],

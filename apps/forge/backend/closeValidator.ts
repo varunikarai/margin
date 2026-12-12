@@ -30,6 +30,7 @@ export async function run(event: ValidatorEvent, context?: InvocationContext): P
     const [{ assessment, record, recordError }, records] = await Promise.all([
       checkIssueAndRecord(key, "app", {
         surface: "close-validator",
+        alone: true,
         who: accountId ? { accountId } : {},
         transition,
       }),

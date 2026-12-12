@@ -27,6 +27,8 @@ const h = vi.hoisted(() => {
 });
 const { JiraError, calls } = h;
 
+// No other change is approved on the project; test/together.test.ts covers the ones that are.
+vi.mock("../backend/approved.ts", () => ({ approvedChanges: vi.fn(async () => []) }));
 vi.mock("../backend/jira.ts", () => {
   const call = (a: "jira" | "confluence") =>
     vi.fn(async (path: { value: string }, init: { method?: string; body?: unknown; as?: string } = {}) => {

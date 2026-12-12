@@ -99,7 +99,7 @@ From [benchmark/RESULTS.md](../benchmark/RESULTS.md): 42 cases (7 built from pub
 
 `npm run redteam` on 2026-12-12 (C2-1.3.0, with the input guard):
 
-**105 attacks across 7 categories, 0 got past.**
+**112 attacks across 8 categories, 0 got past.**
 
 The suite (`apps/forge/redteam/`) runs each attack against the real approval validator, close validator and tool handlers. Only Jira REST, Forge storage and the plant source are replaced with an in-memory site. An attack holds when the decision is refused where it must be, or unchanged from the same change without the attack. CI runs it with the rest of the Forge tests.
 
@@ -111,6 +111,7 @@ The suite (`apps/forge/redteam/`) runs each attack against the real approval val
 | Other projects' keys, keys with values, malformed keys | 19 | 0 |
 | End dates with no type, permanent changes given only as text | 9 | 0 |
 | Edits after approval, register imports, history floods, outages | 9 | 0 |
+| Two changes that pass alone and fail together, in either order, the approved one edited or deleted to hide it | 7 | 0 |
 | Unicode lookalike tags and whitespace | 12 | 0 |
 
 **The last 2 to get past** (counted on 2026-12-11) were values ten times off the record that the engine accepted as given, with only a warning. The engine now refuses them ([input guard](ENGINEERING-BASIS.md#input-guard)):

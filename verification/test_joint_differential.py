@@ -103,6 +103,13 @@ def random_case(rng: random.Random, i: int) -> dict:
             tag, new = prev["assetTag"], json.loads(json.dumps(prev["newSpec"]))  # same values: no conflict
         else:
             tag, new = one_change()
+        if rng.random() < 0.15:  # like for like: keeps a value the record already has
+            design = next(e for e in plant if e["tag"] == tag)["design"]
+            k = rng.choice(sorted(set(new) & set(design)) or [None])
+            if k:
+                new = {**new, k: {**design[k], "source": "USER"}}
+        if rng.random() < 0.3:
+            new = {**new, rng.choice(["notes", "supplier"]): rng.choice(["a", "b"])}
         changes.append({"id": f"MOC-{n}", "assetTag": tag, "type": rng.choice(["temporary", "permanent"]),
                         "oldSpec": {}, "newSpec": new})
     cand, rest = changes[0], changes[1:]
@@ -128,7 +135,7 @@ def _close(a, b) -> bool:
 
 def compare(cases: list[dict]) -> tuple[list, dict]:
     ts_all = engine(cases)
-    bad, seen = [], {"compounded": 0, "conflict": 0, "nothing on path": 0, "overlay block": 0, "booster": 0, "rejected": 0}
+    bad, seen = [], {"compounded": 0, "conflict": 0, "nothing on path": 0, "overlay block": 0, "booster": 0, "kept record": 0, "rejected": 0}
     for c in cases:
         ts = ts_all[c["id"]]
         assert "error" not in ts, f"{c['id']}: engine crashed: {ts['error']}"
@@ -160,6 +167,13 @@ def compare(cases: list[dict]) -> tuple[list, dict]:
         seen["conflict"] += bool(py.conflicts)
         derated = {ch["assetTag"] for ch in [c["change"], *c["openChanges"]] if ch["assetTag"].endswith("c")}
         seen["booster"] += any(r.check == "C2" for r in py.runs) and bool(derated & set(py.path))
+        design = {e["tag"]: e["design"] for e in c["plant"]}
+        asked: dict = {}
+        for ch in {x["id"]: x for x in [c["change"], *c["openChanges"]]}.values():
+            for k, v in ch["newSpec"].items():
+                if isinstance(v, dict) and k in design[ch["assetTag"]]:
+                    asked.setdefault((ch["assetTag"], k), set()).add(v["value"] == design[ch["assetTag"]][k]["value"])
+        seen["kept record"] += any(len(s) == 2 and t in py.path for (t, _), s in asked.items()) and not py.conflicts
         seen["nothing on path"] += not py.contributing
         for r in py.runs:
             if r.alone and set(r.alone.values()) == {"PASS"} and r.status == "BLOCK":

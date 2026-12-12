@@ -16,7 +16,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | [C5 Relief basis](#c5) | written, engine done (C5-1.0.1) except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..014; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.3.0), vectors c6-001..012; verifier written and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [Input guard](#input-guard) (values ten times off the record, on every change) | written (M-1.0.0, 2026-12-12), engine done, vectors m-001..010; verifier written and agrees; not signed off | Varunika | Aeshvarya |
-| [B7 Compounding](#b7) (a wrapper over C2, C3, C5, C6) | written (J-1.0.0, 2026-12-11), engine done, vectors j-001..007; mirror written and agrees; not signed off, not wired into Approve | Varunika | Aeshvarya |
+| [B7 Compounding](#b7) (a wrapper over C2, C3, C5, C6) | written (J-1.1.0, 2026-12-12), engine done, vectors j-001..010; mirror written and agrees; runs on Approve; not signed off | Varunika | Aeshvarya |
 
 <a id="coverage"></a>
 ### What the checks cover, and what they do not
@@ -995,7 +995,7 @@ lists the same jumps before it saves and leaves the decision to the person.
 <a id="b7"></a>
 ## B7: Compounding (joint evaluation of open changes)
 
-**Version:** J-1.0.0 (2026-12-11). Written and implemented in one Claude
+**Version:** J-1.1.0 (2026-12-12; J-1.0.0 was 2026-12-11). Written and implemented in one Claude
 session with the engine (`packages/engine/src/joint.ts`) and the mirror
 (`verification/joint.py`); **not signed off** by either author yet.
 
@@ -1014,7 +1014,7 @@ copies could drift. So B7 builds the combined state and runs the existing
 checks on it, unchanged: each run carries the inner check's own id, formula,
 version (`C2-1.1.1`, ...) and verdict rules (the 1e-9 limit rule, the
 estimate band, NEEDS_DATA for a missing limit, refused input). B7's version,
-J-1.0.0, covers only the composition rules below. Every check's single-change
+J-1.1.0, covers only the composition rules below. Every check's single-change
 arithmetic and verdict are unchanged; the existing vectors prove it.
 
 C1 (replacement in kind) and C4 (the clock) are not run jointly: each judges
@@ -1040,7 +1040,16 @@ one change on its own record and has no limit two changes can share.
    set to two different values is a **conflict**: one pump cannot have two
    impellers, so the combined state is not defined and the verdict is
    **NEEDS_DATA**, naming the field, both changes and both values. `oldSpec`
-   is not merged: no joint check reads it.
+   is not merged: no joint check reads it. Two differences are not conflicts
+   (J-1.1.0):
+   - an **administrative field** (`supplier`, `purchaseOrder`, `workOrder`,
+     `requestedBy`, `notes`, `label`, as in C1): no limit depends on it, and
+     two changes nearly always carry different notes;
+   - a value **equal to the one on the plant record** (same number and unit)
+     beside one that differs from it. A like-for-like 240 mm impeller does not
+     move the field, so the 245 mm one is the state to check. If the
+     replacement goes in last, the plant is back at its record for that field,
+     which is the state each other approval was already checked against.
 4. **Runs.** For each asset with a combined change, in tag order, every check
    of C2, C3, C5, C6 that applies to the combined change runs on it, against
    the plant record with every *other* asset's combined numbers (a `newSpec`
@@ -1064,12 +1073,18 @@ one change on its own record and has no limit two changes can share.
 | otherwise | the worst check run on the combined state |
 
 ### At Approve
-Approve should refuse the change when the joint verdict is BLOCK or
-NEEDS_DATA, as it does for the change's own verdict, and show the joint
+A change its own checks allow is checked again with the project's other changes
+in *Approved* or *Implemented (PSSR)* (`apps/forge/backend/core/together.ts`).
+Approve refuses it when the joint verdict is BLOCK or
+NEEDS_DATA, as it does for the change's own verdict, and shows the joint
 arithmetic: the open changes, the combined state of each asset, any value laid
 over another asset, "alone" and "together", then the inner check's lines.
 Counting only approved changes means the *second* Approve is the one refused;
-the first was right on what was approved then.
+the first was right on what was approved then. The gate takes each approved
+change from its approval record, which only the app can write, so editing an
+approved item does not hide it. The panel, the explorer and the tools show the
+same joint line, and the verdict record keeps the changes that counted, so a
+replay reproduces the refusal. Close does not run it.
 
 ### What B7 does not do
 - It does not follow a path further than the plant model's one hop (a pump
@@ -1079,9 +1094,13 @@ the first was right on what was approved then.
 - It does not compute "the others already block without this one": if the
   approved changes alone already exceed a limit, the candidate is refused with
   them, and the runs show it.
-- It is not wired into the app yet (see the PR and `b7.md`).
+- It does not see two approvals made within the moment Jira's search index
+  takes to catch up; the next check on either item does.
+- It does not count a change still in review, or one approved on a workflow
+  without the *Approved* and *Implemented (PSSR)* statuses (there approval is
+  the transition into Done, and a done change belongs in the register).
 
-### Reference cases (test vectors j-001..007, `test-vectors/b7-joint.json`)
+### Reference cases (test vectors j-001..010, `test-vectors/b7-joint.json`)
 P-101 (1.5 barg suction, 850 kg/m³, H₀ 95 m at 240 mm) feeds E-101 (design
 10 barg). MOC-201 raises the suction to 1.9 barg: p_max = 1.9 + 7.9216 =
 9.8216 barg, PASS. MOC-202 fits a 245 mm impeller with a vendor H₀ of 99 m:
@@ -1098,6 +1117,9 @@ p_max = 1.5 + 8.2551 = 9.7551 barg, PASS. Together: 1.9 + 850 × 9.81 × 99 Pa
 | j-005 | two changes set the same suction | PASS |
 | j-006 | affinity-law 245 mm impeller with MOC-201, E-101 at 11 barg: 10.1551 barg within 10% on an estimate | NEEDS_DATA |
 | j-007 | j-001 with the candidate also listed as open | BLOCK, counted once |
+| j-008 | the sample pair: a 260 mm impeller on its vendor curve (H₀ 100 m), then suction 1.9 barg: 1.9 + 8.3385 = 10.2385 barg | BLOCK (C2, C5) |
+| j-009 | a like-for-like 240 mm impeller beside the 245 mm one | PASS |
+| j-010 | two changes with different notes and suppliers | PASS |
 
 ### Tests
 `packages/engine/test/b7-joint.test.ts` (the vectors, the arithmetic lines,

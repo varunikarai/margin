@@ -15,13 +15,14 @@ const EXPECTED: Record<string, { status: string; allowed: boolean; checks: strin
   "change-5": { status: "BLOCK", allowed: false, checks: "C1:NEEDS_MOC C4:BLOCK" },
   "change-6": { status: "NEEDS_DATA", allowed: false, checks: "C1:NEEDS_MOC C2:NEEDS_DATA C5:PASS" },
   "change-7": { status: "BLOCK", allowed: false, checks: "C1:NEEDS_MOC C6:BLOCK" },
+  "change-8": { status: "NEEDS_MOC", allowed: true, checks: "C1:NEEDS_MOC C2:PASS C5:PASS" },
 };
 
 describe("seeded demo changes", () => {
-  it("has seven, with unique slots and summaries", () => {
-    expect(DEMO_CHANGES).toHaveLength(7);
-    expect(new Set(DEMO_CHANGES.map((d) => d.slot)).size).toBe(7);
-    expect(new Set(DEMO_CHANGES.map((d) => d.summary)).size).toBe(7);
+  it("has eight, with unique slots and summaries", () => {
+    expect(DEMO_CHANGES).toHaveLength(8);
+    expect(new Set(DEMO_CHANGES.map((d) => d.slot)).size).toBe(8);
+    expect(new Set(DEMO_CHANGES.map((d) => d.summary)).size).toBe(8);
   });
 
   for (const d of DEMO_CHANGES) {

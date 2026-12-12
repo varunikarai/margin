@@ -19,6 +19,8 @@ export interface Issue {
   summary?: string;
   description?: string;
   comments?: string[];
+  /** Jira status name; "Draft" when not set. */
+  status?: string;
   /** Issue properties by name, `margin.change` among them. */
   properties: Record<string, unknown>;
 }
@@ -59,6 +61,13 @@ export function putIssue(key: string, change: unknown, extra: Partial<Omit<Issue
   world.issues.set(key, { summary: extra.summary, description: extra.description, comments: extra.comments, properties });
 }
 
+/** Move a work item to a status, as Jira does once every validator allowed the transition. */
+export function setStatus(key: string, status: string): void {
+  const issue = world.issues.get(key);
+  if (!issue) throw new Error(`no work item ${key}`);
+  issue.status = status;
+}
+
 /** Overwrite the change on a work item, as a person with edit rights can over REST. */
 export function editChange(key: string, change: unknown): void {
   const issue = world.issues.get(key);
@@ -83,6 +92,19 @@ export async function requestJira(path: string, init: { method?: string; body?: 
   const method = (init.method ?? "GET").toUpperCase();
   const [pathname] = path.split("?");
   const parts = pathname!.split("/").map((p) => decodeURIComponent(p));
+
+  // /rest/api/3/search/jql: the open items of one project with the property asked for, as projectItems reads them
+  if (pathname === "/rest/api/3/search/jql") {
+    const q = new URLSearchParams(path.slice(path.indexOf("?")));
+    const project = /project = "([A-Z]+)"/.exec(q.get("jql") ?? "")?.[1];
+    const name = q.get("properties") ?? "";
+    const issues = [...world.issues].filter(([key, i]) => key.startsWith(`${project}-`) && i.status !== "Closed").map(([key, i]) => ({
+      key,
+      fields: { summary: i.summary ?? "", status: { name: i.status ?? "Draft", statusCategory: { key: i.status && i.status !== "Draft" ? "indeterminate" : "new" } } },
+      properties: name in i.properties ? { [name]: i.properties[name] } : {},
+    }));
+    return respond(200, { issues, isLast: true });
+  }
 
   // /rest/api/3/issue/<key>/properties/<name>
   if (parts[1] === "rest" && parts[2] === "api" && parts[4] === "issue") {

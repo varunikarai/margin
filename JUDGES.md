@@ -16,7 +16,7 @@ Setup then creates, as the app:
   `MARGINMOC`). Nothing in any existing project is changed.
 - the **Margin MOC workflow** on that project, with Margin's check on
   *Approve* and *Close*
-- seven sample changes, three past incidents and the links between them
+- eight sample changes, three past incidents and the links between them
 - one datasheet page per piece of equipment in a Confluence space **Plant
   Engineering** (key `PLANT`, or `MGNPLANT` if your site has another `PLANT`)
 
@@ -37,12 +37,18 @@ Work item keys depend on your site, so the items are named by summary.
 | E-101: temporary hose bypass (approved until 2026-12-01) | **BLOCK**, Approve refused | C4: past its approved end (10 days overdue on 2026-12-11) |
 | P-101: replace impeller 240 mm → 245 mm | **NEEDS_DATA**, Approve refused | C2: 9.76 barg, below 10.00 barg but within 10% on an estimate, so a vendor curve is needed |
 | L-101: isolation valves added at both ends | **BLOCK**, Approve refused | C6: closed-in water reaches 36.82 barg ≥ line design pressure 10.00 barg |
+| P-101: raise suction pressure 1.5 → 1.9 barg | NEEDS_MOC, Approve allowed, unless the vendor-curve impeller above is already approved | C2: 9.82 barg < 10.00 barg alone; 10.24 barg ≥ 10.00 barg together |
 
 ## 3. Where to look (about 10 minutes)
 
 - **The refusal.** Open *P-101: replace impeller 240 mm → 260 mm*, move it
   to *Technical review*, then *Hazard review*, then choose *Approve*. Jira
   refuses it with the numbers. *P-102* with the same impeller goes through.
+- **Two changes that only fail together.** Approve *P-101: 260 mm impeller,
+  vendor curve attached*: it goes through at 9.84 barg. Then try *P-101: raise
+  suction pressure 1.5 → 1.9 barg*, which passes on its own at 9.82 barg. Jira
+  refuses it and names the approved change: with both, 10.24 barg against
+  E-101's 10.00. In the other order, the impeller is the one refused.
 - **The maths.** In the Margin panel on any item: *Show the maths*. Every
   step, the estimate flagged, the formula version.
 - **The history.** Same panel, *Verdict history*: every run with its inputs
@@ -92,14 +98,17 @@ change-6  P-101: replace impeller 240 mm → 245 mm
   NEEDS_DATA, Approve refused: P-101: cannot be confirmed with the data on record. C2 9.76 barg < E-101 design pressure 10.00 barg.
 change-7  L-101: isolation valves added at both ends
   BLOCK, Approve refused: L-101: C6 36.82 barg ≥ L-101 design pressure 10.00 barg.
+change-8  P-101: raise suction pressure 1.5 → 1.9 barg
+  NEEDS_MOC, Approve allowed: P-101: not a replacement in kind; MOC review required. C2 9.82 barg < E-101 design pressure 10.00 barg.
+  with change-4 approved: BLOCK, Approve refused: P-101 together with change-4, already approved: C2 10.24 barg ≥ E-101 design pressure 10.00 barg.
 ```
 Leave the date off to evaluate C4 against today.
 
 ```bash
 npm test
 ```
-About 5 s. Expected, among the lines: `Tests  229 passed (229)` (engine)
-and `Tests  804 passed (804)` (Forge app, which pins all seven verdicts in
+About 5 s. Expected, among the lines: `Tests  279 passed (279)` (engine)
+and `Tests  849 passed (849)` (Forge app, which pins all eight verdicts in
 `apps/forge/test/demo.test.ts`).
 
 ```bash
@@ -107,5 +116,5 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install -r verification/requirements.txt
 pytest -q verification
 ```
-About 20 s. Expected: `320 passed`. An independent Python version of each
+About 20 s. Expected: `364 passed`. An independent Python version of each
 check, compared with the engine on shared vectors.

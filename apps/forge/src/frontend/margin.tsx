@@ -169,6 +169,7 @@ const CHECK_NAMES: Record<string, string> = {
   C4: "Temporary-change clock",
   C5: "Relief basis",
   C6: "Trapped-liquid thermal expansion",
+  B7: "Together with approved changes",
   INPUT: "Input",
   UNITS: "Units against the record",
 };

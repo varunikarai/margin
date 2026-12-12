@@ -35,7 +35,7 @@ On the Jira site where it is installed, through Atlassian's APIs:
 
 ## What Margin writes to your site
 
-- On install or upgrade: the project (if none exists), seven demo work
+- On install or upgrade: the project (if none exists), eight demo work
   items, three demo incident work items, links between them, the proposed
   change on each demo item, and the Margin MOC workflow with Margin's checks
   on *Approve* and *Close*. If the project still has the workflow its

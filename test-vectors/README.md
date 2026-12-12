@@ -17,7 +17,7 @@ its verifier before it is merged.
 | `c5-relief.json` | C5 relief basis | 14 |
 | `c6-thermal.json` | C6 trapped-liquid thermal expansion | 12 |
 | `input-guard.json` | Input guard: a value ten times off the record (lists the fields refused) | 10 |
-| `b7-joint.json` | B7 compounding: joint evaluation of the open changes on one pressure path (also carries `openChanges`) | 7 |
+| `b7-joint.json` | B7 compounding: joint evaluation of the open changes on one pressure path (also carries `openChanges`) | 10 |
 
 A vector whose input the check refuses outright (a negative flow, say)
 carries `"rejected": true` with `"status": "NEEDS_DATA"`: the check throws

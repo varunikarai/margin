@@ -1,0 +1,98 @@
+import { describe, expect, it } from "vitest";
+import { approvedOf, inForce } from "../backend/approved.ts";
+import { DEMO_CHANGES } from "../backend/core/demo.ts";
+import { buildRecord, replay } from "../backend/core/history.ts";
+import { loadPlant } from "../backend/core/plant.ts";
+import { plantMap } from "../backend/core/plantMap.ts";
+import { checkRaw } from "../backend/core/run.ts";
+import { type ApprovedChange, withApproved } from "../backend/core/together.ts";
+import { nextStep, refusalMessage } from "../backend/core/verdict.ts";
+
+const now = new Date("2026-12-12T09:00:00Z");
+const plant = loadPlant();
+const demo = (slot: string) => DEMO_CHANGES.find((d) => d.slot === slot)!.change;
+const run = (id: string, raw: unknown, approved: ApprovedChange[]) => withApproved(checkRaw(id, raw, plant, now), raw, approved, plant);
+
+const IMPELLER: ApprovedChange = { id: "MOC-4", change: demo("change-4") };
+const SUCTION: ApprovedChange = { id: "MOC-8", change: demo("change-8") };
+
+describe("a change checked together with the approved ones", () => {
+  it("the sample pair: each may be approved alone, the second is refused", () => {
+    expect(run("MOC-4", demo("change-4"), []).assessment.allowed).toBe(true);
+    expect(run("MOC-8", demo("change-8"), []).assessment.allowed).toBe(true);
+    const { assessment: a, counted } = run("MOC-8", demo("change-8"), [IMPELLER]);
+    expect(a).toMatchObject({ status: "BLOCK", allowed: false, together: ["MOC-4"] });
+    expect(a.headline).toBe("P-101 together with MOC-4, already approved: C2 10.24 barg ≥ E-101 design pressure 10.00 barg.");
+    expect(counted).toEqual([IMPELLER]);
+    expect(run("MOC-4", demo("change-4"), [SUCTION]).assessment.status).toBe("BLOCK");
+  });
+
+  it("the refusal says it passes alone, names the approved change and shows the arithmetic", () => {
+    const a = run("MOC-8", demo("change-8"), [IMPELLER]).assessment;
+    const m = refusalMessage(a);
+    expect(m.split("\n")[0]).toBe(
+      "Refused by Margin: P-101's change passes alone, but together with MOC-4, already approved, it exceeds E-101 design pressure, 10.24 barg against 10.00 barg. Do not approve both.",
+    );
+    expect(m).toContain("C2 on P-101: MOC-4 PASS, MOC-8 PASS alone, BLOCK together.");
+    expect(nextStep(a)).toContain("with MOC-4 already approved it does not");
+    expect(plantMap(a, plant)!.line).toContain("Together with MOC-4, already approved: 10.24 barg");
+  });
+
+  it("leaves the verdict as it is when nothing is approved, or only off the path, or the item itself", () => {
+    const own = checkRaw("MOC-8", demo("change-8"), plant, now);
+    for (const approved of [[], [{ id: "MOC-2", change: demo("change-2") }], [{ id: "MOC-8", change: demo("change-4") }], [{ id: "MOC-9", change: undefined }]]) {
+      expect(withApproved(own, demo("change-8"), approved, plant)).toEqual({ assessment: own, counted: [] });
+    }
+  });
+
+  it("adds a passing line when both hold together", () => {
+    const { assessment: a } = run("MOC-8", demo("change-8"), [{ id: "MOC-3", change: demo("change-3") }]);
+    expect(a).toMatchObject({ status: "NEEDS_MOC", allowed: true, together: ["MOC-3"] });
+    expect(a.checks.at(-1)).toMatchObject({ checkId: "B7", status: "PASS" });
+    expect(a.headline).toBe(checkRaw("MOC-8", demo("change-8"), plant, now).headline);
+  });
+
+  it("a change its own checks refuse is returned as it is", () => {
+    const own = checkRaw("MOC-1", demo("change-1"), plant, now);
+    expect(withApproved(own, demo("change-1"), [SUCTION], plant).assessment).toBe(own);
+  });
+
+  it("two approved values for one field are refused as NEEDS_DATA, naming both", () => {
+    const other = { assetTag: "P-101", newSpec: { suctionPressureMax: { value: 1.6, unit: "barg" } } };
+    const a = run("MOC-8", demo("change-8"), [{ id: "MOC-9", change: other }]).assessment;
+    expect(a.status).toBe("NEEDS_DATA");
+    expect(refusalMessage(a).split("\n")[0]).toContain("cannot be approved together with MOC-9");
+    expect(a.headline).toContain("MOC-8 sets 1.9 barg, MOC-9 sets 1.6 barg");
+  });
+
+  it("an approved change on this path that cannot be read is never a pass", () => {
+    const bad = { assetTag: "P-101", newSpec: { impellerDiameter: { value: "260", unit: "mm" } } };
+    expect(run("MOC-8", demo("change-8"), [{ id: "MOC-9", change: bad }]).assessment).toMatchObject({ status: "NEEDS_DATA", allowed: false });
+    // The same on equipment off the path does not matter here.
+    expect(run("MOC-8", demo("change-8"), [{ id: "MOC-9", change: { ...bad, assetTag: "P-102" } }]).assessment.allowed).toBe(true);
+  });
+
+  it("the record keeps the approved changes that counted, so a replay reproduces the refusal", () => {
+    const { assessment, counted } = run("MOC-8", demo("change-8"), [IMPELLER, { id: "MOC-2", change: demo("change-2") }]);
+    const rec = buildRecord({ issueKey: "MOC-8", raw: demo("change-8"), plant, assessment, together: counted, surface: "validator", actor: {} });
+    expect(rec.together).toEqual([IMPELLER]);
+    const r = replay(rec, plant, now);
+    expect(r.differences).toEqual([]);
+    expect(r).toMatchObject({ reproduced: true, todayMatches: true });
+    const { together: _, ...without } = rec;
+    expect(replay(without, plant, now).reproduced).toBe(false);
+  });
+});
+
+describe("which work items are in force", () => {
+  const item = (key: string, statusName: string, raw: unknown = demo("change-4")) => ({ issue: { key, summary: "", statusName, statusCategory: "indeterminate" }, raw });
+
+  it("Approved and Implemented (PSSR) count; drafts, reviews and closed items do not", () => {
+    expect(["Draft", "Technical review", "Hazard review", "Approved", "Implemented (PSSR)", "Closed", "Rejected"].filter(inForce)).toEqual(["Approved", "Implemented (PSSR)"]);
+  });
+
+  it("leaves out the item being checked and items with no change", () => {
+    const items = [item("MOC-4", "Approved"), item("MOC-5", "Approved", undefined), item("MOC-6", "Hazard review"), item("MOC-8", "Approved")];
+    expect(approvedOf(items.map((i) => (i.issue.key === "MOC-5" ? { ...i, raw: undefined } : i)), "MOC-8").map((c) => c.id)).toEqual(["MOC-4"]);
+  });
+});

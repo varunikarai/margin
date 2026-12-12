@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Jira and the history store are the only I/O. The store is an in-memory map here.
 vi.mock("@forge/resolver", () => ({ default: class { define() {} getDefinitions() { return {}; } } }));
+// No other change is approved on the project; test/together.test.ts covers the ones that are.
+vi.mock("../backend/approved.ts", () => ({ approvedChanges: vi.fn(async () => []) }));
 vi.mock("../backend/jira.ts", () => ({ readChangeProperty: vi.fn(), writeChangeProperty: vi.fn() }));
 vi.mock("../backend/clock.ts", () => ({ lastClockRun: vi.fn(async () => undefined) }));
 vi.mock("../backend/store.ts", () => ({
@@ -13,6 +15,7 @@ vi.mock("../backend/store.ts", () => ({
 }));
 
 import type { Equipment } from "@margin/engine";
+import { approvedChanges } from "../backend/approved.ts";
 import { lastClockRun } from "../backend/clock.ts";
 import { readChangeProperty, writeChangeProperty } from "../backend/jira.ts";
 import { getPackageRef, getPlantSnapshot, getRecord, listRecords, saveRecord } from "../backend/store.ts";
@@ -147,6 +150,39 @@ describe("panel history", () => {
     const p = await getPanel("MOC-13", ctx);
     expect(p.assessment?.status).toBe("BLOCK");
     expect(p.warnings[0]).toContain("storage unavailable");
+  });
+});
+
+describe("a change that fails only with an approved one", () => {
+  const approved = [{ id: "MOC-4", change: change("change-4") }];
+
+  it("shows BLOCK in the panel, first recorded and then again, and in the glance", async () => {
+    property = change("change-8");
+    vi.mocked(approvedChanges).mockResolvedValue(approved);
+    try {
+      for (let i = 0; i < 2; i++) {
+        const p = await getPanel("MOC-8", ctx);
+        expect(p.assessment).toMatchObject({ status: "BLOCK", together: ["MOC-4"] });
+      }
+      expect(records).toHaveLength(1);
+      expect(records[0]!.together).toEqual(approved);
+      expect((await glanceStatus("MOC-8")).label).toContain("BLOCK");
+    } finally {
+      vi.mocked(approvedChanges).mockResolvedValue([]);
+    }
+  });
+
+  it("says the verdict covers this change alone when the approved ones cannot be read, and Approve refuses", async () => {
+    property = change("change-8");
+    vi.mocked(approvedChanges).mockRejectedValue(new Error("HTTP 503"));
+    try {
+      const p = await getPanel("MOC-8", ctx);
+      expect(p.assessment?.status).toBe("NEEDS_MOC");
+      expect(p.warnings).toEqual([expect.stringContaining("this verdict covers this change alone: HTTP 503")]);
+      expect((await validate({ issue: { key: "MOC-8" } })).result).toBe(false);
+    } finally {
+      vi.mocked(approvedChanges).mockResolvedValue([]);
+    }
   });
 });
 

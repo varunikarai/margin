@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../backend/package.ts", () => ({ writePackage: vi.fn() }));
+// No other change is approved on the project; test/together.test.ts covers the ones that are.
+vi.mock("../backend/approved.ts", () => ({ approvedChanges: vi.fn(async () => []) }));
 vi.mock("../backend/jira.ts", () => ({ readChangeProperty: vi.fn() }));
 vi.mock("../backend/store.ts", () => ({ saveRecord: vi.fn() }));
 

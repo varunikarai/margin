@@ -296,5 +296,9 @@ function closedInMap(a: Assessment, plant: Equipment[]): PlantMap | null {
  */
 export function plantMap(a: Assessment, plant: Equipment[]): PlantMap | null {
   if (a.checks.some((c) => c.checkId === "INPUT")) return null;
-  return pumpMap(a, plant) ?? closedInMap(a, plant);
+  const map = pumpMap(a, plant) ?? closedInMap(a, plant);
+  // The map draws this change alone; when the approved ones decide the verdict, the sentence says so.
+  const joint = a.limits.find((l) => l.checkId === "B7");
+  if (map && joint) map.line += ` Together with ${(a.together ?? []).join(" and ")}, already approved: ${f2(joint.value)} ${joint.unit}, over ${joint.name} ${f2(joint.limit)} ${joint.unit}.`;
+  return map;
 }

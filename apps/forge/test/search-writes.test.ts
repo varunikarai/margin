@@ -13,6 +13,8 @@ vi.mock("@forge/api", () => ({
     value: strings.reduce((acc, s, i) => acc + s + (i < values.length ? String(values[i]) : ""), ""),
   }),
 }));
+// No other change is approved on the project; test/together.test.ts covers the ones that are.
+vi.mock("../backend/approved.ts", async (real) => ({ ...(await real<typeof import("../backend/approved.ts")>()), approvedChanges: vi.fn(async () => []) }));
 vi.mock("../backend/jira.ts", () => ({
   readChangeProperty: vi.fn(),
   jiraJson: vi.fn(async (path: { value: string }, init: { method?: string; body?: unknown } = {}) => {

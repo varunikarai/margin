@@ -1,10 +1,12 @@
 /**
- * The demo changes seeded on install: seven realistic requests on the demo
+ * The demo changes seeded on install: eight realistic requests on the demo
  * plant, each landing on a different outcome, so a reviewer sees the engine
  * decide rather than one scripted path. P-101 feeds E-101 (design 10.0 barg),
  * P-102 feeds E-102 (design 16.0 barg). L-101, the cooling-water line to
- * E-101 (design 10.0 barg), gets valves that can close it in full of liquid. Expected verdicts are pinned in
- * test/demo.test.ts.
+ * E-101 (design 10.0 barg), gets valves that can close it in full of liquid.
+ * Changes 4 and 8 each pass alone and exceed E-101 together, so whichever is
+ * approved second is refused (core/together.ts). Expected verdicts are pinned
+ * in test/demo.test.ts.
  */
 
 export interface DemoChange {
@@ -79,5 +81,12 @@ export const DEMO_CHANGES: DemoChange[] = [
     description:
       "Isolation valves at both ends of L-101, the cooling-water line to E-101, so the line can be closed in while full of water. Margin checks the pressure the trapped water would reach as it warms against the line's design pressure.",
     change: { assetTag: "L-101", type: "permanent", newSpec: { canBeBlockedIn: true } },
+  },
+  {
+    slot: "change-8",
+    summary: "P-101: raise suction pressure 1.5 → 1.9 barg",
+    description:
+      "The feed vessel upstream of P-101 will run at a higher pressure, so the pump's suction rises from 1.5 to 1.9 barg. Alone it stays below E-101's design pressure. Together with the 260 mm impeller on its vendor curve it does not: approve that one first, and Margin refuses this one.",
+    change: { assetTag: "P-101", type: "permanent", newSpec: { suctionPressureMax: { value: 1.9, unit: "barg" } } },
   },
 ];

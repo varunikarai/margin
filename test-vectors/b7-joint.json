@@ -1,6 +1,6 @@
 {
   "check": "B7",
-  "formulaVersion": "J-1.0.0",
+  "formulaVersion": "J-1.1.0",
   "tolerance": {
     "relative": 1e-06
   },
@@ -1516,6 +1516,672 @@
             "alone": {
               "MOC-201": "PASS",
               "MOC-202": "PASS"
+            },
+            "outputs": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "j-008",
+      "description": "The sample pair: an approved 260 mm impeller on its vendor curve (H0 100 m), then suction raised to 1.9 barg: BLOCK",
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1,
+        "now": "2026-12-11T10:00:00+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-101",
+          "kind": "pump",
+          "name": "Feed pump P-101",
+          "design": {
+            "suctionPressureMax": {
+              "value": 1.5,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "upstream vessel PSV set + max liquid level"
+            },
+            "densityMax": {
+              "value": 850,
+              "unit": "kg/m3",
+              "source": "DATASHEET",
+              "ref": "process datasheet, minimum operating temperature"
+            },
+            "shutoffHead": {
+              "value": 95.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 240 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 240,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 270,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 18,
+              "unit": "m3/h",
+              "source": "VENDOR",
+              "ref": "vendor curve at PSV-101 set + 10%"
+            }
+          },
+          "downstream": [
+            "E-101"
+          ]
+        },
+        {
+          "tag": "E-101",
+          "kind": "exchanger",
+          "name": "Exchanger E-101",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "nameplate"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-101",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-101",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "PSV datasheet"
+            },
+            "ratedCapacity": {
+              "value": 25,
+              "unit": "m3/h",
+              "source": "DATASHEET",
+              "ref": "PSV datasheet"
+            }
+          }
+        },
+        {
+          "tag": "P-102",
+          "kind": "pump",
+          "name": "Transfer pump P-102",
+          "design": {
+            "suctionPressureMax": {
+              "value": 1.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 60.0,
+              "unit": "m",
+              "source": "VENDOR"
+            },
+            "impellerDiameter": {
+              "value": 200,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            }
+          },
+          "downstream": [
+            "V-102"
+          ]
+        },
+        {
+          "tag": "V-102",
+          "kind": "vessel",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "MOC-201",
+        "assetTag": "P-101",
+        "type": "temporary",
+        "summary": "Temporary: run upstream V-100 at higher pressure for 6 weeks",
+        "oldSpec": {},
+        "newSpec": {
+          "suctionPressureMax": {
+            "value": 1.9,
+            "unit": "barg",
+            "source": "USER",
+            "ref": "upstream V-100 run at higher pressure during the outage"
+          }
+        },
+        "expiry": "2027-01-31"
+      },
+      "openChanges": [
+        {
+          "id": "MOC-208",
+          "assetTag": "P-101",
+          "type": "permanent",
+          "oldSpec": {},
+          "newSpec": {
+            "impellerDiameter": {
+              "value": 260,
+              "unit": "mm",
+              "source": "USER"
+            },
+            "shutoffHead": {
+              "value": 100,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 260 mm impeller"
+            }
+          }
+        }
+      ],
+      "expected": {
+        "status": "BLOCK",
+        "contributing": [
+          "MOC-208"
+        ],
+        "conflicts": 0,
+        "runs": [
+          {
+            "assetTag": "P-101",
+            "checkId": "C2",
+            "status": "BLOCK",
+            "alone": {
+              "MOC-201": "PASS",
+              "MOC-208": "PASS"
+            },
+            "outputs": {
+              "shutoffDischargePressure": {
+                "value": 10.2385,
+                "unit": "barg"
+              },
+              "shutoffHead": {
+                "value": 100,
+                "unit": "m"
+              }
+            }
+          },
+          {
+            "assetTag": "P-101",
+            "checkId": "C5",
+            "status": "BLOCK",
+            "alone": {
+              "MOC-201": "PASS",
+              "MOC-208": "PASS"
+            },
+            "outputs": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "j-009",
+      "description": "A like-for-like 240 mm impeller (the value on record) beside a 245 mm one: the new value is checked, no conflict",
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1,
+        "now": "2026-12-11T10:00:00+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-101",
+          "kind": "pump",
+          "name": "Feed pump P-101",
+          "design": {
+            "suctionPressureMax": {
+              "value": 1.5,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "upstream vessel PSV set + max liquid level"
+            },
+            "densityMax": {
+              "value": 850,
+              "unit": "kg/m3",
+              "source": "DATASHEET",
+              "ref": "process datasheet, minimum operating temperature"
+            },
+            "shutoffHead": {
+              "value": 95.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 240 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 240,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 270,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 18,
+              "unit": "m3/h",
+              "source": "VENDOR",
+              "ref": "vendor curve at PSV-101 set + 10%"
+            }
+          },
+          "downstream": [
+            "E-101"
+          ]
+        },
+        {
+          "tag": "E-101",
+          "kind": "exchanger",
+          "name": "Exchanger E-101",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "nameplate"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-101",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-101",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "PSV datasheet"
+            },
+            "ratedCapacity": {
+              "value": 25,
+              "unit": "m3/h",
+              "source": "DATASHEET",
+              "ref": "PSV datasheet"
+            }
+          }
+        },
+        {
+          "tag": "P-102",
+          "kind": "pump",
+          "name": "Transfer pump P-102",
+          "design": {
+            "suctionPressureMax": {
+              "value": 1.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 60.0,
+              "unit": "m",
+              "source": "VENDOR"
+            },
+            "impellerDiameter": {
+              "value": 200,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            }
+          },
+          "downstream": [
+            "V-102"
+          ]
+        },
+        {
+          "tag": "V-102",
+          "kind": "vessel",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "MOC-202",
+        "assetTag": "P-101",
+        "type": "temporary",
+        "summary": "Temporary: fit the 245 mm spare impeller while the 240 mm is refurbished",
+        "oldSpec": {},
+        "newSpec": {
+          "impellerDiameter": {
+            "value": 245,
+            "unit": "mm",
+            "source": "USER"
+          },
+          "shutoffHead": {
+            "value": 99.0,
+            "unit": "m",
+            "source": "VENDOR",
+            "ref": "vendor curve, 245 mm impeller"
+          }
+        },
+        "expiry": "2027-01-31"
+      },
+      "openChanges": [
+        {
+          "id": "MOC-209",
+          "assetTag": "P-101",
+          "type": "permanent",
+          "oldSpec": {},
+          "newSpec": {
+            "impellerDiameter": {
+              "value": 240,
+              "unit": "mm",
+              "source": "USER"
+            },
+            "supplier": "Acme Pumps"
+          }
+        }
+      ],
+      "expected": {
+        "status": "PASS",
+        "contributing": [
+          "MOC-209"
+        ],
+        "conflicts": 0,
+        "runs": [
+          {
+            "assetTag": "P-101",
+            "checkId": "C2",
+            "status": "PASS",
+            "alone": {
+              "MOC-202": "PASS",
+              "MOC-209": "PASS"
+            },
+            "outputs": {
+              "shutoffDischargePressure": {
+                "value": 9.755115,
+                "unit": "barg"
+              },
+              "shutoffHead": {
+                "value": 99,
+                "unit": "m"
+              }
+            }
+          },
+          {
+            "assetTag": "P-101",
+            "checkId": "C5",
+            "status": "PASS",
+            "alone": {
+              "MOC-202": "PASS",
+              "MOC-209": "PASS"
+            },
+            "outputs": {}
+          }
+        ]
+      }
+    },
+    {
+      "id": "j-010",
+      "description": "Two changes with different notes: notes are administrative, so there is no conflict",
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1,
+        "now": "2026-12-11T10:00:00+05:30"
+      },
+      "plant": [
+        {
+          "tag": "P-101",
+          "kind": "pump",
+          "name": "Feed pump P-101",
+          "design": {
+            "suctionPressureMax": {
+              "value": 1.5,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "upstream vessel PSV set + max liquid level"
+            },
+            "densityMax": {
+              "value": 850,
+              "unit": "kg/m3",
+              "source": "DATASHEET",
+              "ref": "process datasheet, minimum operating temperature"
+            },
+            "shutoffHead": {
+              "value": 95.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 240 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 240,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 270,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 18,
+              "unit": "m3/h",
+              "source": "VENDOR",
+              "ref": "vendor curve at PSV-101 set + 10%"
+            }
+          },
+          "downstream": [
+            "E-101"
+          ]
+        },
+        {
+          "tag": "E-101",
+          "kind": "exchanger",
+          "name": "Exchanger E-101",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "nameplate"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-101",
+            "scenariosCovered": [
+              "fire",
+              "tube rupture"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-101",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "PSV datasheet"
+            },
+            "ratedCapacity": {
+              "value": 25,
+              "unit": "m3/h",
+              "source": "DATASHEET",
+              "ref": "PSV datasheet"
+            }
+          }
+        },
+        {
+          "tag": "P-102",
+          "kind": "pump",
+          "name": "Transfer pump P-102",
+          "design": {
+            "suctionPressureMax": {
+              "value": 1.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "densityMax": {
+              "value": 1000,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            },
+            "shutoffHead": {
+              "value": 60.0,
+              "unit": "m",
+              "source": "VENDOR"
+            },
+            "impellerDiameter": {
+              "value": 200,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            }
+          },
+          "downstream": [
+            "V-102"
+          ]
+        },
+        {
+          "tag": "V-102",
+          "kind": "vessel",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "MOC-201",
+        "assetTag": "P-101",
+        "type": "temporary",
+        "summary": "Temporary: run upstream V-100 at higher pressure for 6 weeks",
+        "oldSpec": {},
+        "newSpec": {
+          "suctionPressureMax": {
+            "value": 1.9,
+            "unit": "barg",
+            "source": "USER",
+            "ref": "upstream V-100 run at higher pressure during the outage"
+          },
+          "notes": "winter feed"
+        },
+        "expiry": "2027-01-31"
+      },
+      "openChanges": [
+        {
+          "id": "MOC-210",
+          "assetTag": "P-101",
+          "type": "permanent",
+          "oldSpec": {},
+          "newSpec": {
+            "densityMax": {
+              "value": 855,
+              "unit": "kg/m3",
+              "source": "USER"
+            },
+            "notes": "heavier crude",
+            "supplier": "x"
+          }
+        }
+      ],
+      "expected": {
+        "status": "PASS",
+        "contributing": [
+          "MOC-210"
+        ],
+        "conflicts": 0,
+        "runs": [
+          {
+            "assetTag": "P-101",
+            "checkId": "C2",
+            "status": "PASS",
+            "alone": {
+              "MOC-201": "PASS",
+              "MOC-210": "PASS"
+            },
+            "outputs": {
+              "shutoffDischargePressure": {
+                "value": 9.8681725,
+                "unit": "barg"
+              },
+              "shutoffHead": {
+                "value": 95,
+                "unit": "m"
+              }
+            }
+          },
+          {
+            "assetTag": "P-101",
+            "checkId": "C5",
+            "status": "PASS",
+            "alone": {
+              "MOC-201": "PASS",
+              "MOC-210": "PASS"
             },
             "outputs": {}
           }
