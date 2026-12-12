@@ -86,6 +86,15 @@ The approval gate refuses 16 of 40 (BLOCK and NEEDS_DATA); 6 rest on an estimate
 | M-39 | P-401 impeller 240 mm proposed, casing maximum is 230 mm | NEEDS_DATA | INPUT NEEDS_DATA | M-39: P-401: new impeller 240 mm exceeds casing maximum 230 mm. |
 | M-40 | PSV-402 certified capacity recorded, 60 m3/h | NEEDS_DATA | C1 NEEDS_DATA | PSV-402: cannot be confirmed with the data on record. |
 
+## Benchmark against naive approval gates
+
+From [benchmark/RESULTS.md](../benchmark/RESULTS.md): 42 cases (7 built from public incident reports with assumed values marked, 35 constructed), expected verdicts pre-registered before any gate existed. 17 must be refused, 8 need data, 17 are safe.
+
+- Status-only gate: **16 of 17** false approvals (PUB-01, PUB-03, PUB-04, PUB-05, PUB-07, CON-05, CON-06, CON-08, CON-11, CON-18, CON-20, CON-21, CON-22, CON-26, CON-29, CON-33); 0 false refusals.
+- Checklist gate: **14 of 17** false approvals (PUB-01, PUB-03, PUB-07, CON-05, CON-06, CON-08, CON-11, CON-18, CON-20, CON-21, CON-22, CON-26, CON-29, CON-33); 1 false refusal (CON-35).
+- Margin: **1 of 17** false approvals (PUB-03); 0 of 8 let through without data; 1 of 17 false refusals (CON-10). Verdict exactly as expected on 37 of 42.
+- Python verifiers agree with the engine on 41 of 42 overall verdicts and 93 of 95 check verdicts.
+
 ## Red team
 
 `npm run redteam` on 2026-12-11, at commit `ddeeef1` (branch `a/red-team`, with the fixes from PRs 187, 190, 191 and 192 merged in):
