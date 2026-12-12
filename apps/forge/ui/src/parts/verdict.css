@@ -1,0 +1,217 @@
+/* Verdict parts: DimensionStrip, Workings, Stamp, StackUp. */
+
+/* ---- DimensionStrip ---- */
+.dim {
+  margin: 0;
+  display: grid;
+  gap: 2px;
+}
+.dim-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+}
+.dim-title {
+  font-size: 13px;
+  font-weight: 500;
+}
+.dim-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.dim-line,
+.dim-arrow,
+.dim-witness {
+  stroke: var(--dim);
+  stroke-width: 1;
+  fill: none;
+}
+.dim-witness-limit {
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+.dim-margin {
+  font: 600 11.5px var(--font-mono);
+  fill: var(--dim);
+  text-anchor: middle;
+}
+.dim-value,
+.dim-limit {
+  font: 500 10.5px var(--font-mono);
+  fill: var(--muted);
+  text-anchor: middle;
+}
+.dim-value {
+  fill: var(--ink);
+  font-weight: 600;
+}
+.dim-track {
+  fill: var(--surface);
+  stroke: var(--hair);
+}
+.dim-fill {
+  fill: var(--muted);
+}
+.dim-over {
+  fill: var(--amber);
+}
+.dim-hatch-ground {
+  fill: var(--red-wash);
+}
+.dim-hatch-line {
+  stroke: var(--red);
+  stroke-width: 3;
+}
+.dim-danger .dim-fill {
+  fill: var(--ink);
+}
+.dim-danger .dim-state,
+.dim-danger .dim-margin,
+.dim-danger .dim-value {
+  fill: var(--red);
+  color: var(--red);
+}
+.dim-danger .dim-line,
+.dim-danger .dim-arrow,
+.dim-danger .dim-witness-value {
+  stroke: var(--red);
+}
+.dim-carried .dim-state,
+.dim-carried .dim-margin {
+  fill: var(--amber-ink);
+  color: var(--amber-ink);
+}
+.dim-unconfirmed .dim-state,
+.dim-unconfirmed .dim-margin {
+  fill: var(--teal);
+  color: var(--teal);
+}
+.dim-ink .dim-state {
+  color: var(--ink);
+}
+.dim-animate .dim-fill {
+  transform-box: fill-box;
+  transform-origin: left center;
+  animation: dim-grow 1s ease-out 0.6s both;
+}
+.dim-animate .dim-over,
+.dim-animate .dim-line,
+.dim-animate .dim-arrow,
+.dim-animate .dim-margin {
+  animation: verdict-fade 0.4s ease-out 1.6s both;
+}
+@keyframes dim-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* ---- Workings ---- */
+.workings {
+  margin: 0;
+  padding-left: 20px;
+  font: 400 12px/1.5 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.workings li + li {
+  margin-top: 2px;
+}
+.workings .refused {
+  color: var(--red);
+  font-weight: 600;
+}
+.workings-animate li {
+  animation: verdict-fade 0.3s ease-out both;
+}
+
+/* ---- Stamp ---- */
+.stamp {
+  display: inline-grid;
+  justify-items: center;
+  align-self: start;
+  padding: 6px 10px;
+  border: 2.5px solid currentColor;
+  border-radius: 3px;
+  transform: rotate(-4deg);
+  font-family: var(--font-cond);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.stamp-word {
+  font-weight: 700;
+  font-size: 18px;
+  line-height: 1.1;
+}
+.stamp-check {
+  font-weight: 600;
+  font-size: 9.5px;
+}
+.stamp-BLOCK {
+  color: var(--red);
+}
+.stamp-NEEDS_MOC {
+  color: var(--ink);
+}
+.stamp-NEEDS_MOC .stamp-word {
+  color: var(--amber-ink);
+}
+.stamp-NEEDS_DATA {
+  color: var(--teal);
+}
+.stamp-in {
+  animation: stamp-land 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.2) 2s both;
+}
+@keyframes stamp-land {
+  from {
+    opacity: 0;
+    transform: rotate(-4deg) scale(1.6);
+  }
+}
+
+/* ---- StackUp ---- */
+.stackup {
+  display: grid;
+  gap: 8px;
+}
+.stackup-keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  padding: 2px 8px;
+  border: 1px solid var(--ink);
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--sheet);
+}
+
+@keyframes verdict-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dim-animate .dim-fill,
+  .dim-animate .dim-over,
+  .dim-animate .dim-line,
+  .dim-animate .dim-arrow,
+  .dim-animate .dim-margin,
+  .workings-animate li,
+  .stamp-in {
+    animation: none;
+  }
+}
