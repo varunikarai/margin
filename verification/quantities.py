@@ -25,6 +25,8 @@ ALIASES = {
     "kg/m3": "kg/m**3",
     "m/s2": "m/s**2",
     "rpm": "revolution/minute",
+    "m3/h": "m**3/hour",
+    "m3/s": "m**3/s",
 }
 
 

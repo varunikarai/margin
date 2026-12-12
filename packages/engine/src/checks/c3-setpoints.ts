@@ -18,7 +18,7 @@ import { EngineInputError, STATUS_SEVERITY } from "../contracts.ts";
 import { type Quantity, DIM, UnitError, fmt, q, sameDim } from "../units.ts";
 
 export const C3_ID = "C3";
-export const C3_VERSION = "C3-1.2.0";
+export const C3_VERSION = "C3-1.3.0";
 export const C3_FORMULA = "operatingPressureMax < alarmHigh < tripHighHigh < setPressure ≤ designPressure";
 
 /** Manufacturer guidance for spring-loaded valves: operating at most ~90% of set (gauge). A note only. */
@@ -148,11 +148,10 @@ function checkItem(item: Equipment, plant: Equipment[], change: Change, prop: Pa
   return { status: "PASS", arithmetic, notes, inputs };
 }
 
-function protectedItems(change: Change, plant: Equipment[]): Equipment[] | undefined {
-  const asset = plant.find((e) => e.tag === change.assetTag);
-  if (!asset) return undefined;
+/** The items a change on this asset is compared on; none for a transmitter or a pump, which protect nothing themselves. */
+function protectedItems(asset: Equipment, plant: Equipment[]): Equipment[] {
   if (asset.kind === "psv") return plant.filter((e) => e.reliefBasis?.psvTag === asset.tag);
-  return ITEM_KINDS.has(asset.kind) ? [asset] : undefined;
+  return ITEM_KINDS.has(asset.kind) ? [asset] : [];
 }
 
 export const C3: Check = {
@@ -162,12 +161,14 @@ export const C3: Check = {
 
   appliesTo(change: Change, plant: Equipment[]) {
     const keys = [...Object.keys(change.newSpec), ...Object.keys(change.proposedSetpoints ?? {})];
-    return keys.some((k) => LAYER_KEYS.has(k)) && protectedItems(change, plant) !== undefined;
+    return keys.some((k) => LAYER_KEYS.has(k)) && plant.some((e) => e.tag === change.assetTag);
   },
 
   run(change: Change, plant: Equipment[]): CheckResult {
     const prop = proposed(change);
-    const items = protectedItems(change, plant) ?? [];
+    const asset = plant.find((e) => e.tag === change.assetTag);
+    if (!asset) throw new EngineInputError(`Unknown equipment ${change.assetTag}`);
+    const items = protectedItems(asset, plant);
     const base = (status: Status, arithmetic: string[], notes: string[], inputs: Record<string, Measured> = {}): CheckResult => ({
       checkId: C3_ID,
       status,
@@ -180,11 +181,22 @@ export const C3: Check = {
       citations: CITATIONS,
       notes,
     });
+    // C3-1.3.0: an alarm, trip or pressure limit written on a transmitter or a
+    // pump is compared with nothing, so it cannot pass. The plant model does not
+    // say which item a transmitter measures, so C3 asks for it there.
+    if (asset.kind !== "psv" && items.length === 0) {
+      const given = Object.keys(prop);
+      for (const k of given) pressure(asset.tag, k, prop[k as LayerKey]!);
+      return base(
+        "NEEDS_DATA",
+        [`${asset.tag} is a ${asset.kind}: ${given.join(", ")} not compared with any other layer → cannot confirm the order with ${given.length === 1 ? "it" : "them"}.`],
+        [`Propose ${given.join(", ")} on the item ${asset.tag} protects (the vessel, exchanger or line; a set pressure on its relief valve) and re-run.`],
+      );
+    }
     if (items.length === 0) {
       return base("NEEDS_DATA", [`${change.assetTag}: no item's relief basis names this valve, so there is nothing to order its set pressure against.`], [`Record which item ${change.assetTag} protects (reliefBasis.psvTag) and re-run.`]);
     }
     const outcomes = items.map((it) => checkItem(it, plant, change, prop));
-    const asset = plant.find((e) => e.tag === change.assetTag)!;
     const misplaced = Object.keys(prop).filter((k) => (asset.kind === "psv") !== (k === "setPressure"));
     // A value proposed on the wrong item is never compared, so it cannot pass:
     // without this, a 30 barg set pressure written on a 14 barg vessel went

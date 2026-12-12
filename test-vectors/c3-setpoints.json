@@ -1,6 +1,6 @@
 {
   "check": "C3",
-  "formulaVersion": "C3-1.2.0",
+  "formulaVersion": "C3-1.3.0",
   "tolerance": {
     "relative": 1e-09
   },
@@ -926,6 +926,104 @@
       "expected": {
         "status": "NEEDS_DATA",
         "arithmeticContains": "not compared (it belongs on its relief valve)"
+      }
+    },
+    {
+      "id": "c3-014",
+      "description": "PT-301 alarm set to 9.8 barg on the transmitter, above V-301's 9.5 barg trip: compared with nothing there, so it cannot pass",
+      "plant": [
+        {
+          "tag": "V-301",
+          "kind": "vessel",
+          "name": "Flash drum V-301",
+          "design": {
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "operatingPressureMax": {
+              "value": 7.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "alarmHigh": {
+              "value": 9.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "tripHighHigh": {
+              "value": 9.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-301",
+            "scenariosCovered": [
+              "fire",
+              "blocked outlet: P-301"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-301",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        },
+        {
+          "tag": "PT-301",
+          "kind": "transmitter",
+          "design": {
+            "rangeMin": {
+              "value": 0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "rangeMax": {
+              "value": 25,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c3-014",
+        "assetTag": "PT-301",
+        "type": "permanent",
+        "oldSpec": {
+          "alarmHigh": {
+            "value": 9.0,
+            "unit": "barg",
+            "source": "DATASHEET"
+          }
+        },
+        "newSpec": {
+          "alarmHigh": {
+            "value": 9.8,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "NEEDS_DATA",
+        "arithmeticContains": "not compared with any other layer"
       }
     }
   ]

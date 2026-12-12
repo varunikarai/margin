@@ -41,7 +41,6 @@ import c6
 FORMULA_VERSION = "J-1.0.0"
 SEVERITY = {"PASS": 0, "NEEDS_MOC": 1, "NEEDS_DATA": 2, "BLOCK": 3}
 C2_TRIGGERS = ("impellerDiameter", "speed", "shutoffHead", "suctionPressureMax", "densityMax")
-C3_KINDS = {"vessel", "exchanger", "line", "psv"}
 
 
 class Rejected(ValueError):
@@ -128,7 +127,7 @@ def _run(check: str, change: dict, plant: list[dict], config: dict) -> Any | Non
                 return None
             return c2.verify(vector) if check == "C2" else c5.verify(vector)
         if check == "C3":
-            if asset is None or asset.get("kind") not in C3_KINDS:
+            if asset is None:
                 return None
             return c3.verify(vector)
         return c6.verify(vector)

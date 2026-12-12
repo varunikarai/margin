@@ -156,9 +156,10 @@ def test_negative_beta_is_rejected_once_the_section_can_be_closed_in(beta, relie
     assert verify(case(design(beta=beta, blockable=None))).status == "NEEDS_DATA"
 
 
-def test_zero_beta_is_accepted_and_gives_no_rise():
-    r = verify(case(design(beta=0.0, p=3.0, dp=10.0)))
-    assert r.status == "PASS" and r.pressure_rise_bar == 0.0
+def test_zero_beta_is_rejected_like_a_negative_one():
+    """Water at 4 C: the basis rejects zero too since 2026-12-12, as the engine always did."""
+    with pytest.raises(Rejected):
+        verify(case(design(beta=0.0, p=3.0, dp=10.0)))
 
 
 @given(kappa=st.floats(min_value=-1e-9, max_value=0.0))

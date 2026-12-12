@@ -30,9 +30,11 @@ import {
   type Equipment,
   type Measured,
   type Status,
+  type TextInput,
   EngineInputError,
   STATUS_SEVERITY,
 } from "../contracts.ts";
+import { atOrAbove, blockedOutletRelief, toQ } from "./relief.ts";
 import {
   type Dim,
   type Quantity,
@@ -51,7 +53,7 @@ import {
 } from "../units.ts";
 
 export const C2_ID = "C2";
-export const C2_VERSION = "C2-1.2.0";
+export const C2_VERSION = "C2-1.3.0";
 /**
  * Largest relative difference allowed between a vendor shutoff head and the
  * affinity-law estimate from the reference impeller before C2 asks for the
@@ -142,19 +144,6 @@ function isMeasured(x: unknown): x is Measured {
 function measured(x: unknown, fallbackSource: Measured["source"] = "USER"): Measured | undefined {
   if (!isMeasured(x)) return undefined;
   return { ...x, source: (x as Partial<Measured>).source ?? fallbackSource };
-}
-
-const toQ = (m: Measured): Quantity => q(m.value, m.unit);
-
-/**
- * Values within one part in 10^9 of the limit count as AT the limit, which is
- * a BLOCK. This removes floating-point noise and always errs conservative.
- */
-export const LIMIT_REL_TOL = 1e-9;
-
-function atOrAbove(value: Quantity, limit: Quantity): boolean {
-  compare(value, limit); // dimension guard
-  return value.si >= limit.si * (1 - LIMIT_REL_TOL);
 }
 
 /**
@@ -343,6 +332,9 @@ export const C2: Check = {
     const estimatedInputs = used.filter(([, m]) => m.source === "ESTIMATE").map(([k]) => k);
     if (estimatedInputs.length > 0) estimate = true;
 
+    const textInputs: Record<string, TextInput> = {};
+    const carried: { tag: string; psv: string }[] = [];
+    const reliefNotes: string[] = [];
     let worst: { status: Status; eq: Equipment; limit: Quantity } | undefined;
     let tightest: { eq: Equipment; limit: Quantity } | undefined;
     for (const eq of downstream) {
@@ -352,8 +344,28 @@ export const C2: Check = {
       if (!tightest || limit.si < tightest.limit.si) tightest = { eq, limit };
       let status: Status;
       if (atOrAbove(pMax, limit)) {
-        status = "BLOCK";
-        arithmetic.push(`${eq.tag} design pressure ${fmt(limit, "barg")}: ${fmt(pMax, "barg")} ≥ limit → EXCEEDED`);
+        // C2-1.3.0: above design is refused unless the relief valve on record
+        // carries this exact scenario (C5's rule, in full). Then it is a change
+        // for MOC review, not a refusal. Resting on an estimate or an
+        // unconfirmed vendor head, it still cannot pass.
+        const relief = blockedOutletRelief({ change, plant, pump, eq, designPressure: limit, head: `${eq.tag}:` }, {}, {});
+        const line = `${eq.tag} design pressure ${fmt(limit, "barg")}: ${fmt(pMax, "barg")} ≥ limit`;
+        if (relief.status !== "PASS") {
+          status = "BLOCK";
+          arithmetic.push(`${line} → EXCEEDED`);
+        } else {
+          const psv = eq.reliefBasis!.psvTag;
+          const firm = !estimate && !vendorDoubt;
+          status = firm ? "NEEDS_MOC" : "NEEDS_DATA";
+          arithmetic.push(
+            firm
+              ? `${line}, and ${psv} is set and sized for a blocked outlet from ${pump.tag} (C5) → RELIEF CARRIES IT`
+              : `${line}, and ${psv} is sized for a blocked outlet from ${pump.tag} (C5), but p_max is not firm → vendor curve required`,
+          );
+          carried.push({ tag: eq.tag, psv });
+          if (firm) textInputs[`${eq.tag}.carriedBy`] = { value: psv, ref: `relief basis of ${psv}, checked by C5's rule` };
+          if (relief.note) reliefNotes.push(relief.note);
+        }
       } else {
         const limitGauge = limit.si - ATM_PA;
         const threshold = ATM_PA + limitGauge * (1 - config.estimateBand);
@@ -427,10 +439,16 @@ export const C2: Check = {
       );
     }
 
+    for (const c of carried) {
+      notes.push(`${c.tag} relies on ${c.psv}, not on its design pressure, for a blocked outlet from ${pump.tag}. The MOC review must confirm that relief basis.`);
+    }
+    notes.push(...new Set(reliefNotes));
+
     return {
       checkId: C2_ID,
       status,
       inputs,
+      ...(Object.keys(textInputs).length > 0 ? { textInputs } : {}),
       outputs: {
         shutoffHead: { value: to(h0, "m"), unit: "m" },
         pressureRise: { value: to(rise, "bar"), unit: "bar" },

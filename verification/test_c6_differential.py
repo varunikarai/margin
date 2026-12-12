@@ -206,30 +206,42 @@ def _l101(**over) -> dict:
     return d
 
 
-# Engine/basis gaps this test found (HQ hand-off a -> v, 2026-12-05). Each case
-# must disagree exactly as written; when one is fixed this test fails, and the
-# entry comes out.
-KNOWN_GAPS = {
-    # G1: the basis rejects a negative beta; the engine rejects zero too (water at 4 C: no rise).
+# The gaps this test found on 2026-12-05, all settled by 2026-12-12 (C6-1.3.0).
+# Each case must now agree, on the result named.
+_TRV = {"psvTag": "TRV-1", "scenariosCovered": ["thermal expansion"]}
+
+
+def _loses_relief() -> dict:
+    """The record's thermal relief, taken away by the change: C6 must run, and block."""
+    c = _probe(5, _l101(), {"reliefBasis": {"psvTag": "TRV-1", "scenariosCovered": ["fire"]}}, relief=True)
+    c["plant"][0]["reliefBasis"] = _TRV
+    return c
+
+
+SETTLED_GAPS = {
+    # G1: the basis rejected only a negative beta, the engine zero too. The basis now says zero as well.
     "G1 zero beta": (_probe(1, _l101(thermalExpansionCoeff=q(0.0, "1/K")), {"canBeBlockedIn": True}),
-                     ("PASS", "rejected")),
+                     "rejected"),
     # G2 (a changed bulk modulus ignored) fixed in C6-1.2.0; vector c6-010.
-    # G3: a change that only adds a relief basis does not trigger C6 in the engine.
-    "G3 relief basis in the change": (_probe(3, _l101(), {"reliefBasis": {"psvTag": "TRV-1", "scenariosCovered": ["thermal expansion"]}}, relief=True),
-                                      ("PASS", "missing")),
-    # G4: the engine's unit system has no degF and rejects it as input.
-    "G4 degF": (_probe(4, _l101(maxTemperature=q(86.0, "degF")), {"canBeBlockedIn": True}), ("BLOCK", "rejected")),
+    # G3: a change to the relief basis alone did not run C6, so one that removed thermal relief was never checked.
+    "G3 relief basis added": (_probe(3, _l101(), {"reliefBasis": _TRV}, relief=True), "PASS"),
+    "G3 relief basis removed": (_loses_relief(), "BLOCK"),
+    # G4: the engine had no degF.
+    "G4 degF": (_probe(4, _l101(maxTemperature=q(86.0, "degF")), {"canBeBlockedIn": True}), "BLOCK"),
 }
 
 
 @needs_node
-def test_known_gaps_are_the_disagreements_recorded():
-    ts_all = engine([c for c, _ in KNOWN_GAPS.values()])
-    for name, (c, (want_py, want_ts)) in KNOWN_GAPS.items():
-        py = verify(c)
+def test_the_gaps_the_verifier_found_stay_closed():
+    ts_all = engine([c for c, _ in SETTLED_GAPS.values()])
+    for name, (c, want) in SETTLED_GAPS.items():
+        try:
+            py = verify(c).status
+        except Rejected:
+            py = "rejected"
         ts = ts_all[c["id"]]
         got_ts = "rejected" if ts.get("rejected") else "missing" if ts.get("missing") else ts["status"]
-        assert (py.status, got_ts) == (want_py, want_ts), (name, py, ts)
+        assert (py, got_ts) == (want, want), (name, py, ts)
 
 
 N_BELOW = 800

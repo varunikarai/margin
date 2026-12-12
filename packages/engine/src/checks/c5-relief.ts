@@ -23,58 +23,23 @@ import {
   type Measured,
   type Status,
   type TextInput,
-  EngineInputError,
   STATUS_SEVERITY,
 } from "../contracts.ts";
 import { C2 } from "./c2-shutoff.ts";
-import { type Quantity, DIM, compare, fmt, q, sameDim, to } from "../units.ts";
+import { type ItemResult, atOrAbove, blockedOutletRelief, toQ } from "./relief.ts";
+import { fmt, q } from "../units.ts";
+
+export { coversBlockedOutlet } from "./relief.ts";
 
 export const C5_ID = "C5";
 export const C5_VERSION = "C5-1.0.1";
 export const C5_FORMULA =
   "p_max ≥ P_design  ⇒  relief basis must list 'blocked outlet: <pump>'  ∧  Q_pump(relieving) ≤ Q_rated(PSV);  P_set ≤ P_design";
 
-/** Same tolerance as C2: within one part in 10^9 of the limit counts as at the limit. */
-const LIMIT_REL_TOL = 1e-9;
-
 const CITATIONS = [
   "API Standard 521, pressure-relieving and depressuring systems (blocked outlet scenario)",
   "ASME BPVC overpressure protection: set pressure not above design pressure (single valve)",
 ];
-
-const toQ = (m: Measured): Quantity => q(m.value, m.unit);
-
-function atOrAbove(value: Quantity, limit: Quantity): boolean {
-  compare(value, limit);
-  return value.si >= limit.si * (1 - LIMIT_REL_TOL);
-}
-
-function above(value: Quantity, limit: Quantity): boolean {
-  compare(value, limit);
-  return value.si > limit.si * (1 + LIMIT_REL_TOL);
-}
-
-/** `blocked outlet: P-101`, with case and all spacing ignored. A bare "blocked outlet" never matches. */
-export function coversBlockedOutlet(scenarios: readonly string[], pumpTag: string): boolean {
-  const want = `blockedoutlet:${pumpTag}`.replace(/\s+/g, "").toLowerCase();
-  return scenarios.some((s) => s.replace(/\s+/g, "").toLowerCase() === want);
-}
-
-interface ItemResult {
-  status: Status;
-  line: string;
-  note?: string;
-  limitHit?: CheckResult["limitHit"];
-}
-
-function flowInput(change: Change, pump: Equipment): { m?: Measured; fromRecord: boolean } {
-  const fresh = change.newSpec["flowAtRelievingPressure"] as Measured | undefined;
-  if (fresh && typeof fresh === "object" && typeof fresh.value === "number" && typeof fresh.unit === "string") {
-    return { m: { ...fresh, source: fresh.source ?? "USER" }, fromRecord: false };
-  }
-  const rec = pump.design["flowAtRelievingPressure"];
-  return rec ? { m: rec, fromRecord: true } : { fromRecord: false };
-}
 
 export const C5: Check = {
   id: C5_ID,
@@ -113,7 +78,6 @@ export const C5: Check = {
     }
     const pMax = q(pOut.value, pOut.unit);
     const est = c2.estimate ? " (estimate)" : "";
-    const changesHydraulics = "impellerDiameter" in change.newSpec || "speed" in change.newSpec || "shutoffHead" in change.newSpec;
 
     const items: ItemResult[] = [];
     const downstream = pump.downstream ?? [];
@@ -140,104 +104,7 @@ export const C5: Check = {
         continue;
       }
       const head = `${tag}: p_max ${fmt(pMax, "barg")}${est} ≥ design ${fmt(pd, "barg")} → blocked outlet from ${pump.tag} is now a credible scenario.`;
-      const basis = eq.reliefBasis;
-      if (!basis || !basis.psvTag) {
-        textInputs[`${tag}.reliefBasis`] = { value: "no relief device on record" };
-        items.push({
-          status: "BLOCK",
-          line: `${head} ${tag} has no relief device on record.`,
-          note: `${tag}: credible overpressure with no relief device. Relief review required.`,
-        });
-        continue;
-      }
-      const psv = plant.find((e) => e.tag === basis.psvTag);
-      const setP = psv?.design["setPressure"];
-      if (!psv || !setP) {
-        items.push({
-          status: "NEEDS_DATA",
-          line: `${head} ${basis.psvTag}: ${psv ? "no set pressure on record" : "not in the plant model"}.`,
-          note: `Add ${basis.psvTag} and its set pressure.`,
-        });
-        continue;
-      }
-      inputs[`${psv.tag}.setPressure`] = setP;
-      if (above(toQ(setP), pd)) {
-        items.push({
-          status: "BLOCK",
-          line: `${head} ${psv.tag} set ${fmt(toQ(setP), "barg")} > design ${fmt(pd, "barg")} → set pressure must not exceed design pressure.`,
-          limitHit: {
-            name: `${tag} design pressure (${psv.tag} set pressure)`,
-            limit: { value: to(pd, "barg"), unit: "barg" },
-            value: { value: to(toQ(setP), "barg"), unit: "barg" },
-          },
-        });
-        continue;
-      }
-      // The scenarios the relief device was sized for, as recorded: listed as
-      // an input, not echoed in the line.
-      textInputs[`${tag}.reliefBasis.scenariosCovered`] = {
-        value: basis.scenariosCovered.length > 0 ? basis.scenariosCovered.join("; ") : "none on record",
-        ref: `relief basis of ${psv.tag}`,
-      };
-      if (!coversBlockedOutlet(basis.scenariosCovered, pump.tag)) {
-        const n = basis.scenariosCovered.length;
-        items.push({
-          status: "BLOCK",
-          line: `${head} ${psv.tag} relief basis (${n} scenario${n === 1 ? "" : "s"} on record) does not list "blocked outlet: ${pump.tag}" → relief basis invalidated.`,
-          note: `${psv.tag} was never checked for blocked outlet from ${pump.tag}. Relief review required before this change.`,
-        });
-        continue;
-      }
-      const cap = psv.design["ratedCapacity"];
-      const flow = flowInput(change, pump);
-      if (!cap || !flow.m) {
-        const missing = [!cap ? `${psv.tag}.ratedCapacity` : "", !flow.m ? `${pump.tag} flow at relieving pressure` : ""].filter(Boolean);
-        items.push({
-          status: "NEEDS_DATA",
-          line: `${head} Scenario covered by ${psv.tag}; missing ${missing.join(" and ")}.`,
-          note: `Add ${missing.join(" and ")} (PSV datasheet, vendor curve) to compare capacity.`,
-        });
-        continue;
-      }
-      inputs[`${psv.tag}.ratedCapacity`] = cap;
-      inputs[`${pump.tag}.flowAtRelievingPressure`] = flow.m;
-      const qCap = toQ(cap);
-      const qFlow = toQ(flow.m);
-      if (!sameDim(qCap.dim, DIM.volumeFlow) || !sameDim(qFlow.dim, DIM.volumeFlow)) {
-        items.push({ status: "NEEDS_DATA", line: `${head} Capacity and flow must both be volumetric flows (e.g. m3/h).` });
-        continue;
-      }
-      // No pump delivers a negative flow and no relief valve has a capacity of
-      // zero or less: a sign slip would read an undersized valve as "OK". Zero
-      // flow is real (shutoff below the relieving pressure) and stays valid.
-      if (qFlow.si < 0) {
-        throw new EngineInputError(`${pump.tag}: flow at relieving pressure cannot be negative (${fmt(qFlow, "m3/h", 2)})`);
-      }
-      if (qCap.si <= 0) {
-        throw new EngineInputError(`${psv.tag}: rated capacity must be positive (${fmt(qCap, "m3/h", 2)})`);
-      }
-      const recordNote =
-        flow.fromRecord && changesHydraulics
-          ? `${pump.tag} flow at relieving pressure is the design-record value; confirm it from the vendor curve for the new impeller or speed.`
-          : undefined;
-      if (above(qFlow, qCap)) {
-        items.push({
-          status: "BLOCK",
-          line: `${head} Q_pump ${fmt(qFlow, "m3/h", 2)} > ${psv.tag} rated ${fmt(qCap, "m3/h", 2)} → relief valve undersized for this scenario.`,
-          limitHit: {
-            name: `${psv.tag} rated capacity`,
-            limit: { value: to(qCap, "m3/h"), unit: "m3/h" },
-            value: { value: to(qFlow, "m3/h"), unit: "m3/h" },
-          },
-          ...(recordNote ? { note: recordNote } : {}),
-        });
-      } else {
-        items.push({
-          status: "PASS",
-          line: `${head} Scenario covered by ${psv.tag}: Q_pump ${fmt(qFlow, "m3/h", 2)} ≤ rated ${fmt(qCap, "m3/h", 2)} → OK.`,
-          ...(recordNote ? { note: recordNote } : {}),
-        });
-      }
+      items.push(blockedOutletRelief({ change, plant, pump, eq, designPressure: pd, head }, inputs, textInputs));
     }
 
     let worst: ItemResult = items[0]!;

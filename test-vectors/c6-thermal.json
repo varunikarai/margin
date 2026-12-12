@@ -839,6 +839,103 @@
           }
         }
       }
+    },
+    {
+      "id": "c6-012",
+      "description": "Same as c6-002 (TRV-101 carries thermal expansion), but the change takes that scenario off the relief basis: C6 runs on the relief left, BLOCK",
+      "plant": [
+        {
+          "tag": "L-101",
+          "kind": "line",
+          "name": "Cooling water line L-101",
+          "design": {
+            "canBeBlockedIn": true,
+            "blockedInPressure": {
+              "value": 3.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            },
+            "blockedInTemperature": {
+              "value": 25,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "maxTemperature": {
+              "value": 30,
+              "unit": "degC",
+              "source": "DATASHEET"
+            },
+            "thermalExpansionCoeff": {
+              "value": 0.000303,
+              "unit": "1/K",
+              "source": "DATASHEET"
+            },
+            "compressibility": {
+              "value": 4.48e-10,
+              "unit": "1/Pa",
+              "source": "DATASHEET"
+            },
+            "designPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "TRV-101",
+            "scenariosCovered": [
+              "Thermal  Expansion"
+            ]
+          }
+        },
+        {
+          "tag": "TRV-101",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 10.0,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-c6-012",
+        "assetTag": "L-101",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "reliefBasis": {
+            "psvTag": "TRV-101",
+            "scenariosCovered": [
+              "fire"
+            ]
+          }
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "BLOCK",
+        "arithmeticContains": "36.817 barg ≥ design 10.000 barg",
+        "outputs": {
+          "pressureRise": {
+            "value": 33.816964285714285,
+            "unit": "bar"
+          },
+          "finalPressure": {
+            "value": 36.816964285714285,
+            "unit": "barg"
+          }
+        }
+      }
     }
   ]
 }

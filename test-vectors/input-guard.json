@@ -1,0 +1,435 @@
+{
+  "check": "UNITS",
+  "formulaVersion": "M-1.0.0",
+  "tolerance": {
+    "relative": 1e-09
+  },
+  "notes": "The ten-times guard (docs/ENGINEERING-BASIS.md#input-guard). expected.fields lists the values it refuses; status is the guard's own part, NEEDS_DATA or none (written PASS), not the whole verdict.",
+  "vectors": [
+    {
+      "id": "m-001",
+      "description": "Density 2.0 kg/m3 (a specific gravity) against 900 kg/m3 on record",
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "plant": [
+        {
+          "tag": "X-1",
+          "kind": "pump",
+          "design": {
+            "densityMax": {
+              "value": 900,
+              "unit": "kg/m3",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-m-001",
+        "assetTag": "X-1",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "densityMax": {
+            "value": 2.0,
+            "unit": "kg/m3",
+            "source": "USER"
+          }
+        }
+      },
+      "expected": {
+        "status": "NEEDS_DATA",
+        "fields": [
+          "densityMax"
+        ]
+      }
+    },
+    {
+      "id": "m-002",
+      "description": "Design pressure 145 barg (10 barg in psi) against 10 barg on record",
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "plant": [
+        {
+          "tag": "X-1",
+          "kind": "line",
+          "design": {
+            "designPressure": {
+              "value": 10,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-m-002",
+        "assetTag": "X-1",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "designPressure": {
+            "value": 145,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "expected": {
+        "status": "NEEDS_DATA",
+        "fields": [
+          "designPressure"
+        ]
+      }
+    },
+    {
+      "id": "m-003",
+      "description": "The same 10 barg restated as 145.04 psig is not a jump",
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "plant": [
+        {
+          "tag": "X-1",
+          "kind": "line",
+          "design": {
+            "designPressure": {
+              "value": 10,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-m-003",
+        "assetTag": "X-1",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "designPressure": {
+            "value": 145.04,
+            "unit": "psig",
+            "source": "USER"
+          }
+        }
+      },
+      "expected": {
+        "status": "PASS",
+        "fields": []
+      }
+    },
+    {
+      "id": "m-004",
+      "description": "Suction 0.15 barg (MPa typed as barg) against 1.5 barg: 2.2 times in absolute terms, ten times as gauge",
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "plant": [
+        {
+          "tag": "X-1",
+          "kind": "pump",
+          "design": {
+            "suctionPressureMax": {
+              "value": 1.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-m-004",
+        "assetTag": "X-1",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "suctionPressureMax": {
+            "value": 0.15,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "expected": {
+        "status": "NEEDS_DATA",
+        "fields": [
+          "suctionPressureMax"
+        ]
+      }
+    },
+    {
+      "id": "m-005",
+      "description": "Alarm 0.9 barg against 9 barg: lower is the safe way for an alarm, so only the absolute comparison applies",
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "plant": [
+        {
+          "tag": "X-1",
+          "kind": "vessel",
+          "design": {
+            "alarmHigh": {
+              "value": 9,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-m-005",
+        "assetTag": "X-1",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "alarmHigh": {
+            "value": 0.9,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "expected": {
+        "status": "PASS",
+        "fields": []
+      }
+    },
+    {
+      "id": "m-006",
+      "description": "Exactly ten times the record counts",
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "plant": [
+        {
+          "tag": "X-1",
+          "kind": "pump",
+          "design": {
+            "shutoffHead": {
+              "value": 95,
+              "unit": "m",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-m-006",
+        "assetTag": "X-1",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "shutoffHead": {
+            "value": 950,
+            "unit": "m",
+            "source": "USER"
+          }
+        }
+      },
+      "expected": {
+        "status": "NEEDS_DATA",
+        "fields": [
+          "shutoffHead"
+        ]
+      }
+    },
+    {
+      "id": "m-007",
+      "description": "9.9 times the record does not",
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "plant": [
+        {
+          "tag": "X-1",
+          "kind": "pump",
+          "design": {
+            "shutoffHead": {
+              "value": 95,
+              "unit": "m",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-m-007",
+        "assetTag": "X-1",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "shutoffHead": {
+            "value": 940.5,
+            "unit": "m",
+            "source": "USER"
+          }
+        }
+      },
+      "expected": {
+        "status": "PASS",
+        "fields": []
+      }
+    },
+    {
+      "id": "m-008",
+      "description": "45 °C against 4 °C is 1.15 times in kelvin, not eleven",
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "plant": [
+        {
+          "tag": "X-1",
+          "kind": "line",
+          "design": {
+            "maxTemperature": {
+              "value": 4,
+              "unit": "degC",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-m-008",
+        "assetTag": "X-1",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "maxTemperature": {
+            "value": 45,
+            "unit": "degC",
+            "source": "USER"
+          }
+        }
+      },
+      "expected": {
+        "status": "PASS",
+        "fields": []
+      }
+    },
+    {
+      "id": "m-009",
+      "description": "No value on record: nothing to compare with, left to C1",
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "plant": [
+        {
+          "tag": "X-1",
+          "kind": "vessel",
+          "design": {}
+        }
+      ],
+      "change": {
+        "id": "CHG-m-009",
+        "assetTag": "X-1",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "designPressure": {
+            "value": 145,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "expected": {
+        "status": "PASS",
+        "fields": []
+      }
+    },
+    {
+      "id": "m-010",
+      "description": "A proposed setpoint is read too: trip 130 barg against 9.5 barg",
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "plant": [
+        {
+          "tag": "X-1",
+          "kind": "vessel",
+          "design": {
+            "tripHighHigh": {
+              "value": 9.5,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-m-010",
+        "assetTag": "X-1",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {},
+        "proposedSetpoints": {
+          "tripHighHigh": {
+            "value": 130,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "expected": {
+        "status": "NEEDS_DATA",
+        "fields": [
+          "tripHighHigh"
+        ]
+      }
+    }
+  ]
+}

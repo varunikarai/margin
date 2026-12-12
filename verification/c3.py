@@ -1,6 +1,6 @@
 """Independent verifier for check C3: setpoint ordering.
 
-Written from docs/ENGINEERING-BASIS.md (C3-1.1.0) and the shared vectors only,
+Written from docs/ENGINEERING-BASIS.md (C3-1.3.0) and the shared vectors only,
 without reading the TypeScript check.
 
 Five values protect an item as pressure rises, and every pair on record must
@@ -21,6 +21,7 @@ being changed. A set pressure proposed on the item, or an item value proposed
 on a PSV, is never compared (C3-1.1.0).
 
     the change sets none of the five values            -> does not apply (None)
+    one of the five set on a transmitter or a pump      -> NEEDS_DATA (compared with nothing)
     a PSV change that no item's relief basis names      -> NEEDS_DATA
     any pair out of order                               -> BLOCK (every broken pair listed)
     design pressure missing, or the named PSV has no
@@ -37,17 +38,13 @@ Where the basis is silent the choice is written here and the differential
 test reports any disagreement:
 - A change "sets" a value when the key is in `newSpec` or `proposedSetpoints`.
   When both carry it, `proposedSetpoints` wins.
-- Any item kind other than a PSV can be the protected item (a line with a
-  thermal relief valve, say), not only vessels and exchangers: the basis says
-  "every item whose relief basis names that PSV", and applies the check to any
-  change that sets one of the five values. The engine agrees for lines but
-  does not run C3 on a pump or transmitter (gap G1 below).
+- A vessel, an exchanger or a line can be the protected item (a line with a
+  thermal relief valve, say).
 
-Open gaps, for the C3 author (pinned in test_c3_differential.py):
+Gaps this verifier found, both settled by the C3 author:
 - G1: a change to a transmitter or pump that sets one of the five values
-  (PT-201's alarm moved above V-201's trip, say) is "does not apply" in the
-  engine; the basis's applicability row decides by the values set, not by
-  kind, and the wrong-item rule names only vessel and PSV. Here it applies.
+  (PT-201's alarm moved above V-201's trip, say) did not run C3 in the
+  engine; C3-1.3.0 makes it NEEDS_DATA on both sides.
 - G2: a proposed pressure below absolute zero (operating max -3 barg) was
   accepted by the engine and could PASS; fixed in C3-1.2.0, both reject it.
 - A relief basis naming a PSV that is not in the plant is the same as a named
@@ -69,7 +66,7 @@ from typing import Any
 
 from quantities import P_ATM, dimension, to_si
 
-FORMULA_VERSION = "C3-1.2.0"
+FORMULA_VERSION = "C3-1.3.0"
 EQUAL_REL = 1e-9
 SIMMER_FRACTION = 0.90
 SEVERITY = {"PASS": 0, "NEEDS_MOC": 1, "NEEDS_DATA": 2, "BLOCK": 3}
@@ -84,6 +81,7 @@ LABEL = {
     "setPressure": "relief set",
     "designPressure": "design",
 }
+PROTECTED_KINDS = ("vessel", "exchanger", "line")
 _PRESSURE_DIM = dimension("Pa")
 # Absolute pressure spellings pint does not know (the engine accepts psia).
 _UNITS = {"psia": "psi"}
@@ -258,13 +256,18 @@ def verify(vector: dict[str, Any]) -> C3Result | None:
     for k in misplaced:
         _pressure(props[k], f"{change['assetTag']}.{k} (proposed)")
 
+    lines: list[str] = []
+    if not is_psv and asset.get("kind") not in (None, *PROTECTED_KINDS):
+        for k in placed:
+            lines.append(f"{LABEL[k]} proposed on {asset['tag']}, a {asset['kind']}: not compared with any other layer")
+        return C3Result("NEEDS_DATA", (), tuple(props), tuple(lines))
     if is_psv:
         protected = [e for e in vector["plant"] if (e.get("reliefBasis") or {}).get("psvTag") == asset["tag"]]
         items = tuple(check_item(plant, e, {}, placed.get("setPressure")) for e in protected)
     else:
         items = (check_item(plant, asset, placed, None),)
 
-    lines = [p.phrase() for i in items for p in i.broken]
+    lines += [p.phrase() for i in items for p in i.broken]
     for k in misplaced:
         where = "its relief valve" if not is_psv else "the item it protects"
         lines.append(f"{LABEL[k]} proposed on {asset['tag']}: not compared (it belongs on {where})")

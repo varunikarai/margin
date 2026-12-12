@@ -81,6 +81,7 @@ const UNITS: Record<string, UnitDef> = {
   // temperature
   K: { dim: DIM.temperature, factor: 1, offset: 0 },
   degC: { dim: DIM.temperature, factor: 1, offset: 273.15 },
+  degF: { dim: DIM.temperature, factor: 5 / 9, offset: (459.67 * 5) / 9 },
   // material properties
   "1/K": { dim: DIM.perKelvin, factor: 1, offset: 0 },
   "1/Pa": { dim: DIM.perPascal, factor: 1, offset: 0 },
