@@ -124,10 +124,10 @@
     "CON-10": {
       "checks": {
         "C1": "NEEDS_MOC",
-        "C2": "NEEDS_MOC",
-        "C5": "PASS"
+        "C2": "NEEDS_DATA",
+        "C5": "NEEDS_DATA"
       },
-      "overall": "NEEDS_MOC"
+      "overall": "NEEDS_DATA"
     },
     "CON-11": {
       "checks": {

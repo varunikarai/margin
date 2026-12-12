@@ -36,13 +36,15 @@ export interface World {
   outage?: number;
   /** When set, writes to app properties (the verdict history) fail with this status. */
   historyWriteFails?: number;
+  /** Statuses in Jira's Done category: the open-items search leaves them out. */
+  doneStatuses: Set<string>;
 }
 
 export function demoPlant(): Equipment[] {
   return structuredClone((plantJson as unknown as { items: Equipment[] }).items);
 }
 
-export const world: World = { issues: new Map(), appProps: new Map(), kvs: new Map(), plant: demoPlant(), requests: [] };
+export const world: World = { issues: new Map(), appProps: new Map(), kvs: new Map(), plant: demoPlant(), requests: [], doneStatuses: new Set(["Closed", "Rejected"]) };
 
 export function resetWorld(): void {
   world.issues = new Map();
@@ -50,6 +52,7 @@ export function resetWorld(): void {
   world.kvs = new Map();
   world.plant = demoPlant();
   world.requests = [];
+  world.doneStatuses = new Set(["Closed", "Rejected"]);
   delete world.outage;
   delete world.historyWriteFails;
 }
@@ -98,7 +101,7 @@ export async function requestJira(path: string, init: { method?: string; body?: 
     const q = new URLSearchParams(path.slice(path.indexOf("?")));
     const project = /project = "([A-Z]+)"/.exec(q.get("jql") ?? "")?.[1];
     const name = q.get("properties") ?? "";
-    const issues = [...world.issues].filter(([key, i]) => key.startsWith(`${project}-`) && i.status !== "Closed").map(([key, i]) => ({
+    const issues = [...world.issues].filter(([key, i]) => key.startsWith(`${project}-`) && !world.doneStatuses.has(i.status ?? "Draft")).map(([key, i]) => ({
       key,
       fields: { summary: i.summary ?? "", status: { name: i.status ?? "Draft", statusCategory: { key: i.status && i.status !== "Draft" ? "indeterminate" : "new" } } },
       properties: name in i.properties ? { [name]: i.properties[name] } : {},
@@ -121,7 +124,12 @@ export async function requestJira(path: string, init: { method?: string; body?: 
     if (parts.length === 6) {
       return respond(200, {
         key: parts[5],
-        fields: { summary: issue.summary, description: issue.description, comment: { comments: (issue.comments ?? []).map((body) => ({ body })) } },
+        fields: {
+          summary: issue.summary,
+          description: issue.description,
+          status: { name: issue.status ?? "Draft" },
+          comment: { comments: (issue.comments ?? []).map((body) => ({ body })) },
+        },
       });
     }
     if (parts[6] === "comment") return respond(200, { comments: (issue.comments ?? []).map((body) => ({ body })) });
@@ -136,6 +144,10 @@ export async function requestJira(path: string, init: { method?: string; body?: 
       // Jira hands the value back as the JSON text it was given.
       world.appProps.set(key, init.body ?? "null");
       return respond(200);
+    }
+    if (method === "DELETE") {
+      if (!world.appProps.delete(key)) return respond(404);
+      return respond(204);
     }
     if (!world.appProps.has(key)) return respond(404);
     return respond(200, { key, value: world.appProps.get(key) });

@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
 // not read" paths and printed `No "JiraError" export is defined on the mock`.
 // No other change is approved on the project; test/together.test.ts covers the ones that are.
 vi.mock("../backend/approved.ts", () => ({ approvedChanges: vi.fn(async () => []) }));
+vi.mock("../backend/ledger.ts", () => ({ markPending: vi.fn(async () => {}), markApproved: vi.fn(async () => {}), clearPending: vi.fn(async () => {}), markClosed: vi.fn(async () => {}), ledgerChanges: vi.fn(async () => []) }));
 vi.mock("../backend/jira.ts", () => ({
   JiraError: h.JiraError,
   readChangeProperty: vi.fn(),

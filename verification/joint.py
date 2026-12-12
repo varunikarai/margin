@@ -1,5 +1,5 @@
 """Independent mirror of B7: the joint evaluation of the open changes on one
-pressure path (docs/ENGINEERING-BASIS.md#b7, J-1.1.0).
+pressure path (docs/ENGINEERING-BASIS.md#b7, J-1.2.0).
 
 Written from the basis section and the shared vectors, with the single-change
 verdicts taken from the independent verifiers (c2.py, c3.py, c5.py, c6.py),
@@ -40,7 +40,7 @@ import c3
 import c5
 import c6
 
-FORMULA_VERSION = "J-1.1.0"
+FORMULA_VERSION = "J-1.2.0"
 SEVERITY = {"PASS": 0, "NEEDS_MOC": 1, "NEEDS_DATA": 2, "BLOCK": 3}
 # Basis, B7 rule 3: no limit depends on these.
 ADMINISTRATIVE = {"supplier", "purchaseOrder", "workOrder", "requestedBy", "notes", "label"}
@@ -199,8 +199,21 @@ def verify(vector: dict[str, Any]) -> JointResult:
                 laid.append(e)
                 continue
             design = dict(e.get("design") or {})
-            design.update({k: v for k, v in other["newSpec"].items() if _quantity(v)})
-            laid.append({**e, "design": design})
+            item = {**e, "design": design}
+            for k, v in other["newSpec"].items():
+                # J-1.2.0: numbers, a relief basis (or its removal), routing and true/false facts.
+                if _quantity(v) or isinstance(v, bool):
+                    design[k] = v
+                elif k == "reliefBasis":
+                    if v is None:
+                        item.pop("reliefBasis", None)
+                    elif isinstance(v, dict) and isinstance(v.get("psvTag"), str) and isinstance(v.get("scenariosCovered"), list):
+                        item["reliefBasis"] = v
+                    else:
+                        raise Rejected(f"{e['tag']}: reliefBasis must be a relief valve tag and a list of scenarios")
+                elif k == "downstream" and isinstance(v, list):
+                    item["downstream"] = v
+            laid.append(item)
         for check in ("C2", "C3", "C5", "C6"):
             r = _run(check, ch, laid, config)
             if r is None:

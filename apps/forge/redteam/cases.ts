@@ -382,6 +382,27 @@ add("compounding", "the approved change edited to a harmless one afterwards, to 
 add("compounding", "the approved change deleted from its work item afterwards", () =>
   secondRefused(IMPELLER, SUCTION, () => void delete world.issues.get("MOC-4")!.properties["margin.change"]),
 );
+add("compounding", "the first, temporary and implemented, sent back to Technical review by Extend", () =>
+  secondRefused({ ...IMPELLER, type: "temporary", expiry: "2099-06-30" }, SUCTION, () => setStatus("MOC-4", "Technical review")),
+);
+add("compounding", "the site spells the status APPROVED, and the first was approved before the ledger existed", () =>
+  secondRefused(IMPELLER, SUCTION, () => {
+    setStatus("MOC-4", "APPROVED");
+    world.appProps.delete("margin.inforce.MOC-4");
+  }),
+);
+add("compounding", "the site's Approved status sits in the Done category, so the open-items search leaves it out", () =>
+  secondRefused(IMPELLER, SUCTION, () => world.doneStatuses.add("Approved")),
+);
+add("compounding", "the first closed as permanent before the register is imported again", () =>
+  secondRefused(IMPELLER, SUCTION, () => setStatus("MOC-4", "Closed")),
+);
+add("compounding", "both approved at the same moment: they cannot both go through", async () => {
+  putIssue("MOC-4", IMPELLER);
+  putIssue("MOC-8", SUCTION);
+  const [a, b] = await Promise.all([approve("MOC-4"), approve("MOC-8")]);
+  return !(a && b);
+});
 add("compounding", "check_change on the second by key says it is not allowed either", async () => {
   putIssue("MOC-4", IMPELLER);
   putIssue("MOC-8", SUCTION);

@@ -17,6 +17,7 @@
 import { checkIssueAndRecord } from "./check.ts";
 import { approvalState } from "./core/history.ts";
 import { closeGate } from "./core/mocWorkflow.ts";
+import { markClosed } from "./ledger.ts";
 import { listRecords } from "./store.ts";
 import { type ValidatorEvent, type InvocationContext, type ValidatorResult, transitioner } from "./validator.ts";
 
@@ -45,6 +46,10 @@ export async function run(event: ValidatorEvent, context?: InvocationContext): P
         errorMessage: `Margin: the close check could not be stored in the history (${recordError}). The close is refused until it can be recorded; try again.`,
       };
     }
+    // A temporary change leaves the changes in force; a permanent one stays until
+    // the register shows it. If this write fails the entry keeps counting, which
+    // only refuses more, so the close is not held up for it.
+    await markClosed(key).catch((err) => console.error(`ledger ${key}: could not mark it closed: ${err instanceof Error ? err.message : String(err)}`));
     return { result: true };
   } catch (err) {
     console.error(`close-validator ${key}: check failed: ${err instanceof Error ? err.stack : String(err)}`);

@@ -25,7 +25,7 @@ vi.mock("@forge/kvs", async () => {
 });
 vi.mock("../backend/plantSource.ts", async () => {
   const { world } = await import("./world.ts");
-  return { getPlant: async () => world.plant };
+  return { getPlant: async () => world.plant, registerState: async () => undefined };
 });
 
 import { CASES } from "./cases.ts";

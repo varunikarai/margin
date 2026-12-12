@@ -264,12 +264,14 @@ this shows what the engine decides on a realistic mix, not a real-world rate.
 Every change and its verdict: [docs/MEASURED.md](docs/MEASURED.md). CI reruns
 it and fails if this page or that sentence drifts.
 
-Benchmark, 42 pre-registered cases (7 from public incident reports): false approvals 16 of 17 for a status-only gate, 14 for a checklist gate, 1 for Margin; Margin refused 0 of 17 safe changes.
+Benchmark, 42 pre-registered cases (7 from public incident reports): false approvals 16 of 17 for a status-only gate, 14 for a checklist gate, 1 for Margin; Margin refused 1 of 17 safe changes.
 The expected verdicts were set by the process-safety owner and committed before
-any gate existed. Margin first refused one safe change too (CON-10, a pump
-whose relief valve is sized for it); C2-1.3.0 was written after seeing that
-miss, so 0 of 17 is no longer a blind result. The expected verdicts have not
-changed. Margin's remaining miss (a temporary trailer inside its approved
+any gate existed. The one safe change Margin refuses is CON-10, a larger
+impeller on a pump whose relief valve is sized for the old one: the expected
+answer is review, Margin asks for the new impeller's flow first, because the
+flow on record is the old curve's and a larger impeller only adds to it
+(C5-1.1.0). C2-1.3.0 was written after seeing that case. The expected verdicts
+have not changed. Margin's remaining miss (a temporary trailer inside its approved
 period) is in [benchmark/RESULTS.md](benchmark/RESULTS.md).
 
 ## How to check every number
@@ -284,8 +286,8 @@ gives it again from a clone (after `npm ci` at the root).
 | Six checks, four verdicts | count | `ls packages/engine/src/checks`; the four statuses in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Seven demo changes and their verdicts | measured by test | `cd apps/forge && npx vitest run test/demo.test.ts` |
 | 40 requests: 16 refused (9 BLOCK, 7 NEEDS_DATA), 16 to MOC review, 8 pass | measured on invented data, not a real-world rate | `node --experimental-strip-types --no-warnings demo-plant/measure.ts --check` (fails if [docs/MEASURED.md](docs/MEASURED.md) or the sentence under "Measured" drifts) |
-| Benchmark: false approvals 16 / 14 / 1 of 17 (status-only, checklist, Margin); Margin 0 false refusals of 17 safe (1 before C2-1.3.0) | measured on 42 pre-registered cases, 35 constructed and 7 rebuilt from public reports with assumed values marked; not a real-world rate | `npm run benchmark -- --check` (fails if [benchmark/RESULTS.md](benchmark/RESULTS.md) drifts); every case and miss is listed there |
-| Red team: 105 attacks across 7 categories, 0 got past (2 before the input guard) | measured on an in-memory site against the real validators and tools | `npm run redteam` (fails if the line in [docs/MEASURED.md](docs/MEASURED.md#red-team) drifts) |
+| Benchmark: false approvals 16 / 14 / 1 of 17 (status-only, checklist, Margin); Margin 1 false refusal of 17 safe (CON-10: it asks for the new impeller's flow) | measured on 42 pre-registered cases, 35 constructed and 7 rebuilt from public reports with assumed values marked; not a real-world rate | `npm run benchmark -- --check` (fails if [benchmark/RESULTS.md](benchmark/RESULTS.md) drifts); every case and miss is listed there |
+| Red team: 117 attacks across 8 categories, 0 got past (2 before the input guard, 4 before the in-force ledger) | measured on an in-memory site against the real validators and tools | `npm run redteam` (fails if the line in [docs/MEASURED.md](docs/MEASURED.md#red-team) drifts) |
 | Test counts (engine, Forge app, Python verifiers) | measured | `npm test` prints the engine and Forge app counts; `pytest -q verification` the Python count. CI runs all three on every PR |
 | Shared vectors and differential agreement | measured | `pytest -q verification` (the `*_vectors` and `*_differential` tests; the differentials need Node and `npm ci`); vectors per file in [test-vectors/](test-vectors/) |
 | Newest 200 work items (plant explorer, daily clock) | a limit in the code | `MAX_ITEMS` in `apps/forge/backend/project.ts` |

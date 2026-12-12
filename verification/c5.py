@@ -55,7 +55,7 @@ import relief
 from quantities import P_ATM, si
 from relief import ItemResult, at_or_above, blocked_outlet_relief, covers_blocked_outlet  # noqa: F401 (the tests read it here)
 
-FORMULA_VERSION = "C5-1.0.1"
+FORMULA_VERSION = "C5-1.1.0"
 SEVERITY = {"PASS": 0, "NEEDS_MOC": 1, "NEEDS_DATA": 2, "BLOCK": 3}
 
 
@@ -71,7 +71,7 @@ class C5Result:
     items: tuple[ItemResult, ...]
 
 
-def _item(plant: dict, tag: str, pump_tag: str, p_abs: float | None, flow: dict | None) -> ItemResult:
+def _item(plant: dict, tag: str, pump_tag: str, p_abs: float | None, flow: dict | None, lower_bound: bool = False) -> ItemResult:
     item = plant.get(tag)
     dp = (item or {}).get("design", {}).get("designPressure")
     if dp is None or p_abs is None:
@@ -80,7 +80,7 @@ def _item(plant: dict, tag: str, pump_tag: str, p_abs: float | None, flow: dict 
     if not at_or_above(p_abs, d_abs):
         return ItemResult(tag, "PASS", "protection by design holds")
     try:
-        return blocked_outlet_relief(plant, item, pump_tag, d_abs, flow)
+        return blocked_outlet_relief(plant, item, pump_tag, d_abs, flow, lower_bound)
     except relief.Rejected as err:
         raise Rejected(str(err)) from err
 
@@ -94,8 +94,8 @@ def verify(vector: dict[str, Any]) -> C5Result:
     change = vector["change"]
     pump = plant[change["assetTag"]]
     p_abs = None if r2.shutoff_pressure_barg is None else r2.shutoff_pressure_barg * 1e5 + P_ATM
-    flow = (change.get("newSpec") or {}).get("flowAtRelievingPressure") or pump.get("design", {}).get("flowAtRelievingPressure")
-    items = tuple(_item(plant, t, pump["tag"], p_abs, flow) for t in pump.get("downstream", []))
+    flow, lower_bound = relief.pump_flow(change.get("newSpec") or {}, pump.get("design", {}))
+    items = tuple(_item(plant, t, pump["tag"], p_abs, flow, lower_bound) for t in pump.get("downstream", []))
     if not items:
         return C5Result("NEEDS_DATA", r2.estimate, r2.shutoff_pressure_barg, items)
     status = max((i.status for i in items), key=SEVERITY.__getitem__)

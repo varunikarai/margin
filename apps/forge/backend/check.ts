@@ -14,6 +14,7 @@ import { type ApprovedChange, type Together, withApproved } from "./core/togethe
 import { type Assessment, inputProblem } from "./core/verdict.ts";
 import { type Actor, readChangeProperty } from "./jira.ts";
 import { getPlant } from "./plantSource.ts";
+import { clearPending, markPending } from "./ledger.ts";
 import { historyForIndex, indexVerdict } from "./search.ts";
 import { saveRecord } from "./store.ts";
 
@@ -79,7 +80,15 @@ export async function together(issueKey: string, own: Assessment, raw: unknown, 
 export async function checkAndRecordRaw(issueKey: string, raw: unknown, ctx: RunContext, plant?: Equipment[]): Promise<Recorded> {
   plant ??= await getPlant();
   const own = assessRaw(issueKey, raw, plant);
-  const { assessment, counted } = ctx.alone ? { assessment: own, counted: [] } : await together(issueKey, own, raw, plant, ctx.approved, ctx.surface === "validator");
+  // The Approve gate puts this change in the ledger as pending before it reads
+  // the others, so an approval running at the same moment counts it, and this
+  // one counts that. A refusal takes the pending entry out again.
+  const gate = ctx.surface === "validator" && !ctx.alone;
+  if (gate && own.allowed) await markPending(issueKey, raw);
+  const { assessment, counted } = ctx.alone ? { assessment: own, counted: [] } : await together(issueKey, own, raw, plant, ctx.approved, gate);
+  if (gate && own.allowed && !assessment.allowed) {
+    await clearPending(issueKey).catch((err) => console.error(`ledger ${issueKey}: could not clear the pending entry: ${err instanceof Error ? err.message : String(err)}`));
+  }
   const record = buildRecord({ id: ctx.id, issueKey, raw, plant, assessment, together: counted, surface: ctx.surface, actor: ctx.who, transition: ctx.transition });
   // The history read for the approval state runs beside the write.
   const history = historyForIndex(issueKey, ctx.records);

@@ -16,7 +16,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | [C5 Relief basis](#c5) | written, engine done (C5-1.0.1) except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..014; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.3.0), vectors c6-001..012; verifier written and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [Input guard](#input-guard) (values ten times off the record, on every change) | written (M-1.0.0, 2026-12-12), engine done, vectors m-001..010; verifier written and agrees; not signed off | Varunika | Aeshvarya |
-| [B7 Compounding](#b7) (a wrapper over C2, C3, C5, C6) | written (J-1.1.0, 2026-12-12), engine done, vectors j-001..010; mirror written and agrees; runs on Approve; not signed off | Varunika | Aeshvarya |
+| [B7 Compounding](#b7) (a wrapper over C2, C3, C5, C6) | written (J-1.2.0, 2026-12-12), engine done, vectors j-001..010; mirror written and agrees; runs on Approve; not signed off | Varunika | Aeshvarya |
 
 <a id="coverage"></a>
 ### What the checks cover, and what they do not
@@ -43,9 +43,16 @@ checked; **partial** says what is left out):
 <a id="c2"></a>
 ## C2: Pump shutoff pressure vs downstream design pressure
 
-**Version:** C2-1.3.0 (relief rule awaiting both sign-offs)
+**Version:** C2-1.3.1 (relief rule awaiting both sign-offs)
 
-**Changes:** C2-1.3.0 (2026-12-12): an item pushed to or past its design
+**Changes:** C2-1.3.1 (2026-12-12): relief is credited only on a pump flow
+that holds for the changed pump. When the change raises the pump curve (a
+larger impeller, a higher speed or a higher vendor shutoff head) and gives no
+new flow at relieving pressure, the flow on record is a lower bound: NEEDS_DATA,
+or BLOCK if even it exceeds the valve's capacity. Before, the record flow was
+used with a note, so a valve sized for the old impeller could be credited for
+the new one. CON-10 is refused again for that reason.
+C2-1.3.0 (2026-12-12): an item pushed to or past its design
 pressure is no longer a BLOCK when the relief valve on record carries this
 pump's blocked outlet in full ([below](#c2-relief)). It becomes NEEDS_MOC, or
 NEEDS_DATA while p_max is not firm. Before, C2 blocked a change that C5 passed
@@ -205,9 +212,13 @@ at or below the item's design pressure, the basis lists `blocked outlet:
 pressure. Anything missing or short of that leaves the BLOCK. The engine has
 one copy of the rule, and C2 and C5 both call it. Two limits of it, stated so
 the reviewer sees them:
-- The flow may be the design-record value, taken with the old impeller. A
-  larger impeller delivers more. C2 and C5 then both note that the flow has to
-  be confirmed from the vendor curve for the new impeller or speed.
+- The pump's flow at relieving pressure must hold for the changed pump
+  (C2-1.3.1, C5-1.1.0). The change's own value is used when it gives one.
+  Otherwise the value on record is an upper bound only while the change does
+  not raise the pump curve (a trim, a lower speed). A larger impeller, a
+  higher speed or a higher vendor head delivers more at the same pressure, so
+  the record is then a lower bound: it can show the valve undersized (BLOCK),
+  never large enough (NEEDS_DATA until the vendor curve's flow is given).
 - Margin compares capacities. It does not size the valve, or check its inlet
   losses and back pressure. So the result is a review, never a PASS.
 
@@ -659,9 +670,16 @@ outside source. OSHA 3918 pages are its printed page numbers.
 <a id="c5"></a>
 ## C5: Relief basis
 
-**Version:** C5-1.0.1 (draft, awaiting verifier sign-off)
+**Version:** C5-1.1.0 (draft, awaiting verifier sign-off)
 
-**Changes:** C5-1.0.1 (2026-12-08): a negative pump flow at relieving
+**Changes:** C5-1.1.0 (2026-12-12): the pump flow on record counts only as a
+bound. While the change does not raise the pump curve it is an upper bound and
+is compared as before; when the change raises it (larger impeller, higher
+speed, higher vendor shutoff head) and gives no new flow, it is a lower bound:
+BLOCK if it already exceeds the rated capacity, NEEDS_DATA otherwise. Before,
+the record value was used with a note, so an undersized valve could pass
+(found in review: record 38 m³/h, valve 40 m³/h, impeller 240 → 270 mm passed).
+C5-1.0.1 (2026-12-08): a negative pump flow at relieving
 pressure, or a PSV rated capacity of zero or less, is refused as input where
 C5 compares the two, as C2 and C6 refuse a value below absolute zero (PR 77).
 Before, a flow of −250 m³/h read as within a 200 m³/h valve, so a sign slip
@@ -721,6 +739,7 @@ sized for one pump's blocked outlet says nothing about a different pump.
 | Scenario covered, but the rated capacity or the pump flow at relieving pressure is missing | **NEEDS_DATA** |
 | Scenario covered, and the pump flow at relieving pressure is negative or the rated capacity is zero or less | **Refused as input** (NEEDS_DATA on that input for the whole verdict): no pump or valve has such a value. Zero flow is valid |
 | Scenario covered and pump flow at relieving pressure > PSV rated capacity | **BLOCK**: relief valve undersized for this scenario |
+| Scenario covered, the change raises the pump curve, gives no new flow, and the flow on record ≤ rated capacity | **NEEDS_DATA**: the record flow is the old curve's, a lower bound; give the flow at relieving pressure for the new impeller or speed |
 | Scenario covered and capacity sufficient | **PASS** |
 | Missing design pressure or missing C2 result | **NEEDS_DATA** |
 
@@ -736,10 +755,11 @@ their calculation.
 |---|---|
 | P-101 impeller 240 → 260 mm; E-101 design 10.0 barg; PSV-101 set 10.0 barg covers fire and tube rupture only | BLOCK: shutoff 10.80 barg (estimate) ≥ 10.0 barg; blocked outlet from P-101 not in the relief basis |
 | P-102 same swap; E-102 design 16.0 barg | PASS: shutoff 10.80 barg < 16.0 barg, protection by design holds |
-| P-101 swap, but the basis lists `blocked outlet: P-101`, PSV rated 30 m³/h, pump flow at relieving pressure 22 m³/h | PASS |
-| Same, but pump flow 36 m³/h | BLOCK: undersized for this scenario |
+| P-101 swap, but the basis lists `blocked outlet: P-101`, PSV rated 30 m³/h, pump flow at relieving pressure 22 m³/h for the 260 mm impeller, given in the change | PASS |
+| Same, but the 22 m³/h is the record's (240 mm impeller) | NEEDS_DATA: a lower bound under the larger impeller |
+| Same, but pump flow 36 m³/h (on record) | BLOCK: undersized even before the larger impeller |
 | Same, but no rated capacity on record | NEEDS_DATA |
-| P-201A impeller 330 mm, vendor shutoff head 230 m: p_max 22.31 barg ≥ E-201 design 20.0 barg; PSV-202 rated 200 m³/h covers `blocked outlet: P-201A`; flow 180 m³/h on record (c5-010) | PASS |
+| P-201A impeller 330 mm, vendor shutoff head 230 m: p_max 22.31 barg ≥ E-201 design 20.0 barg; PSV-202 rated 200 m³/h covers `blocked outlet: P-201A`; flow 180 m³/h on record (c5-010) | NEEDS_DATA: the record flow is the old impeller's |
 | Same, flow 250 m³/h in the change (c5-011) | BLOCK: undersized |
 | Same, flow 0 m³/h in the change (c5-012) | PASS |
 | Same, flow −250 m³/h in the change (c5-013) | Refused as input |
@@ -995,7 +1015,11 @@ lists the same jumps before it saves and leaves the decision to the person.
 <a id="b7"></a>
 ## B7: Compounding (joint evaluation of open changes)
 
-**Version:** J-1.1.0 (2026-12-12; J-1.0.0 was 2026-12-11). Written and implemented in one Claude
+**Version:** J-1.2.0 (2026-12-12; J-1.1.0 the same day, J-1.0.0 2026-12-11). J-1.2.0 lays over
+another asset not only its numbers but also a relief basis its change rewrites or
+removes, its routing (`downstream`) and true/false facts such as `canBeBlockedIn`;
+before, C2 could credit a relief valve whose basis an approved change had removed.
+Written and implemented in one Claude
 session with the engine (`packages/engine/src/joint.ts`) and the mirror
 (`verification/joint.py`); **not signed off** by either author yet.
 
@@ -1074,7 +1098,18 @@ one change on its own record and has no limit two changes can share.
 
 ### At Approve
 A change its own checks allow is checked again with the project's other changes
-in *Approved* or *Implemented (PSSR)* (`apps/forge/backend/core/together.ts`).
+in force (`apps/forge/backend/core/together.ts`), as the app's in-force ledger
+holds them (`apps/forge/backend/core/ledger.ts`). The ledger is an app property
+per work item that only the app writes: the gate writes it *pending* before it
+reads the others, *approved* when it lets the change through (an approval whose
+entry cannot be written is refused), and Close marks it *closed*. So it counts
+a change being approved at this same moment, an approved or implemented one, a
+temporary one extended back into review with its hardware in, and a permanent
+one closed before the register is imported again to show it. An entry stops
+counting when its work item is rejected or deleted, a closed temporary change
+leaves at once, and a pending entry left by a gate run that never finished is
+ignored after five minutes. Changes approved before the ledger existed still
+count by status, *Approved* or *Implemented (PSSR)* matched without case.
 Approve refuses it when the joint verdict is BLOCK or
 NEEDS_DATA, as it does for the change's own verdict, and shows the joint
 arithmetic: the open changes, the combined state of each asset, any value laid
@@ -1094,11 +1129,16 @@ replay reproduces the refusal. Close does not run it.
 - It does not compute "the others already block without this one": if the
   approved changes alone already exceed a limit, the candidate is refused with
   them, and the runs show it.
-- It does not see two approvals made within the moment Jira's search index
-  takes to catch up; the next check on either item does.
-- It does not count a change still in review, or one approved on a workflow
-  without the *Approved* and *Implemented (PSSR)* statuses (there approval is
-  the transition into Done, and a done change belongs in the register).
+- It does not count a change still in review that was never approved. A
+  change returned to draft after approval still counts (its hardware may be
+  in) until it is closed, rejected or deleted.
+- On a workflow without the MOC statuses, approval is the transition into
+  Done: the ledger then counts the change until a Close the app validates,
+  which such a workflow does not have, so it keeps counting until it is
+  rejected or deleted. That refuses more, never less.
+- Two approvals at the same moment that together exceed a limit are both
+  refused (each sees the other pending); approve one again and it goes
+  through.
 
 ### Reference cases (test vectors j-001..010, `test-vectors/b7-joint.json`)
 P-101 (1.5 barg suction, 850 kg/m³, H₀ 95 m at 240 mm) feeds E-101 (design

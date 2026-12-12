@@ -27,7 +27,10 @@ as reported in Chemical Processing, 2018). It never changes the verdict.
 Relief (C2-1.3.0): an item at or above its design pressure is a BLOCK unless
 the relief valve on record carries a blocked outlet from this pump in full
 (relief.py). Then it is NEEDS_MOC, or NEEDS_DATA while p_max rests on an
-estimate or an unconfirmed vendor head.
+estimate or an unconfirmed vendor head. C2-1.3.1: when the change raises the
+pump curve and gives no new flow, the flow on record is only a lower bound, so
+relief cannot be shown to carry it: NEEDS_DATA, or BLOCK if even the record
+flow is above the valve's capacity.
 """
 
 from __future__ import annotations
@@ -38,7 +41,7 @@ from typing import Any
 import relief
 from quantities import P_ATM, from_si, si
 
-FORMULA_VERSION = "C2-1.3.0"
+FORMULA_VERSION = "C2-1.3.1"
 AT_LIMIT_REL = 1e-9  # within one part in 1e9 of the limit counts as at the limit
 VENDOR_HEAD_TOLERANCE = 0.25  # relative to the affinity estimate; exactly 25% is consistent
 SEVERITY = {"PASS": 0, "NEEDS_MOC": 1, "NEEDS_DATA": 2, "BLOCK": 3}
@@ -199,16 +202,21 @@ def verify(vector: dict[str, Any]) -> C2Result:
     # another item's data is missing or the vendor head is unconfirmed, unless
     # relief carries it; otherwise either means NEEDS_DATA, never a pass.
     # p_max above still comes from the vendor head.
-    flow = new.get("flowAtRelievingPressure") or design.get("flowAtRelievingPressure")
+    flow, lower_bound = relief.pump_flow(new, design)
     found = {"NEEDS_DATA"} if missing or unconfirmed else {"PASS"}
     for item_abs, tag in limits:
         item_gauge = item_abs - P_ATM
         if p_gauge >= item_gauge * (1 - AT_LIMIT_REL):
             try:
-                carries = relief.blocked_outlet_relief(plant, plant[tag], pump["tag"], item_abs, flow).status == "PASS"
+                r = relief.blocked_outlet_relief(plant, plant[tag], pump["tag"], item_abs, flow, lower_bound)
             except relief.Rejected as err:
                 raise Rejected(str(err)) from err
-            found.add("BLOCK" if not carries else "NEEDS_DATA" if estimate or unconfirmed else "NEEDS_MOC")
+            if r.status == "PASS":
+                found.add("NEEDS_DATA" if estimate or unconfirmed else "NEEDS_MOC")
+            elif r.reason == relief.LOWER_BOUND:
+                found.add("NEEDS_DATA")  # listed for the case, but the new curve's flow is not given
+            else:
+                found.add("BLOCK")
         elif estimate and p_gauge >= item_gauge * (1 - band):
             found.add("NEEDS_DATA")
     status = max(found, key=SEVERITY.__getitem__)
