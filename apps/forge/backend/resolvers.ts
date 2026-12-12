@@ -147,7 +147,7 @@ export async function getPanel(key: string, context: unknown = {}) {
     // A version of the change with no record yet (for example written over REST) is recorded once.
     if (!h.historyError && needsViewRecord(records, changeHash(raw))) {
       const id = viewRecordId(key, changeHash(raw), records[0]?.id);
-      const r: Recorded = await sw.time("record", checkAndRecordRaw(key, raw, { id, surface: "panel-view", who: who(context) }, plant));
+      const r: Recorded = await sw.time("record", checkAndRecordRaw(key, raw, { id, surface: "panel-view", who: who(context), records }, plant));
       assessment = r.assessment;
       recordError = r.recordError;
       records = withNewest(records, r.recordError ? undefined : r.record);

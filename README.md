@@ -103,6 +103,19 @@ Screenshots from the development site, 2026-12-05.
   not as entered), the results and what the formula rests on, enough to redo it by hand. The panel, its collapsed glance, the plant
   explorer and the register page use the same four status lozenges (BLOCK, NEEDS_DATA, NEEDS_MOC,
   PASS), and each says what failed and what to do next, with a retry where one helps, instead of a blank view.
+- **Playground, no install:** one static page (`apps/playground`, 84 KiB,
+  a single file) runs the same engine and the same check path as the Jira
+  app on the demo plant, in the browser, with no server and no network calls.
+  Pick one of the seven demo changes, or edit a pump (impeller, speed, vendor
+  shutoff head), a vessel's setpoints or a line, and the verdict, the four
+  status lozenges and every arithmetic step update as you type: P-101's
+  impeller at 240 mm is PASS, 240.5 to 248.5 mm NEEDS_DATA, 249 mm and up
+  BLOCK. Run it locally with `npm ci` then `npm run playground` (it serves
+  on http://localhost:5180), or `npm run build:playground` and open
+  `apps/playground/dist/index.html`. Screenshots:
+  [NEEDS_DATA](docs/img/playground-pump-needs-data-light.png),
+  [BLOCK, dark](docs/img/playground-pump-block-dark.png),
+  [L-101 closed in](docs/img/playground-line-block-light.png).
 - **Plant explorer:** one Jira page (Apps → Margin plant explorer) lists the
   work items in the MOC project (the newest 200) with its equipment, change type, the verdict
   computed now and whether its approval still holds (the change edited since, or
@@ -112,6 +125,19 @@ Screenshots from the development site, 2026-12-05.
 - **Daily C4 clock:** once a day Margin runs C4 on the open temporary changes
   in the MOC project (the newest 200 open items) and flags the overdue ones; the plant explorer and the
   panel show the flag. It is never recorded as a verdict or an approval.
+  The same run refreshes each open item's searchable verdict (below).
+- **Search with JQL:** the latest verdict on each work item is copied to the
+  issue property `margin`, which Jira indexes: the verdict, the check that
+  decided it, whether its approval still holds, and whether a temporary
+  change is overdue. Every stored run writes it (the validators, the panel's
+  save and re-check, Rovo and MCP, the MOC package), and so does the daily
+  clock, as computed that day. `project = MOC AND issue.property[margin].verdict = BLOCK`
+  lists the refused changes; the short names `marginVerdict`,
+  `marginFailingCheck`, `marginApprovalHolds` and `marginOverdue` work too
+  (`marginApprovalHolds = no`: approved, then edited or checked against plant
+  data that has changed since). It is an index, not the record: the verdict
+  history stays the record. Fields and saved filters:
+  [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md#search-the-verdicts-with-jql).
 - **Your own plant data:** a Jira admin page imports the equipment register as
   CSV (one row per value, checked line by line, all or nothing; a value no
   field can take, such as a negative flow or a pressure below absolute zero,
@@ -147,8 +173,17 @@ Screenshots from the development site, 2026-12-05.
   permanent change given only as a description, an end date with no change
   type, or new values given with a work item key (the key checks the change
   stored on that item). The skill's instructions, which tool to call for
-  what: [SKILL.md](apps/forge/skills/review-plant-change/SKILL.md). A Rovo
-  Studio agent built from the skill: [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
+  what: [SKILL.md](apps/forge/skills/review-plant-change/SKILL.md).
+- **Margin MOC reviewer (Rovo agent):** ships with the app, in Rovo chat and
+  beside any MOC work item. With no key typed it reviews the item it is open
+  on: the verdict and every arithmetic line as the engine gave them, the data
+  still missing, why (`explain_verdict`), the MOC package on request, and
+  `post_verdict_comment`, which posts the verdict with its arithmetic as a
+  comment from the person who asked. It refuses any work item outside the MOC
+  project, and it approves, moves and assigns nothing. A work item can be
+  assigned to it (once a site admin enables it for work items): it checks the
+  item and drafts the verdict for the assigner to post. Checked on the
+  development site: [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
 - **Tests:** 210 engine, 652 Forge app and 309 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 
@@ -202,6 +237,11 @@ this shows what the engine decides on a realistic mix, not a real-world rate.
 Every change and its verdict: [docs/MEASURED.md](docs/MEASURED.md). CI reruns
 it and fails if this page or that sentence drifts.
 
+Benchmark, 42 pre-registered cases (7 from public incident reports): false approvals 16 of 17 for a status-only gate, 14 for a checklist gate, 1 for Margin; Margin refused 1 of 17 safe changes.
+The expected verdicts were set by the process-safety owner and committed before
+any gate existed. Margin's miss (a temporary trailer inside its approved period)
+and its false refusal are in [benchmark/RESULTS.md](benchmark/RESULTS.md).
+
 ## How to check every number
 Each number on this page, what kind of number it is, and the command that
 gives it again from a clone (after `npm ci` at the root).
@@ -214,6 +254,8 @@ gives it again from a clone (after `npm ci` at the root).
 | Six checks, four verdicts | count | `ls packages/engine/src/checks`; the four statuses in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Seven demo changes and their verdicts | measured by test | `cd apps/forge && npx vitest run test/demo.test.ts` |
 | 40 requests: 16 refused (9 BLOCK, 7 NEEDS_DATA), 16 to MOC review, 8 pass | measured on invented data, not a real-world rate | `node --experimental-strip-types --no-warnings demo-plant/measure.ts --check` (fails if [docs/MEASURED.md](docs/MEASURED.md) or the sentence under "Measured" drifts) |
+| Benchmark: false approvals 16 / 14 / 1 of 17 (status-only, checklist, Margin); Margin 1 false refusal of 17 safe | measured on 42 pre-registered cases, 35 constructed and 7 rebuilt from public reports with assumed values marked; not a real-world rate | `npm run benchmark -- --check` (fails if [benchmark/RESULTS.md](benchmark/RESULTS.md) drifts); every case and miss is listed there |
+| Red team: 105 attacks across 7 categories, 2 got past (both values ten times off, an engine hand-off) | measured on an in-memory site against the real validators and tools | `npm run redteam` (fails if the line in [docs/MEASURED.md](docs/MEASURED.md#red-team) drifts) |
 | Test counts (engine, Forge app, Python verifiers) | measured | `npm test` prints the engine and Forge app counts; `pytest -q verification` the Python count. CI runs all three on every PR |
 | Shared vectors and differential agreement | measured | `pytest -q verification` (the `*_vectors` and `*_differential` tests; the differentials need Node and `npm ci`); vectors per file in [test-vectors/](test-vectors/) |
 | Newest 200 work items (plant explorer, daily clock) | a limit in the code | `MAX_ITEMS` in `apps/forge/backend/project.ts` |

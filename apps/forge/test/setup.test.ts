@@ -68,6 +68,7 @@ vi.mock("../backend/mocSetup.ts", async (importActual) => {
 // The plant records have their own tests (records.test.ts); here only that setup hands them the demo keys.
 const seedRecords = vi.hoisted(() => vi.fn(async (_p: unknown, _k: unknown) => {}));
 vi.mock("../backend/records.ts", () => ({ seedRecords }));
+vi.mock("../backend/clock.ts", () => ({ runClock: vi.fn(async () => undefined) }));
 
 import { CONSUMER_LIMITS, SETUP_RETRIES, TRIGGER_LIMITS, consume, isConfluenceInstall, run, runSetup, seedDemoChanges } from "../backend/setup.ts";
 

@@ -51,6 +51,18 @@ describe("parseChange", () => {
     expect(() => parseChange("MOC-40", { assetTag: "E-101", newSpec: { notes: "x" } })).toThrow(/sets no design value/);
   });
 
+  it("refuses an end date on a change written over REST that is not temporary, so C4 is never skipped", () => {
+    const past = { assetTag: "P-102", newSpec: { impellerDiameter: { value: 250, unit: "mm" } }, expiry: "2020-01-01" };
+    // Read as permanent, this came back NEEDS_MOC, allowed; as temporary it is BLOCK.
+    expect(checkRaw("MOC-43", { ...past, type: "temporary" }, loadPlant())).toMatchObject({ status: "BLOCK", allowed: false });
+    expect(() => parseChange("MOC-43", past)).toThrow(/^the change has an end date \(expiry\) but no type/);
+    expect(() => parseChange("MOC-43", { ...past, type: "permanent" })).toThrow(/^a permanent change has an end date/);
+    expect(checkRaw("MOC-43", past, loadPlant())).toMatchObject({ status: "NEEDS_DATA", allowed: false });
+    // An empty or null expiry is no end date.
+    expect(parseChange("MOC-43", { ...past, expiry: null }).type).toBe("permanent");
+    expect(parseChange("MOC-43", { ...past, expiry: "" }).type).toBe("permanent");
+  });
+
   it("keeps a temporary change with notes only (C4 checks its end date) and notes beside a design value", () => {
     expect(parseChange("MOC-41", { assetTag: "E-101", type: "temporary", expiry: "2026-12-31", newSpec: { notes: "bypass" } }).newSpec).toEqual({ notes: "bypass" });
     expect(parseChange("MOC-42", { assetTag: "E-101", newSpec: { notes: "x", alarmHigh: { value: 9.5, unit: "barg" } } }).newSpec).toHaveProperty("alarmHigh");

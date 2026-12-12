@@ -41,6 +41,8 @@ vi.mock("../backend/jira.ts", () => {
     readChangeProperty: vi.fn(async () => h.change),
   };
 });
+// The searchable copy of the verdict (issue property `margin`) has its own tests in search-property.test.ts.
+vi.mock("../backend/search.ts", () => ({ historyForIndex: vi.fn(async () => []), indexVerdict: vi.fn(async () => undefined) }));
 vi.mock("../backend/store.ts", () => ({
   saveRecord: vi.fn(async (r: unknown) => {
     h.records.unshift(r);

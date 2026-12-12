@@ -1,0 +1,22 @@
+{
+  "name": "@margin/playground",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Margin in the browser: the engine the Jira app runs, on the demo plant, with no install and no server.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs --serve",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@margin/engine": "*"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

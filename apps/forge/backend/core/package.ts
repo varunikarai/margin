@@ -271,6 +271,7 @@ const SURFACE_WORDS: Record<string, string> = {
   "panel-view": "New version seen",
   check_change: "Rovo / MCP check",
   explain_verdict: "Rovo / MCP explain",
+  "verdict-comment": "Rovo verdict comment",
   "moc-package": "MOC package",
 };
 
