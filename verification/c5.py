@@ -55,7 +55,7 @@ import relief
 from quantities import P_ATM, si
 from relief import ItemResult, at_or_above, blocked_outlet_relief, covers_blocked_outlet  # noqa: F401 (the tests read it here)
 
-FORMULA_VERSION = "C5-1.1.0"
+FORMULA_VERSION = "C5-1.2.0"
 SEVERITY = {"PASS": 0, "NEEDS_MOC": 1, "NEEDS_DATA": 2, "BLOCK": 3}
 
 

@@ -26,7 +26,7 @@
  * would come back NEEDS_DATA with a parser message.
  */
 
-const RATIO_FIELDS = new Set(["densityMaxKgM3", "impellerDiameterMm", "speedRpm", "shutoffHeadM"]);
+const RATIO_FIELDS = new Set(["densityMaxKgM3", "impellerDiameterMm", "speedRpm", "shutoffHeadM", "flowAtRelievingPressureM3h"]);
 const GAUGE_FIELDS = new Set([
   "suctionPressureMaxBarg",
   "operatingPressureMaxBarg",
@@ -65,12 +65,13 @@ export function numberWarning(typed: string | undefined): string | null {
   return "Not a number the check can read. Saved like this, the check returns NEEDS_DATA.";
 }
 
-/** The pump values the check refuses at zero or below (shutoff head only below zero), with the name the check uses. */
+/** The pump values the check refuses at zero or below (shutoff head and flow only below zero), with the name the check uses. */
 const POSITIVE: Record<string, { noun: string; zeroOk: boolean }> = {
   impellerDiameterMm: { noun: "impeller diameter", zeroOk: false },
   speedRpm: { noun: "speed", zeroOk: false },
   densityMaxKgM3: { noun: "density", zeroOk: false },
   shutoffHeadM: { noun: "shutoff head", zeroOk: true },
+  flowAtRelievingPressureM3h: { noun: "flow", zeroOk: true },
 };
 
 /** A zero or negative value the check refuses (the same rule the engine applies), named while it is typed. */

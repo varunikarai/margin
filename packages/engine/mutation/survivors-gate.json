@@ -1,0 +1,170 @@
+[
+ {
+  "file": "apps/forge/backend/validator.ts",
+  "line": 44,
+  "what": "condition",
+  "from": "accountId",
+  "to": "true"
+ },
+ {
+  "file": "apps/forge/backend/closeValidator.ts",
+  "line": 35,
+  "what": "condition",
+  "from": "accountId",
+  "to": "true"
+ },
+ {
+  "file": "apps/forge/backend/check.ts",
+  "line": 70,
+  "what": "boolean",
+  "from": "false",
+  "to": "true"
+ },
+ {
+  "file": "apps/forge/backend/check.ts",
+  "line": 99,
+  "what": "condition",
+  "from": "err instanceof Error",
+  "to": "true"
+ },
+ {
+  "file": "apps/forge/backend/check.ts",
+  "line": 105,
+  "what": "condition",
+  "from": "recordError",
+  "to": "true"
+ },
+ {
+  "file": "apps/forge/backend/check.ts",
+  "line": 106,
+  "what": "condition",
+  "from": "indexError",
+  "to": "true"
+ },
+ {
+  "file": "apps/forge/backend/ledger.ts",
+  "line": 72,
+  "what": "operator",
+  "from": "||",
+  "to": "&&"
+ },
+ {
+  "file": "apps/forge/backend/ledger.ts",
+  "line": 101,
+  "what": "condition",
+  "from": "closedAt",
+  "to": "true"
+ },
+ {
+  "file": "apps/forge/backend/ledger.ts",
+  "line": 123,
+  "what": "condition",
+  "from": "registerAt",
+  "to": "true"
+ },
+ {
+  "file": "apps/forge/backend/core/ledger.ts",
+  "line": 52,
+  "what": "number",
+  "from": "5",
+  "to": "(5 * 1.01)"
+ },
+ {
+  "file": "apps/forge/backend/core/ledger.ts",
+  "line": 52,
+  "what": "number",
+  "from": "60",
+  "to": "(60 * 1.01)"
+ },
+ {
+  "file": "apps/forge/backend/core/ledger.ts",
+  "line": 52,
+  "what": "number",
+  "from": "1000",
+  "to": "(1000 * 1.01)"
+ },
+ {
+  "file": "apps/forge/backend/core/verdict.ts",
+  "line": 80,
+  "what": "number",
+  "from": "2",
+  "to": "(2 * 1.01)"
+ },
+ {
+  "file": "apps/forge/backend/core/verdict.ts",
+  "line": 101,
+  "what": "condition",
+  "from": "!p",
+  "to": "false"
+ },
+ {
+  "file": "apps/forge/backend/core/verdict.ts",
+  "line": 108,
+  "what": "operator",
+  "from": ">=",
+  "to": ">"
+ },
+ {
+  "file": "apps/forge/backend/core/verdict.ts",
+  "line": 108,
+  "what": "number",
+  "from": "1e-9",
+  "to": "(1e-9 * 1.01)"
+ },
+ {
+  "file": "apps/forge/backend/core/verdict.ts",
+  "line": 110,
+  "what": "condition",
+  "from": "exceeded && psv",
+  "to": "true"
+ },
+ {
+  "file": "apps/forge/backend/core/verdict.ts",
+  "line": 110,
+  "what": "operator",
+  "from": "&&",
+  "to": "||"
+ },
+ {
+  "file": "apps/forge/backend/core/verdict.ts",
+  "line": 132,
+  "what": "condition",
+  "from": "v.status === \"BLOCK\"",
+  "to": "true"
+ },
+ {
+  "file": "apps/forge/backend/core/verdict.ts",
+  "line": 134,
+  "what": "condition",
+  "from": "words.length",
+  "to": "true"
+ },
+ {
+  "file": "apps/forge/backend/core/together.ts",
+  "line": 34,
+  "what": "number",
+  "from": "1",
+  "to": "(1 * 1.01)"
+ },
+ {
+  "file": "apps/forge/backend/core/together.ts",
+  "line": 45,
+  "what": "condition",
+  "from": "worse",
+  "to": "true"
+ },
+ {
+  "file": "apps/forge/backend/core/together.ts",
+  "line": 120,
+  "what": "condition",
+  "from": "err instanceof Error",
+  "to": "true"
+ },
+ {
+  "file": "apps/forge/backend/core/mocWorkflow.ts",
+  "line": 169,
+  "what": "condition",
+  "from": "!s",
+  "to": "false"
+ }
+]

@@ -53,7 +53,7 @@ import {
 } from "../units.ts";
 
 export const C2_ID = "C2";
-export const C2_VERSION = "C2-1.3.1";
+export const C2_VERSION = "C2-1.3.2";
 /**
  * Largest relative difference allowed between a vendor shutoff head and the
  * affinity-law estimate from the reference impeller before C2 asks for the
@@ -352,10 +352,10 @@ export const C2: Check = {
         const line = `${eq.tag} design pressure ${fmt(limit, "barg")}: ${fmt(pMax, "barg")} ≥ limit`;
         if (relief.status === "NEEDS_DATA" && relief.staleFlow) {
           // The valve is listed for this case, but its capacity can only be
-          // compared with the pump's flow on the new curve, which the change
-          // does not give. Refused until it does (C2-1.3.1).
+          // compared with the pump's flow once the change is in, which the change
+          // does not give. Refused until it does (C2-1.3.1, C2-1.3.2).
           status = "NEEDS_DATA";
-          arithmetic.push(`${line}; ${eq.reliefBasis!.psvTag} is listed for a blocked outlet from ${pump.tag}, but ${pump.tag}'s flow at relieving pressure on the new curve is not given → cannot confirm the relief carries it`);
+          arithmetic.push(`${line}; ${eq.reliefBasis!.psvTag} is listed for a blocked outlet from ${pump.tag}, but ${pump.tag}'s flow at relieving pressure with this change in is not given → cannot confirm the relief carries it`);
           if (relief.note) reliefNotes.push(relief.note);
         } else if (relief.status !== "PASS") {
           status = "BLOCK";

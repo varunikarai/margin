@@ -52,7 +52,9 @@ describe("the three check tools in the manifest", () => {
   it("between them declare every input the handler reads, each once outside the common five, with its type", () => {
     const declared = CHECK_TOOLS.flatMap((k) => Object.keys(action(k).inputs).filter((i) => !COMMON.includes(i)));
     const handled = [...PROPOSAL_FIELDS.map((f) => f.key), BLOCKABLE_FIELD.key];
-    expect([...declared].sort()).toEqual([...handled].sort());
+    // Forge takes ten inputs a tool and check_change has its ten: this one is given in the panel, then checked by issueKey.
+    const panelOnly = ["flowAtRelievingPressureM3h"];
+    expect([...declared, ...panelOnly].sort()).toEqual([...handled].sort());
     for (const key of CHECK_TOOLS) {
       for (const c of COMMON) expect(action(key).inputs[c]).toMatchObject({ type: "string", required: false });
       for (const [name, i] of Object.entries(action(key).inputs)) {

@@ -29,7 +29,7 @@ vi.mock("../backend/store.ts", () => ({ listRecords: vi.fn(async () => []), save
 
 import { readChangeProperty, writeChangeProperty } from "../backend/jira.ts";
 import { saveRecord } from "../backend/store.ts";
-import { PROPOSAL_FIELDS, buildChange, equipmentOptions, fieldsNotFor, overStored, proposalFromChange, temperatureOrderError } from "../backend/core/proposal.ts";
+import { PROPOSAL_FIELDS, buildChange, equipmentOptions, fieldsNotFor, misnamedInputs, overStored, proposalFromChange, temperatureOrderError } from "../backend/core/proposal.ts";
 import { ChangeDataError, parseChange } from "../backend/core/change.ts";
 import { checkRaw } from "../backend/core/run.ts";
 import { readFileSync } from "node:fs";
@@ -285,6 +285,18 @@ describe("line fields for C6 (trapped liquid)", () => {
     expect(c6.status).toBe("BLOCK");
     expect(a.status).toBe("BLOCK");
     expect(a.headline).toContain("36.82 barg");
+  });
+
+  it("take the pump flow a relief valve has to carry: the one value that answers C5's question about a raised flow", () => {
+    const dense = { assetTag: "P-601", densityMaxKgM3: 2000 };
+    const verdict = (input: object) => checkRaw("X", buildChange(input), loadPlant());
+    expect(verdict(dense)).toMatchObject({ status: "NEEDS_DATA", allowed: false });
+    expect(verdict({ ...dense, flowAtRelievingPressureM3h: "11" })).toMatchObject({ status: "NEEDS_MOC", allowed: true });
+    expect(verdict({ ...dense, flowAtRelievingPressureM3h: 13 })).toMatchObject({ status: "BLOCK", allowed: false }); // PSV-601 is rated 12 m3/h
+    expect(misnamedInputs({ flowAtRelievingPressure: 11 })).toEqual([{ given: "flowAtRelievingPressure", meant: "flowAtRelievingPressureM3h" }]);
+    expect(magnitudeWarning("flowAtRelievingPressureM3h", "-1", undefined)).toContain("not a possible flow");
+    expect(magnitudeWarning("flowAtRelievingPressureM3h", "0", "10 m3/h")).toBeNull();
+    expect(magnitudeWarning("flowAtRelievingPressureM3h", "180", "10 m3/h")).toContain("ten times or more above");
   });
 
   it("are offered by the panel form (frontend mirror of PROPOSAL_FIELDS)", () => {

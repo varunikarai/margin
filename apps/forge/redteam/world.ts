@@ -21,6 +21,8 @@ export interface Issue {
   comments?: string[];
   /** Jira status name; "Draft" when not set. */
   status?: string;
+  /** Every status change, oldest first, as Jira's changelog keeps it. */
+  moves?: { created: string; to: string }[];
   /** Issue properties by name, `margin.change` among them. */
   properties: Record<string, unknown>;
 }
@@ -36,6 +38,8 @@ export interface World {
   outage?: number;
   /** When set, writes to app properties (the verdict history) fail with this status. */
   historyWriteFails?: number;
+  /** When set, reading a work item (not its properties) fails with this status. */
+  issueReadFails?: number;
   /** Statuses in Jira's Done category: the open-items search leaves them out. */
   doneStatuses: Set<string>;
 }
@@ -55,6 +59,7 @@ export function resetWorld(): void {
   world.doneStatuses = new Set(["Closed", "Rejected"]);
   delete world.outage;
   delete world.historyWriteFails;
+  delete world.issueReadFails;
 }
 
 /** A work item with this change on it (and any other fields the case plants). */
@@ -69,6 +74,7 @@ export function setStatus(key: string, status: string): void {
   const issue = world.issues.get(key);
   if (!issue) throw new Error(`no work item ${key}`);
   issue.status = status;
+  (issue.moves ??= []).push({ created: new Date().toISOString(), to: status });
 }
 
 /** Overwrite the change on a work item, as a person with edit rights can over REST. */
@@ -122,6 +128,7 @@ export async function requestJira(path: string, init: { method?: string; body?: 
       return respond(200, { key: parts[7], value: issue.properties[parts[7]] });
     }
     if (parts.length === 6) {
+      if (world.issueReadFails) return respond(world.issueReadFails, { errorMessages: ["read refused"] });
       return respond(200, {
         key: parts[5],
         fields: {
@@ -131,6 +138,13 @@ export async function requestJira(path: string, init: { method?: string; body?: 
           comment: { comments: (issue.comments ?? []).map((body) => ({ body })) },
         },
       });
+    }
+    if (parts[6] === "changelog") {
+      // One entry a page, so a reader that stops at the first page is caught.
+      const startAt = Number(new URLSearchParams(path.split("?")[1]).get("startAt") ?? 0);
+      const moves = issue.moves ?? [];
+      const values = moves.slice(startAt, startAt + 1).map((m) => ({ created: m.created, items: [{ field: "labels", toString: "Implemented (PSSR)" }, { field: "status", toString: m.to }] }));
+      return respond(200, { startAt, values, isLast: startAt + 1 >= moves.length });
     }
     if (parts[6] === "comment") return respond(200, { comments: (issue.comments ?? []).map((body) => ({ body })) });
   }

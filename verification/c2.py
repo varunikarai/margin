@@ -27,8 +27,9 @@ as reported in Chemical Processing, 2018). It never changes the verdict.
 Relief (C2-1.3.0): an item at or above its design pressure is a BLOCK unless
 the relief valve on record carries a blocked outlet from this pump in full
 (relief.py). Then it is NEEDS_MOC, or NEEDS_DATA while p_max rests on an
-estimate or an unconfirmed vendor head. C2-1.3.1: when the change raises the
-pump curve and gives no new flow, the flow on record is only a lower bound, so
+estimate or an unconfirmed vendor head. C2-1.3.1 and 1.3.2: when the change
+raises the pump's flow at the relieving pressure (a higher curve, suction
+pressure or density) and gives no new flow, the flow on record is only a lower bound, so
 relief cannot be shown to carry it: NEEDS_DATA, or BLOCK if even the record
 flow is above the valve's capacity.
 """
@@ -41,7 +42,7 @@ from typing import Any
 import relief
 from quantities import P_ATM, from_si, si
 
-FORMULA_VERSION = "C2-1.3.1"
+FORMULA_VERSION = "C2-1.3.2"
 AT_LIMIT_REL = 1e-9  # within one part in 1e9 of the limit counts as at the limit
 VENDOR_HEAD_TOLERANCE = 0.25  # relative to the affinity estimate; exactly 25% is consistent
 SEVERITY = {"PASS": 0, "NEEDS_MOC": 1, "NEEDS_DATA": 2, "BLOCK": 3}

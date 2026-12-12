@@ -74,6 +74,13 @@ export function parseChange(id: string, raw: unknown): Change {
     throw new ChangeDataError(`${id} has no proposed change recorded (property ${CHANGE_PROPERTY} is missing)`);
   }
   if (!isPlainObject(raw)) throw new ChangeDataError(`${CHANGE_PROPERTY} must be a JSON object`);
+  // Values under any other name (proposedSetpoints, a misspelt newSpec) would be dropped and the rest
+  // approved without them: E-101 with its alarm at 50 barg written that way came back PASS, allowed.
+  for (const [k, v] of Object.entries(raw)) {
+    if (k !== "newSpec" && k !== "oldSpec" && typeof v === "object" && v !== null && Object.keys(v).length > 0) {
+      throw new ChangeDataError(`the change has values under ${JSON.stringify(k.slice(0, 60))}, which is never checked. Put every new value in newSpec`);
+    }
+  }
   const { assetTag, type, summary } = raw;
   if (typeof assetTag !== "string" || assetTag.trim() === "") {
     throw new ChangeDataError("assetTag must name the equipment, e.g. \"P-101\"");

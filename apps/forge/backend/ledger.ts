@@ -8,6 +8,7 @@
 import { route } from "@forge/api";
 import { deleteKey, getJson, listKeys, putJson } from "./appStore.ts";
 import { type LedgerEntry, countedFromLedger, isPermanent } from "./core/ledger.ts";
+import { MOC_STATUSES } from "./core/mocWorkflow.ts";
 import type { ApprovedChange } from "./core/together.ts";
 import { JiraError, jiraJson } from "./jira.ts";
 import { inBatches } from "./project.ts";
@@ -15,8 +16,12 @@ import { registerState } from "./plantSource.ts";
 
 export const LEDGER = "margin.inforce.";
 
-/** The workflow's status for a change that will not go ahead. Matched without case: a miss keeps the entry counting. */
-const REJECTED = "rejected";
+/** Statuses are matched without case: a site may spell them its own way, and a miss keeps the entry counting. */
+const named = (status: string) => status.trim().toLowerCase();
+const statusOf = (key: string) => named(MOC_STATUSES.find((s) => s.key === key)!.name);
+const REJECTED = statusOf("rejected");
+const IMPLEMENTED = statusOf("implemented");
+const CLOSED = statusOf("closed");
 
 const keyOf = (issueKey: string) => `${LEDGER}${issueKey}`;
 
@@ -50,15 +55,52 @@ export async function markClosed(issueKey: string, now = new Date()): Promise<vo
   await putJson(keyOf(issueKey), { ...prev, state: "closed", at: now.toISOString(), closedAt: now.toISOString() } satisfies LedgerEntry);
 }
 
-/** Rejected, or no longer there: its entry stops counting. Any other answer from Jira throws. */
-async function gone(issueKey: string): Promise<boolean> {
-  try {
-    const { body } = await jiraJson<{ fields?: { status?: { name?: string } } }>(route`/rest/api/3/issue/${issueKey}?fields=status`);
-    return (body?.fields?.status?.name ?? "").trim().toLowerCase() === REJECTED;
-  } catch (e) {
-    if (e instanceof JiraError && e.status === 404) return true;
-    throw e;
+interface Changelog {
+  values?: { created?: string; items?: { field?: string; toString?: unknown }[] }[];
+  isLast?: boolean;
+}
+
+/** When the work item last moved into each status, by name without case, from Jira's changelog. */
+async function movedInto(issueKey: string): Promise<Map<string, string>> {
+  const at = new Map<string, string>();
+  for (let startAt = 0; ; ) {
+    const { body } = await jiraJson<Changelog>(route`/rest/api/3/issue/${issueKey}/changelog?startAt=${startAt}&maxResults=100`);
+    const values = body?.values ?? [];
+    for (const v of values) {
+      for (const i of v.items ?? []) if (i.field === "status" && typeof i.toString === "string") at.set(named(i.toString), v.created ?? "");
+    }
+    if (body?.isLast !== false || values.length === 0) return at;
+    startAt += values.length;
   }
+}
+
+/**
+ * The entry as its work item stands now, or undefined when it no longer counts.
+ * Two ways out of the plant run no Margin check, so the status says them:
+ * - Rejected: the change will not go ahead. One that was implemented and then
+ *   rejected (an extension turned down) still has its hardware in, so it counts.
+ * - Closed from Implemented (PSSR) through "Close: temporary change removed".
+ *   A site may name its approved status "Closed", so only a change that was
+ *   implemented first is read this way.
+ * Any answer from Jira but "no such work item" throws.
+ */
+async function asItStands(e: LedgerEntry): Promise<LedgerEntry | undefined> {
+  let status: string;
+  try {
+    const { body } = await jiraJson<{ fields?: { status?: { name?: string } } }>(route`/rest/api/3/issue/${e.issueKey}?fields=status`);
+    status = named(body?.fields?.status?.name ?? "");
+  } catch (err) {
+    if (err instanceof JiraError && err.status === 404) return undefined;
+    throw err;
+  }
+  if (status === REJECTED) return (await movedInto(e.issueKey)).has(IMPLEMENTED) ? e : undefined;
+  if (status === CLOSED && e.state === "approved") {
+    const moved = await movedInto(e.issueKey);
+    if (!moved.has(IMPLEMENTED)) return e;
+    const closedAt = moved.get(CLOSED);
+    return { ...e, state: "closed", ...(closedAt ? { closedAt } : {}) };
+  }
+  return e;
 }
 
 /** The project's ledger entries, as stored. */
@@ -73,12 +115,11 @@ export async function ledgerChanges(issueKey: string, now = new Date()): Promise
   const project = issueKey.slice(0, issueKey.lastIndexOf("-"));
   const [entries, register] = await Promise.all([ledgerEntries(project), registerState()]);
   const others = entries.filter((e) => e.issueKey !== issueKey);
-  const flags = await inBatches(others, async (e) => ((await gone(e.issueKey)) ? e.issueKey : undefined));
+  const standing = await inBatches(others, asItStands);
   const registerAt = register?.status === "ready" ? register.at : undefined;
-  return countedFromLedger(entries, {
+  return countedFromLedger(standing.filter((e): e is LedgerEntry => e !== undefined), {
     exceptKey: issueKey,
     now,
-    gone: new Set(flags.filter((k): k is string => k !== undefined)),
     ...(registerAt ? { registerAt } : {}),
   });
 }

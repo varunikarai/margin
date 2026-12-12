@@ -19,9 +19,11 @@
  *   register is imported after it, since until then the register does not
  *   show it.
  *
- * An entry stops counting when its work item is rejected or deleted. Returned
- * to draft, it still counts: an extended temporary change can be sent back
- * with its hardware in. A pending entry older than PENDING_TTL_MS was left by
+ * An entry stops counting when its work item is deleted, or rejected before it
+ * was ever implemented. Returned to draft it still counts, and so does an
+ * implemented change whose extension is rejected: the hardware is in. The
+ * decision "Close: temporary change removed" runs no check, so it is read from
+ * the work item's status. A pending entry older than PENDING_TTL_MS was left by
  * a gate run that never finished, and is ignored.
  *
  * Pure: backend/ledger.ts does the reads and writes.
@@ -60,13 +62,11 @@ export interface CountContext {
   now: Date;
   /** When the plant register in use was last imported; undefined counts every closed permanent change. */
   registerAt?: string;
-  /** Work items that were rejected or no longer exist. */
-  gone: ReadonlySet<string>;
 }
 
 /** Why an entry does or does not count, for the logs and the tests. */
 export function counts(e: LedgerEntry, ctx: CountContext): boolean {
-  if (e.issueKey === ctx.exceptKey || ctx.gone.has(e.issueKey)) return false;
+  if (e.issueKey === ctx.exceptKey) return false;
   if (e.change === undefined || e.change === null) return false;
   if (e.state === "approved") return true;
   if (e.state === "pending") return ctx.now.getTime() - Date.parse(e.at) < PENDING_TTL_MS;

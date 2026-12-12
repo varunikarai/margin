@@ -21,6 +21,7 @@ export interface ProposalInput {
   shutoffHeadM?: number | string;
   suctionPressureMaxBarg?: number | string;
   densityMaxKgM3?: number | string;
+  flowAtRelievingPressureM3h?: number | string;
   operatingPressureMaxBarg?: number | string;
   alarmHighBarg?: number | string;
   tripHighHighBarg?: number | string;
@@ -47,6 +48,7 @@ export const PROPOSAL_FIELDS = [
   { key: "shutoffHeadM", field: "shutoffHead", unit: "m", source: "VENDOR", label: "Vendor shutoff head (m)", kinds: PUMP },
   { key: "suctionPressureMaxBarg", field: "suctionPressureMax", unit: "barg", source: "USER", label: "Max suction pressure (barg)", kinds: PUMP },
   { key: "densityMaxKgM3", field: "densityMax", unit: "kg/m3", source: "USER", label: "Max density (kg/m3)", kinds: PUMP },
+  { key: "flowAtRelievingPressureM3h", field: "flowAtRelievingPressure", unit: "m3/h", source: "VENDOR", label: "Vendor flow at relieving pressure, with this change in (m3/h)", kinds: PUMP },
   { key: "operatingPressureMaxBarg", field: "operatingPressureMax", unit: "barg", source: "USER", label: "Max operating pressure (barg)", kinds: PROTECTED },
   { key: "alarmHighBarg", field: "alarmHigh", unit: "barg", source: "USER", label: "High-pressure alarm, PAH (barg)", kinds: PROTECTED },
   { key: "tripHighHighBarg", field: "tripHighHigh", unit: "barg", source: "USER", label: "High-high trip, PAHH (barg)", kinds: PROTECTED },
@@ -92,7 +94,7 @@ function squash(name: string): string {
 /** A field name with its unit suffix and any "max" taken off, lower case: densityMaxKgM3 and densityKgM3 → "density". */
 function stem(name: string): string {
   return squash(name)
-    .replace(/(mm|rpm|kgm3|barg|bara|bar|psig|psia|psi|kpag|kpa|mpa|degc|degf|ft|in|c|f|k|m)$/, "")
+    .replace(/(mm|rpm|kgm3|m3h|barg|bara|bar|psig|psia|psi|kpag|kpa|mpa|degc|degf|ft|in|c|f|k|m)$/, "")
     .replace(/max|min/g, "");
 }
 

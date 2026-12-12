@@ -26,12 +26,14 @@ def _flow_si(field: dict) -> float | None:
     return ureg.Quantity(float(field["value"]), unit).to("m**3/s").magnitude
 
 
-HYDRAULIC_FIELDS = ("impellerDiameter", "speed", "shutoffHead")
+# More of any of these means more flow at the relieving pressure Pr: the pump meets
+# H(Q) = (Pr - Ps) / (rho g), and H falls as Q grows.
+FLOW_FIELDS = ("impellerDiameter", "speed", "shutoffHead", "suctionPressureMax", "densityMax")
 
 
-def raises_curve(new_spec: dict, pump_design: dict) -> bool:
-    """A larger impeller, higher speed or higher vendor head than on record; anything not comparable counts."""
-    for k in HYDRAULIC_FIELDS:
+def raises_flow(new_spec: dict, pump_design: dict) -> bool:
+    """A larger impeller, or a higher speed, vendor head, suction pressure or density than on record; anything not comparable counts."""
+    for k in FLOW_FIELDS:
         if k not in new_spec:
             continue
         rec = pump_design.get(k)
@@ -47,17 +49,17 @@ def pump_flow(new_spec: dict, pump_design: dict) -> tuple[dict | None, bool]:
     """The pump flow at relieving pressure, and whether it is only a lower bound.
 
     The change's own value wins. The value on record is an upper bound unless
-    the change raises the pump curve; then it is a lower bound, which can show
-    the valve undersized but never large enough (C5-1.1.0, C2-1.3.1).
+    the change raises the flow; then it is a lower bound, which can show
+    the valve undersized but never large enough (C5-1.2.0, C2-1.3.2).
     """
     fresh = new_spec.get("flowAtRelievingPressure")
     if fresh:
         return fresh, False
     rec = pump_design.get("flowAtRelievingPressure")
-    return rec, bool(rec) and raises_curve(new_spec, pump_design)
+    return rec, bool(rec) and raises_flow(new_spec, pump_design)
 
 
-LOWER_BOUND = "flow on record is a lower bound under the new curve"
+LOWER_BOUND = "flow on record is a lower bound once the change is in"
 
 
 class Rejected(ValueError):

@@ -10,13 +10,13 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | Check | Status | Author | Verifier |
 |---|---|---|---|
 | [C1 Replacement in kind](#c1) | written, engine done (C1-1.1.0), vectors c1-001..013; verifier written, open G1 and G2 for the author ([verification](../verification/README.md)) | Aeshvarya | Varunika |
-| [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.3.0), vectors c2-001..014; verifier done and agrees; C2-1.3.0 relief rule awaits both sign-offs ([verification](../verification/README.md)) | Varunika | Aeshvarya |
+| [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.3.2), vectors c2-001..015; verifier done and agrees; C2-1.3.2 relief rule awaits both sign-offs ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | written, engine done (C3-1.3.0), vectors c3-001..014; verifier written and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C4 Temporary-change clock](#c4) | written, engine done (C4-1.2.0 on top of C4-1.1.0), vectors c4-001..013; verifier written and agrees ([verification](../verification/README.md)); C4-1.2.0 time zone rules await Varunika's sign-off | Aeshvarya | Varunika |
-| [C5 Relief basis](#c5) | written, engine done (C5-1.0.1) except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..014; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
+| [C5 Relief basis](#c5) | written, engine done (C5-1.2.0) except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..015; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.3.0), vectors c6-001..012; verifier written and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [Input guard](#input-guard) (values ten times off the record, on every change) | written (M-1.0.0, 2026-12-12), engine done, vectors m-001..010; verifier written and agrees; not signed off | Varunika | Aeshvarya |
-| [B7 Compounding](#b7) (a wrapper over C2, C3, C5, C6) | written (J-1.2.0, 2026-12-12), engine done, vectors j-001..010; mirror written and agrees; runs on Approve; not signed off | Varunika | Aeshvarya |
+| [B7 Compounding](#b7) (a wrapper over C2, C3, C5, C6) | written (J-1.3.0, 2026-12-12), engine done, vectors j-001..013; mirror written and agrees; runs on Approve; not signed off | Varunika | Aeshvarya |
 
 <a id="coverage"></a>
 ### What the checks cover, and what they do not
@@ -43,9 +43,12 @@ checked; **partial** says what is left out):
 <a id="c2"></a>
 ## C2: Pump shutoff pressure vs downstream design pressure
 
-**Version:** C2-1.3.1 (relief rule awaiting both sign-offs)
+**Version:** C2-1.3.2 (relief rule awaiting both sign-offs)
 
-**Changes:** C2-1.3.1 (2026-12-12): relief is credited only on a pump flow
+**Changes:** C2-1.3.2 (2026-12-12): a higher suction pressure or a denser liquid
+also makes the flow on record a lower bound, for the reason under
+[C5-1.2.0](#c5).
+C2-1.3.1 (2026-12-12): relief is credited only on a pump flow
 that holds for the changed pump. When the change raises the pump curve (a
 larger impeller, a higher speed or a higher vendor shutoff head) and gives no
 new flow at relieving pressure, the flow on record is a lower bound: NEEDS_DATA,
@@ -215,8 +218,9 @@ the reviewer sees them:
 - The pump's flow at relieving pressure must hold for the changed pump
   (C2-1.3.1, C5-1.1.0). The change's own value is used when it gives one.
   Otherwise the value on record is an upper bound only while the change does
-  not raise the pump curve (a trim, a lower speed). A larger impeller, a
-  higher speed or a higher vendor head delivers more at the same pressure, so
+  not raise that flow (a trim, a lower speed). A larger impeller, a higher
+  speed, a higher vendor head, a higher suction pressure or a denser liquid
+  delivers more at the same discharge pressure (C2-1.3.2, C5-1.2.0), so
   the record is then a lower bound: it can show the valve undersized (BLOCK),
   never large enough (NEEDS_DATA until the vendor curve's flow is given).
 - Margin compares capacities. It does not size the valve, or check its inlet
@@ -670,9 +674,16 @@ outside source. OSHA 3918 pages are its printed page numbers.
 <a id="c5"></a>
 ## C5: Relief basis
 
-**Version:** C5-1.1.0 (draft, awaiting verifier sign-off)
+**Version:** C5-1.2.0 (draft, awaiting verifier sign-off)
 
-**Changes:** C5-1.1.0 (2026-12-12): the pump flow on record counts only as a
+**Changes:** C5-1.2.0 (2026-12-12): a higher suction pressure or a denser liquid
+counts as raising the flow too. At the relieving pressure P_r the pump makes up
+a head of (P_r − P_s) / (ρ g); raising P_s or ρ lowers that head, so the pump
+runs further out on the same curve and delivers more. Before, only the impeller,
+the speed and the vendor head were read this way. Example: a curve H = 95 − 0.02 Q²
+(m, m³/h) at 850 kg/m³, relieving at 11 barg, delivers 15.9 m³/h from 3.5 barg
+suction and 33.9 m³/h from 5 barg; a 25 m³/h valve passed on the recorded 15.9.
+C5-1.1.0 (2026-12-12): the pump flow on record counts only as a
 bound. While the change does not raise the pump curve it is an upper bound and
 is compared as before; when the change raises it (larger impeller, higher
 speed, higher vendor shutoff head) and gives no new flow, it is a lower bound:
@@ -739,7 +750,7 @@ sized for one pump's blocked outlet says nothing about a different pump.
 | Scenario covered, but the rated capacity or the pump flow at relieving pressure is missing | **NEEDS_DATA** |
 | Scenario covered, and the pump flow at relieving pressure is negative or the rated capacity is zero or less | **Refused as input** (NEEDS_DATA on that input for the whole verdict): no pump or valve has such a value. Zero flow is valid |
 | Scenario covered and pump flow at relieving pressure > PSV rated capacity | **BLOCK**: relief valve undersized for this scenario |
-| Scenario covered, the change raises the pump curve, gives no new flow, and the flow on record ≤ rated capacity | **NEEDS_DATA**: the record flow is the old curve's, a lower bound; give the flow at relieving pressure for the new impeller or speed |
+| Scenario covered, the change raises the pump's flow at the relieving pressure (impeller, speed, vendor head, suction pressure or density), gives no new flow, and the flow on record ≤ rated capacity | **NEEDS_DATA**: the record flow is from before the change, a lower bound; give the flow at relieving pressure with the change in |
 | Scenario covered and capacity sufficient | **PASS** |
 | Missing design pressure or missing C2 result | **NEEDS_DATA** |
 
@@ -760,7 +771,8 @@ their calculation.
 | Same, but pump flow 36 m³/h (on record) | BLOCK: undersized even before the larger impeller |
 | Same, but no rated capacity on record | NEEDS_DATA |
 | P-201A impeller 330 mm, vendor shutoff head 230 m: p_max 22.31 barg ≥ E-201 design 20.0 barg; PSV-202 rated 200 m³/h covers `blocked outlet: P-201A`; flow 180 m³/h on record (c5-010) | NEEDS_DATA: the record flow is the old impeller's |
-| Same, flow 250 m³/h in the change (c5-011) | BLOCK: undersized |
+| P-201A, same impeller, suction raised to 6.5 barg: p_max 20.63 barg; flow 180 m³/h on record (c5-015) | NEEDS_DATA: the record flow is at the old suction pressure |
+| P-201A impeller 330 mm again, flow 250 m³/h in the change (c5-011) | BLOCK: undersized |
 | Same, flow 0 m³/h in the change (c5-012) | PASS |
 | Same, flow −250 m³/h in the change (c5-013) | Refused as input |
 | Same, flow on record, PSV-202 rated 0 m³/h (c5-014) | Refused as input |
@@ -1015,7 +1027,10 @@ lists the same jumps before it saves and leaves the decision to the person.
 <a id="b7"></a>
 ## B7: Compounding (joint evaluation of open changes)
 
-**Version:** J-1.2.0 (2026-12-12; J-1.1.0 the same day, J-1.0.0 2026-12-11). J-1.2.0 lays over
+**Version:** J-1.3.0 (2026-12-12; J-1.2.0 and J-1.1.0 the same day, J-1.0.0 2026-12-11).
+J-1.3.0 checks a change's proposed setpoints together with the other changes;
+before, they were merged but not laid over another item. It also stops crediting
+a relief valve on a flow one change gives when another raises that flow. J-1.2.0 lays over
 another asset not only its numbers but also a relief basis its change rewrites or
 removes, its routing (`downstream`) and true/false facts such as `canBeBlockedIn`;
 before, C2 could credit a relief valve whose basis an approved change had removed.
@@ -1038,7 +1053,7 @@ copies could drift. So B7 builds the combined state and runs the existing
 checks on it, unchanged: each run carries the inner check's own id, formula,
 version (`C2-1.1.1`, ...) and verdict rules (the 1e-9 limit rule, the
 estimate band, NEEDS_DATA for a missing limit, refused input). B7's version,
-J-1.1.0, covers only the composition rules below. Every check's single-change
+J-1.3.0, covers only the composition rules below. Every check's single-change
 arithmetic and verdict are unchanged; the existing vectors prove it.
 
 C1 (replacement in kind) and C4 (the clock) are not run jointly: each judges
@@ -1058,8 +1073,9 @@ one change on its own record and has no limit two changes can share.
    change is on the path, nothing compounds: the verdict is PASS with no runs,
    and the change's own verdict stands.
 3. **Combined state of one asset.** The changes on that asset (the candidate
-   included), sorted by id, merged field by field over `newSpec` and
-   `proposedSetpoints`. Two changes that set a field to the same JSON value
+   included), sorted by id, merged field by field. A change's fields are its
+   `newSpec` with its `proposedSetpoints` over it, as C3 reads them, so a
+   setpoint counts the same in either place. Two changes that set a field to the same JSON value
    agree (key order does not matter; 245 mm and 0.245 m do not agree). A field
    set to two different values is a **conflict**: one pump cannot have two
    impellers, so the combined state is not defined and the verdict is
@@ -1076,13 +1092,18 @@ one change on its own record and has no limit two changes can share.
      which is the state each other approval was already checked against.
 4. **Runs.** For each asset with a combined change, in tag order, every check
    of C2, C3, C5, C6 that applies to the combined change runs on it, against
-   the plant record with every *other* asset's combined numbers (a `newSpec`
-   value with a finite number and a unit) laid over that asset's design data.
+   the plant record with every *other* asset's combined numbers (a value
+   with a finite number and a unit) laid over that asset's design data.
    The asset's own record is not overlaid: its combined change carries its new
    values, and the record stays the reference (C2 scales the shutoff head from
    the impeller on record). So a derate of a downstream vessel, a smaller
    relief valve, or a derate of a booster pump's casing reaches the C2 and C5
    runs of the pump that feeds it.
+   A `flowAtRelievingPressure` one change gives holds for that change alone.
+   When another change on the pump raises the flow (C5-1.2.0) and gives none
+   itself, the value is read as the record is, a lower bound: it can show a
+   relief valve undersized, never large enough. To pass, put the two in one
+   change with the flow for both.
 5. **Alone.** Each run also lists the same check on each change of that asset
    alone, against the plant record, so the arithmetic shows "PASS alone, BLOCK
    together".
@@ -1106,8 +1127,12 @@ entry cannot be written is refused), and Close marks it *closed*. So it counts
 a change being approved at this same moment, an approved or implemented one, a
 temporary one extended back into review with its hardware in, and a permanent
 one closed before the register is imported again to show it. An entry stops
-counting when its work item is rejected or deleted, a closed temporary change
-leaves at once, and a pending entry left by a gate run that never finished is
+counting when its work item is deleted, or rejected before it was ever
+*Implemented (PSSR)*: an implemented change whose extension is rejected still
+has its hardware in, so it counts until it is reopened and closed. A closed
+temporary change leaves at once, through Close or through *Close: temporary
+change removed* (which runs no check, so the gate reads it from the work item's
+status and changelog), and a pending entry left by a gate run that never finished is
 ignored after five minutes. Changes approved before the ledger existed still
 count by status, *Approved* or *Implemented (PSSR)* matched without case.
 Approve refuses it when the joint verdict is BLOCK or
@@ -1140,7 +1165,7 @@ replay reproduces the refusal. Close does not run it.
   refused (each sees the other pending); approve one again and it goes
   through.
 
-### Reference cases (test vectors j-001..010, `test-vectors/b7-joint.json`)
+### Reference cases (test vectors j-001..013, `test-vectors/b7-joint.json`)
 P-101 (1.5 barg suction, 850 kg/m³, H₀ 95 m at 240 mm) feeds E-101 (design
 10 barg). MOC-201 raises the suction to 1.9 barg: p_max = 1.9 + 7.9216 =
 9.8216 barg, PASS. MOC-202 fits a 245 mm impeller with a vendor H₀ of 99 m:
@@ -1160,6 +1185,9 @@ p_max = 1.5 + 8.2551 = 9.7551 barg, PASS. Together: 1.9 + 850 × 9.81 × 99 Pa
 | j-008 | the sample pair: a 260 mm impeller on its vendor curve (H₀ 100 m), then suction 1.9 barg: 1.9 + 8.3385 = 10.2385 barg | BLOCK (C2, C5) |
 | j-009 | a like-for-like 240 mm impeller beside the 245 mm one | PASS |
 | j-010 | two changes with different notes and suppliers | PASS |
+| j-011 | proposed setpoints on two items: E-101's high alarm to 9.5 barg, PSV-101's set pressure to 9 barg | BLOCK (C3) |
+| j-012 | E-101's high alarm set to 9 barg by one change and proposed at 9.5 barg by another | NEEDS_DATA (1 conflict) |
+| j-013 | j-001 with PSV-101 (30 m³/h) covering the blocked outlet and 22 m³/h given for the 245 mm impeller alone | NEEDS_DATA (C2, C5) |
 
 ### Tests
 `packages/engine/test/b7-joint.test.ts` (the vectors, the arithmetic lines,

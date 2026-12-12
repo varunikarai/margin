@@ -316,11 +316,11 @@ describe("check_change action / MCP tool", () => {
 
   it("refuses near misses with brackets, commas, slashes or full-width letters, and names that carry a value no input reads", async () => {
     // Each was dropped and the rest checked: P-601 at its own impeller passed, though 2000 kg/m3 goes past V-601's
-    // design pressure (8.05 barg against 8.00), which only PSV-601 carries, so it needs an MOC review.
+    // design pressure (8.05 barg against 8.00), and the flow on record for PSV-601 is for the lighter liquid, so it cannot be confirmed.
     const dense = await checkChange({ assetTag: "P-601", impellerDiameterMm: 160, densityMaxKgM3: 2000 });
     expect(dense).toMatchObject({
-      verdict: "NEEDS_MOC",
-      headline: "P-601: not a replacement in kind; MOC review required. C2 8.05 barg ≥ V-601 design pressure 8.00 barg, which PSV-601 is sized to relieve.",
+      verdict: "NEEDS_DATA",
+      headline: "P-601: cannot be confirmed with the data on record. C2 8.05 barg ≥ V-601 design pressure 8.00 barg.",
     });
     for (const [given, meant] of [["Density Max (kg/m3)", "densityMaxKgM3"], ["maxDensity_kg/m3", "densityMaxKgM3"], ["speed (rpm)", "speedRpm"], ["trip high-high, barg", "tripHighHighBarg"], ["ＩmpellerDiameterMm", "impellerDiameterMm"]]) {
       const out = (await checkChange({ assetTag: "P-601", impellerDiameterMm: 160, [given!]: 2000 } as never)) as { verdict: string; error?: string };

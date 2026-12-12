@@ -31,8 +31,12 @@ describe("panel gauge on the demo changes", () => {
   });
 
   // C2-1.3.0: over design, with a relief valve set and sized for it. Allowed for MOC review, so amber, never a red EXCEEDED or a green WITHIN.
-  it("P-601 at 2000 kg/m3: over V-601's design by 0.05 barg, carried by PSV-601", () => {
-    const a = assess(parseChange("X", { assetTag: "P-601", type: "permanent", newSpec: { densityMax: { value: 2000, unit: "kg/m3", source: "USER" } } }), loadPlant(), now);
+  it("P-601 at 2000 kg/m3: over V-601's design by 0.05 barg, carried by PSV-601 on the flow the change gives", () => {
+    const dense = { densityMax: { value: 2000, unit: "kg/m3", source: "USER" } };
+    // The 10 m3/h on record is for 1530 kg/m3. A denser liquid is pushed harder, so it is only a lower bound.
+    expect(assess(parseChange("X", { assetTag: "P-601", type: "permanent", newSpec: dense }), loadPlant(), now)).toMatchObject({ status: "NEEDS_DATA", allowed: false });
+    const flow = { value: 11, unit: "m3/h", source: "VENDOR", ref: "vendor curve at relieving pressure" };
+    const a = assess(parseChange("X", { assetTag: "P-601", type: "permanent", newSpec: { ...dense, flowAtRelievingPressure: flow } }), loadPlant(), now);
     expect(a).toMatchObject({ status: "NEEDS_MOC", allowed: true });
     expect(a.headline).toBe("P-601: not a replacement in kind; MOC review required. C2 8.05 barg ≥ V-601 design pressure 8.00 barg, which PSV-601 is sized to relieve.");
     expect(gauge(a.limits[0]!, a.checks.find((c) => c.checkId === "C2"))).toMatchObject({

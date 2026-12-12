@@ -32,7 +32,7 @@ import { fmt, q } from "../units.ts";
 export { coversBlockedOutlet } from "./relief.ts";
 
 export const C5_ID = "C5";
-export const C5_VERSION = "C5-1.1.0";
+export const C5_VERSION = "C5-1.2.0";
 export const C5_FORMULA =
   "p_max ≥ P_design  ⇒  relief basis must list 'blocked outlet: <pump>'  ∧  Q_pump(relieving) ≤ Q_rated(PSV);  P_set ≤ P_design";
 

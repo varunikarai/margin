@@ -22,7 +22,7 @@ const entry = (over: Partial<LedgerEntry> = {}): LedgerEntry => ({
   permanent: true,
   ...over,
 });
-const ctx = (over: Partial<Parameters<typeof counts>[1]> = {}) => ({ exceptKey: "MOC-8", now: NOW, gone: new Set<string>(), ...over });
+const ctx = (over: Partial<Parameters<typeof counts>[1]> = {}) => ({ exceptKey: "MOC-8", now: NOW, ...over });
 
 describe("which ledger entries count (core/ledger.ts)", () => {
   it("counts an approved change, never the change being checked", () => {
@@ -35,18 +35,19 @@ describe("which ledger entries count (core/ledger.ts)", () => {
     const stale = entry({ state: "pending", at: new Date(NOW.getTime() - PENDING_TTL_MS - 1).toISOString() });
     expect(counts(fresh, ctx())).toBe(true);
     expect(counts(stale, ctx())).toBe(false);
+    expect(counts(entry({ state: "pending", at: new Date(NOW.getTime() - PENDING_TTL_MS).toISOString() }), ctx())).toBe(false);
   });
 
   it("counts a closed permanent change until the register is imported after it, and never a closed temporary one", () => {
     const closed = entry({ state: "closed", closedAt: "2026-12-12T09:30:00Z" });
     expect(counts(closed, ctx())).toBe(true);
     expect(counts(closed, ctx({ registerAt: "2026-12-12T09:00:00Z" }))).toBe(true);
+    expect(counts(closed, ctx({ registerAt: "2026-12-12T09:30:00Z" }))).toBe(true); // the same instant: the import may not show it
     expect(counts(closed, ctx({ registerAt: "2026-12-12T09:45:00Z" }))).toBe(false);
     expect(counts(entry({ state: "closed", permanent: false, closedAt: "2026-12-12T09:30:00Z" }), ctx())).toBe(false);
   });
 
-  it("drops a rejected or deleted work item, and an entry with no change", () => {
-    expect(counts(entry(), ctx({ gone: new Set(["MOC-4"]) }))).toBe(false);
+  it("drops an entry with no change", () => {
     expect(counts(entry({ change: null }), ctx())).toBe(false);
   });
 
@@ -111,6 +112,55 @@ describe("the ledger's reads and writes (backend/ledger.ts)", () => {
     expect((await ledgerChanges("MOC-8", NOW)).map((c) => c.id)).toEqual(["MOC-4"]);
   });
 
+  it("drops a temporary change taken out through \"Close: temporary change removed\", which runs no Margin check", async () => {
+    putIssue("MOC-4", TEMP);
+    await markApproved("MOC-4", TEMP, "rec-1", NOW);
+    for (const s of ["Approved", "Implemented (PSSR)"]) setStatus("MOC-4", s);
+    expect((await ledgerChanges("MOC-8", NOW)).map((c) => c.id)).toEqual(["MOC-4"]);
+    setStatus("MOC-4", "Closed");
+    expect(await ledgerChanges("MOC-8", NOW)).toEqual([]);
+  });
+
+  it("keeps a permanent change closed the same way until the register is imported after it", async () => {
+    putIssue("MOC-4", PERM);
+    await markApproved("MOC-4", PERM, "rec-1", NOW);
+    for (const s of ["Approved", "Implemented (PSSR)", "Closed"]) setStatus("MOC-4", s);
+    const closed = Date.parse(world.issues.get("MOC-4")!.moves!.at(-1)!.created);
+    const count = async (at?: number) => {
+      register.state = at === undefined ? undefined : { status: "ready", at: new Date(at).toISOString(), how: "import" };
+      return (await ledgerChanges("MOC-8", NOW)).length;
+    };
+    expect(await count()).toBe(1);
+    expect(await count(closed - 60_000)).toBe(1);
+    expect(await count(closed + 60_000)).toBe(0);
+  });
+
+  it("keeps counting a change whose site approves straight into a status named Closed: nothing says it came out", async () => {
+    putIssue("MOC-4", TEMP);
+    await markApproved("MOC-4", TEMP, "rec-1", NOW);
+    setStatus("MOC-4", "Closed");
+    expect((await ledgerChanges("MOC-8", NOW)).map((c) => c.id)).toEqual(["MOC-4"]);
+  });
+
+  it("keeps counting an implemented change whose extension was rejected, and drops one rejected before it went in", async () => {
+    for (const key of ["MOC-4", "MOC-5"]) {
+      putIssue(key, TEMP);
+      await markApproved(key, TEMP, "rec-1", NOW);
+    }
+    for (const s of ["Approved", "Implemented (PSSR)", "Technical review", "Rejected"]) setStatus("MOC-4", s);
+    for (const s of ["Approved", "Draft", "Technical review", "Rejected"]) setStatus("MOC-5", s);
+    expect((await ledgerChanges("MOC-8", NOW)).map((c) => c.id)).toEqual(["MOC-4"]);
+    // Implemented as its very first move, and no other: the whole changelog is read.
+    world.issues.get("MOC-4")!.moves = [];
+    for (const s of ["Implemented (PSSR)", "Rejected"]) setStatus("MOC-4", s);
+    expect((await ledgerChanges("MOC-8", NOW)).map((c) => c.id)).toEqual(["MOC-4"]);
+  });
+
+  it("closes a change the ledger never held without error", async () => {
+    await expect(markClosed("MOC-4", NOW)).resolves.toBeUndefined();
+    expect(await ledgerEntries("MOC")).toEqual([]);
+  });
+
   it("drops a closed permanent change once the register is imported after its close", async () => {
     putIssue("MOC-4", PERM);
     await markApproved("MOC-4", PERM, "rec-1", NOW);
@@ -125,5 +175,8 @@ describe("the ledger's reads and writes (backend/ledger.ts)", () => {
     await markApproved("MOC-4", PERM, "rec-1", NOW);
     world.outage = 503;
     await expect(ledgerChanges("MOC-8", NOW)).rejects.toThrow(/503/);
+    delete world.outage;
+    world.issueReadFails = 403; // only "no such work item" may take an entry out
+    await expect(ledgerChanges("MOC-8", NOW)).rejects.toThrow(/403/);
   });
 });
