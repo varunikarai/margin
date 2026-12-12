@@ -17,8 +17,8 @@ exchanger is rated 16 barg, goes through.
 > Built for Atlassian Codegeist 2026, Specialized Industries.
 > **Status: in development.** All six checks are in the engine, and everything
 > under "What works today" runs on the development Jira site: app version
-> 9.4.0, deployed 2026-12-12 from `a/agent-search` with `a/judges-reset`
-> merged. The same day its sample was removed and re-created from the admin
+> 9.5.0, deployed 2026-12-12 from `a/judges-reset` `eeff8ec` (main with this
+> branch merged). The same day its sample was removed and re-created from the admin
 > page, so the seven changes are now MOC-23 to MOC-29 and the incidents
 > MOC-30 to MOC-32. The screenshots below were taken earlier, on MOC-13, the
 > same P-101 change.
