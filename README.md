@@ -296,8 +296,9 @@ The full diagram, where every piece of data lives and who acts as whom:
 
 ## Measured
 
-Every number here is produced by a command in this repository, and CI fails
-if the sentences below drift from what the commands give.
+Every number here is produced by a command in this repository
+([which one](#check-every-number)). CI fails if the benchmark or the demo
+plant sentence below drifts from what its command gives.
 
 **Red team.** 117 attacks across 8 categories, 0 got past. Each attack runs
 against the real approval validator, close validator and tool handlers, with
@@ -338,13 +339,13 @@ The plant and the requests are made up for the demo, so this shows what the
 engine decides on a realistic mix, not a real-world rate. Every change and
 its verdict: [docs/MEASURED.md](docs/MEASURED.md).
 
-**Tests.** 285 engine, 872 Forge app and 365 independent Python verifier
-tests, plus the playground's 25 and the benchmark's 11. Every check has an
-independent Python verifier written from its own derivation; both run the
+**Tests.** 285 engine, 936 Forge app and 365 independent Python verifier
+tests, plus the playground's 25 and the benchmark's 11. Every check has a
+second implementation in Python, written from the engineering basis; both run the
 shared vectors in [`test-vectors/`](test-vectors/), and a differential test
 feeds both 3,000 random changes per check (2,000 random sets of open changes
-for B7). The known disagreements and open questions are listed in
-[verification/](verification/).
+for B7). The known disagreements, the open questions and the rules still
+waiting for a sign-off are listed in [verification/](verification/).
 
 ## The checks
 
@@ -397,8 +398,9 @@ outlet only): [what the checks cover](docs/ENGINEERING-BASIS.md#coverage).
   CONFIRMED, MOC REVIEW, NO DATA, BASIS INVALID) and its numbers; the failing
   chain is red.
 - **Plant explorer:** one Jira page lists the work items in the MOC project
-  (the newest 200) with the verdict computed now, whether its approval still
-  holds, filtered to open, refused or overdue temporary changes. It records
+  (the newest 200) with the verdict computed now, the limit it is read by and
+  whether its approval still holds, filtered to open, refused or overdue
+  temporary changes. Choosing a change draws its pressure path. It records
   nothing.
 - **Daily C4 clock:** once a day Margin runs C4 on the open temporary changes
   and flags the overdue ones; the explorer and the panel show the flag. The
