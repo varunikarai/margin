@@ -3,7 +3,7 @@
  * the limit it is read by, and where its approval stands. Reads only.
  */
 import { router, view } from "@forge/bridge";
-import { Fragment, type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import { Component, Fragment, type MouseEvent, type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { STATUS_ORDER, approvalText, plainError, tally, utc } from "../../../src/frontend/look";
 import { api } from "../data";
 import { Button } from "../parts/Button";
@@ -268,7 +268,7 @@ function Bare({ rows, site }: { rows: ExplorerRow[]; site: string }) {
               <td>
                 <ItemLink row={r} site={site} />
               </td>
-              <td>{r.summary}</td>
+              <td className="explorer-change">{r.summary}</td>
               <td>{r.status}</td>
             </tr>
           ))}
@@ -399,7 +399,34 @@ function useWide(): boolean {
   return wide;
 }
 
+/** A fault while drawing says so, with a way back, where React would leave the page blank. */
+class DrawGuard extends Component<{ children: ReactNode }, { failed: string | null }> {
+  override state: { failed: string | null } = { failed: null };
+  static getDerivedStateFromError(e: unknown) {
+    return { failed: plainError(e) };
+  }
+  override render() {
+    if (this.state.failed === null) return this.props.children;
+    return (
+      <main className="screen explorer">
+        <Banner title="The plant explorer could not be drawn" tone="error" onRetry={() => this.setState({ failed: null })}>
+          <p>{this.state.failed}</p>
+          <p>This page only reads, so nothing was changed. The verdict is still on each work item, in its Margin panel.</p>
+        </Banner>
+      </main>
+    );
+  }
+}
+
 export function Explorer() {
+  return (
+    <DrawGuard>
+      <LoadedExplorer />
+    </DrawGuard>
+  );
+}
+
+function LoadedExplorer() {
   const wide = useWide();
   const [site, setSite] = useState("");
   const [page, setPage] = useState<ExplorerPage | null>(null);

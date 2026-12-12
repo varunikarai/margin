@@ -57,8 +57,8 @@ Work item keys depend on your site, so the items are named by summary.
   the change, the verdict, the arithmetic, the limits, the equipment history
   and a sign-off table.
 - **The plant explorer.** Top bar → **Apps** → **Margin plant explorer**:
-  every change in the project, its verdict now, its approval state, overdue
-  temporary changes.
+  every change in the project, its verdict now against its limit, its approval
+  state, overdue temporary changes. Choose one to see its pressure path.
 - **The MCP tools.** Five tools (`check_change`, `check_pressure_change`,
   `check_line_change`, `explain_verdict`, `draft_moc_package`). An admin turns
   them on first: [INSTALL.md section 4](apps/forge/INSTALL.md#4-let-mcp-clients-use-margin-optional).
@@ -107,8 +107,8 @@ Leave the date off to evaluate C4 against today.
 ```bash
 npm test
 ```
-About 5 s. Expected, among the lines: `Tests  279 passed (279)` (engine)
-and `Tests  849 passed (849)` (Forge app, which pins all eight verdicts in
+About 5 s. Expected, among the lines: `Tests  285 passed (285)` (engine)
+and `Tests  936 passed (936)` (Forge app, which pins all eight verdicts in
 `apps/forge/test/demo.test.ts`).
 
 ```bash
@@ -116,5 +116,5 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install -r verification/requirements.txt
 pytest -q verification
 ```
-About 20 s. Expected: `364 passed`. An independent Python version of each
+About 20 s. Expected: `365 passed`. An independent Python version of each
 check, compared with the engine on shared vectors.

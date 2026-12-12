@@ -16,7 +16,7 @@ flowchart LR
     CL[Daily C4 clock<br/>scheduledTrigger]
   end
   subgraph Agents
-    RV[Rovo skill + actions]
+    RV[Rovo agent, skill<br/>and actions]
     MCP[rovo:mcp tools<br/>check_change, check_pressure_change,<br/>check_line_change, explain_verdict,<br/>draft_moc_package]
   end
   WI --> CK
@@ -71,7 +71,10 @@ Six checks, each with its basis in [ENGINEERING-BASIS.md](ENGINEERING-BASIS.md):
 C1 replacement in kind, C2 pump shutoff pressure against downstream design,
 C3 protection layer order, C4 temporary change clock, C5 relief basis,
 C6 trapped-liquid thermal expansion. The verdict is the most severe status
-among the checks that apply (BLOCK, then NEEDS_DATA, NEEDS_MOC, PASS).
+among the checks that apply (BLOCK, then NEEDS_DATA, NEEDS_MOC, PASS). Two
+rules sit around the six: a value ten times or more off the record adds a
+NEEDS_DATA, so a pass on it cannot stand (a BLOCK still does), and a change is
+also checked together with the approved changes on the same pressure path (B7).
 
 ## One check, end to end
 1. The change lives on the work item as JSON in the issue property
@@ -106,9 +109,10 @@ On install or upgrade, the lifecycle trigger (`margin-setup`) only puts one
 job on the `margin-setup` queue, because Forge stops a trigger after 25 s; if
 the queue refuses, it does what fits in those 25 s and a reinstall finishes
 the rest. The queue consumer (`margin-setup-consumer`, up to 300 s, one job at
-a time, a failed step retried a minute later) runs the setup in `setup.ts`: it finds or creates the MOC project, seeds six
-demo changes and the plant records around them (incident items, links, a
-datasheet page per equipment), creates the Margin MOC workflow (Draft →
+a time, a failed step retried a minute later) runs the setup in
+`setup.ts`: it finds or creates the MOC project, seeds eight demo changes and the
+plant records around them (incident items, links, a datasheet page per
+equipment), creates the Margin MOC workflow (Draft →
 Technical review → Hazard review → Approved → Implemented (PSSR) → Closed,
 shape and gates in `core/mocWorkflow.ts`) with the design-limit check on
 *Approve* and the close check on *Close* (C4, then an approval the plant data
@@ -117,7 +121,7 @@ work type onto it while the project still has its template workflow. Any
 other workflow of the project gets the design-limit check on every transition
 into a Done status. With `MARGIN_PLANT_SOURCE=sql`
 it first seeds the SQL register from the demo plant. Every step logs and carries
-on; nothing is deleted, so a reinstall reuses what is there. See
+on; setup deletes nothing, so a reinstall reuses what is there. See
 [apps/forge/INSTALL.md](../apps/forge/INSTALL.md).
 
 ## Who acts as whom
@@ -141,7 +145,8 @@ on; nothing is deleted, so a reinstall reuses what is there. See
 Every module in `apps/forge/manifest.yml`, with what it does, is in the table
 in [apps/forge/README.md](../apps/forge/README.md#what-is-in-it): two workflow
 validators, the issue panel and context panel, the admin page and the global
-page, five actions (three checks sharing one function), the Rovo skill, the MCP module, the SQL register, the
+page, six actions (three checks sharing one function), the Rovo agent and
+skill, the MCP module, the JQL-searchable verdict property, the SQL register, the
 setup trigger and its queue consumer, and the daily scheduled trigger.
 
 ## Layout

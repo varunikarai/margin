@@ -183,6 +183,12 @@ section > .explorer-table {
   white-space: nowrap;
 }
 
+/* A summary is whatever someone typed: one long word breaks inside its cell, not the page. */
+.explorer-change {
+  min-width: 110px;
+  overflow-wrap: anywhere;
+}
+
 /* On a phone the three columns left have to share less than this. */
 @media (min-width: 600px) {
   .explorer-change {

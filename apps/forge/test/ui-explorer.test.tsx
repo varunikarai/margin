@@ -343,4 +343,17 @@ describe("the screen at work", () => {
     await waitFor(() => expect(screen.getByText("Network connection lost")).toBeTruthy());
     expect(await link("MOC-1")).toBeTruthy();
   });
+
+  it("says so, and can try again, when a row cannot be drawn", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const broken = pageOf([row("MOC-1", 1)]);
+    (broken.rows[0]!.governing as { value: unknown }).value = null;
+    bridge.invoke.mockResolvedValue(broken);
+    render(<Explorer />);
+    expect((await screen.findByRole("alert")).textContent).toContain("The plant explorer could not be drawn");
+    bridge.invoke.mockResolvedValue(pageOf(ROWS));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("3 changes cannot be approved today")).toBeTruthy();
+    log.mockRestore();
+  });
 });
