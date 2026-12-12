@@ -685,7 +685,8 @@
               "unit": "barg",
               "source": "DATASHEET",
               "ref": "nameplate"
-            }
+            },
+            "canBeBlockedIn": false
           },
           "reliefBasis": {
             "psvTag": "PSV-101",
@@ -804,6 +805,15 @@
           {
             "assetTag": "E-101",
             "checkId": "C3",
+            "status": "PASS",
+            "alone": {
+              "MOC-204": "PASS"
+            },
+            "outputs": {}
+          },
+          {
+            "assetTag": "E-101",
+            "checkId": "C6",
             "status": "PASS",
             "alone": {
               "MOC-204": "PASS"
