@@ -8,10 +8,11 @@ import { STATUS_ORDER, approvalText, plainError, tally, utc } from "../../../src
 import { api } from "../data";
 import { Button } from "../parts/Button";
 import { LimitBar } from "../parts/LimitBar";
+import { PathDrawing } from "../parts/PathDrawing";
 import { Sheet } from "../parts/Sheet";
 import { StatusMark } from "../parts/StatusMark";
 import type { ExplorerFilter, ExplorerPage, ExplorerRow } from "../types";
-import { EMPTY, FILTERS, FILTER_LABEL, approvalView, clockText, headline, matches, statusMeaning, typeText } from "./explorerView";
+import { EMPTY, FILTERS, FILTER_LABEL, approvalView, clockText, headline, matches, pathCallout, statusMeaning, typeText } from "./explorerView";
 import "./explorer.css";
 
 /** Rows drawn before "Show more", as many as a page of the table held before. */
@@ -73,6 +74,13 @@ export function RowDetail({ row }: { row: ExplorerRow }) {
   return (
     <Sheet title={row.map?.title ?? "Pressure path"} mark={row.key} grid>
       <div className="explorer-detail">
+        {/* Hidden from screen readers: its label is the sentence under it. Still, since pointing
+            down the table changes it with every row. */}
+        {row.map ? (
+          <div aria-hidden="true">
+            <PathDrawing key={row.key} map={row.map} {...pathCallout(row)} animate={false} />
+          </div>
+        ) : null}
         <p className="explorer-path">{row.map ? row.map.line : "No pressure path to draw for this change."}</p>
         {row.verdict ? <p>{row.verdict.headline}</p> : null}
         {row.clock ? <p className="explorer-note">{row.clock}</p> : null}

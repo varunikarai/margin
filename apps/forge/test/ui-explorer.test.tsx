@@ -21,7 +21,7 @@ import { loadPlant } from "../backend/core/plant.ts";
 import { plantMapOrNull } from "../backend/core/plantMap.ts";
 import { checkRaw } from "../backend/core/run.ts";
 import { Explorer, ExplorerView, type ExplorerViewProps } from "../ui/src/screens/Explorer";
-import { approvalView, headline } from "../ui/src/screens/explorerView";
+import { approvalView, headline, pathCallout } from "../ui/src/screens/explorerView";
 
 const NOW = new Date("2026-12-05T06:00:00Z");
 const plant = loadPlant();
@@ -212,8 +212,26 @@ describe("the path sheet", () => {
     expect(chosen).toContain("P-101 at shutoff can reach 10.80 barg (estimate); E-101 is rated 10.00 barg.");
   });
 
+  it("draws the path, with the value on the item whose limit it passes", () => {
+    const html = draw({ page: pageOf(ROWS), chosen: "MOC-1" });
+    expect([...html.matchAll(/data-tag="([^"]+)"/g)].map((m) => m[1])).toEqual(["P-101", "E-101", "PSV-101"]);
+    expect(html.match(/class="cloud/g)).toHaveLength(1);
+    expect(pathCallout(row("MOC-1", 1))).toEqual({ governingTag: "E-101", value: "10.80 barg" });
+    // Read out once: the drawing's own label is the sentence under it.
+    expect(html).toMatch(/aria-hidden="true"><div class="path">/);
+  });
+
+  it("puts the joint value in the sentence, not on a drawing of this change alone", () => {
+    const alone = row("MOC-8", 8);
+    expect(pathCallout(alone)).toEqual({ governingTag: "E-101", value: "9.82 barg" });
+    const joint = { ...alone, governing: { ...alone.governing!, checkId: "B7", value: 10.2385, exceeded: true } };
+    expect(pathCallout(joint)).toEqual({});
+  });
+
   it("says so when the change has no path", () => {
-    expect(words(draw({ page: pageOf(ROWS), chosen: "MOC-5" }))).toContain("No pressure path to draw for this change.");
+    const html = draw({ page: pageOf(ROWS), chosen: "MOC-5" });
+    expect(words(html)).toContain("No pressure path to draw for this change.");
+    expect(html).not.toContain("path-svg");
   });
 
   it("goes back to the hint when a filter hides the chosen row", () => {
