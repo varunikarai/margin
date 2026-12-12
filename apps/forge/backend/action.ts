@@ -96,7 +96,7 @@ export async function checkChange(payload: CheckChangeInput & { context?: unknow
   try {
     // By key, the run is about a work item, so it goes into that item's history.
     if (issueKey) {
-      const outside = notMocKey(issueKey);
+      const outside = await notMocKey(issueKey);
       if (outside) return { verdict: "ERROR", error: outside, allowedOnApproval: false };
       // The key checks the change recorded on the item; values beside it would be dropped.
       const beside = inputsBesideKey(payload as Record<string, unknown>);
@@ -177,7 +177,7 @@ export async function explainVerdict(payload: { issueKey?: string; context?: unk
   const issueKey = keyOf(payload);
   if (!issueKey) return { verdict: "ERROR", error: "issueKey is required, for example MOC-3", allowedOnApproval: false };
   try {
-    const outside = notMocKey(issueKey);
+    const outside = await notMocKey(issueKey);
     if (outside) return { verdict: "ERROR", error: outside, allowedOnApproval: false };
     const beside = valuesBesideKey("explain_verdict", issueKey, payload as Record<string, unknown>);
     if (beside) return { verdict: "ERROR", error: beside, allowedOnApproval: false };
@@ -200,7 +200,7 @@ export async function draftMocPackage(payload: { issueKey?: string; context?: un
   if (!issueKey) return { outcome: "ERROR", error: "issueKey is required, for example MOC-13" };
   try {
     // Before the read: a package page and a link must not land on an item in another project.
-    const outside = notMocKey(issueKey);
+    const outside = await notMocKey(issueKey);
     if (outside) return { outcome: "ERROR", error: outside };
     const beside = valuesBesideKey("draft_moc_package", issueKey, payload as Record<string, unknown>);
     if (beside) return { outcome: "ERROR", error: beside };
@@ -241,7 +241,7 @@ export async function postVerdictComment(payload: { issueKey?: string; context?:
   const issueKey = keyOf(payload);
   if (!issueKey) return { outcome: "ERROR", error: "issueKey is required, for example MOC-13" };
   try {
-    const outside = notMocKey(issueKey);
+    const outside = await notMocKey(issueKey);
     if (outside) return { outcome: "ERROR", error: outside };
     const r = await checkIssueAndRecord(issueKey, "user", { surface: "verdict-comment", who: caller(payload, context) });
     const a = r.assessment;
