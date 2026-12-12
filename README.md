@@ -156,8 +156,10 @@ Screenshots from the development site, 2026-12-05.
   still missing, why (`explain_verdict`), the MOC package on request, and
   `post_verdict_comment`, which posts the verdict with its arithmetic as a
   comment from the person who asked. It refuses any work item outside the MOC
-  project, and it approves, moves and assigns nothing. What it can and cannot
-  do when a work item is assigned to it: [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
+  project, and it approves, moves and assigns nothing. A work item can be
+  assigned to it (once a site admin enables it for work items): it checks the
+  item and drafts the verdict for the assigner to post. Checked on the
+  development site: [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
 - **Tests:** 210 engine, 652 Forge app and 309 independent Python verifier
   tests, plus shared vectors and a differential run between the two.
 

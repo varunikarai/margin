@@ -50,15 +50,16 @@ What the docs (read 2026-12-11) say an app can use:
   backend), so a connector would mean standing up a server only to call the
   same functions, and moving the deterministic check off the platform.
 
-What dev showed (2026-12-12, below): Jira does list the Forge agent for
-assignment. In a work item's *Agents* menu → *See all agents*, **Margin MOC
-reviewer** appears (once per installation, Jira and Confluence) with
-*Assign agent* and "Ready to enable"; until a site admin enables it for work
-items it is not in the menu's own list ("No agents found ... check the agent
-is enabled for work items in Studio"). So on a site that enables it, a work
-item can be assigned to the reviewer, which checks it as in chat and drafts
-its answer for the assigner to post. `post_verdict_comment` is there for
-posting the verdict directly, when someone asks in words.
+What dev showed (2026-12-12, below): a Forge `rovo:agent` can be assigned.
+In a work item's *Agents* menu → *Browse agents* → *All*, **Margin MOC
+reviewer** appears (once per installation, Jira and Confluence) with *Assign
+agent* and "Ready to enable". The first *Assign agent* asks "Enable agent for
+Jira work items?"; after *Enable* the agent starts a session on the item,
+calls `check_change` on it, and answers BLOCK with the arithmetic in the
+item's *Agent sessions*, visible to the person who assigned it, with *Draft
+comment* to post it. `post_verdict_comment` posts the verdict directly when
+someone asks in words. `rovo:agentConnector` (agents hosted outside
+Atlassian) is not needed.
 
 ## Search the verdicts with JQL
 
@@ -154,10 +155,18 @@ instructions now say to check first and to post only when asked in words
 
 **Assignment.** The work item's *Agents* picker does not list the reviewer
 until it is enabled for work items; *See all agents* lists it with *Assign
-agent* and "Ready to enable".
+agent* and "Ready to enable". On MOC-13, *Assign agent* (the Jira
+installation's card) → *Enable* started a session ("Margin MOC reviewer (Jira)
+is now working on this work item"). Its answer under *Agent sessions*: "BLOCK
+(Approval may not proceed)", "P-101: C2 10.80 barg ≥ E-101 design pressure
+10.00 barg.", and every line of C1, C2 and C5, marked "Only visible to you",
+with *Draft comment* and *Refine in Chat*. Forge log:
+`check_change MOC-13: BLOCK` at 09:19:43Z. The draft was not posted.
 
 ![The picker before enabling](img/agents/9-assign-picker-not-listed.jpg)
 ![Browse agents: Margin MOC reviewer, Assign agent](img/agents/10-browse-agents-assignable.jpg)
+![The assigned session starts](img/agents/13-assigned-session-started.jpg)
+![The assigned agent's answer on MOC-13](img/agents/14-assigned-answer-moc13.jpg)
 
 ---
 
