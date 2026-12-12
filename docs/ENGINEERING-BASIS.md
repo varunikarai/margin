@@ -15,6 +15,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | [C4 Temporary-change clock](#c4) | written, engine done (C4-1.2.0 on top of C4-1.1.0), vectors c4-001..013; verifier written and agrees ([verification](../verification/README.md)); C4-1.2.0 time zone rules await Varunika's sign-off | Aeshvarya | Varunika |
 | [C5 Relief basis](#c5) | written, engine done (C5-1.0.1) except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..014; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.3.0), vectors c6-001..011; verifier written, open G1, G3, G4 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
+| [B7 Compounding](#b7) (a wrapper over C2, C3, C5, C6) | written (J-1.0.0, 2026-12-11), engine done, vectors j-001..007; mirror written and agrees; not signed off, not wired into Approve | Varunika | Aeshvarya |
 
 <a id="coverage"></a>
 ### What the checks cover, and what they do not
@@ -819,3 +820,120 @@ page numbers are the printed ones.
 | Water at 30 °C: β 3.03 × 10⁻⁴ K⁻¹, κ 4.48 × 10⁻¹⁰ Pa⁻¹; κ lowest near 46 °C at 4.42 × 10⁻¹⁰ Pa⁻¹ | IAPWS-95 via the `iapws` package at 1 atm, and Kell (1975) in `verification/test_c6_properties.py` | Computed 2026-12-05 by the C6 verifier (`verification/c6.py`); agrees to 0.2% |
 | β at T_max and κ at its lowest point make the estimate conservative | reasoning above | Own choice |
 | A thermal relief valve on record with `thermal expansion` in the relief basis passes the line | none | Own choice: C6 does not size the valve |
+
+---
+
+<a id="b7"></a>
+## B7: Compounding (joint evaluation of open changes)
+
+**Version:** J-1.0.0 (2026-12-11). Written and implemented in one Claude
+session with the engine (`packages/engine/src/joint.ts`) and the mirror
+(`verification/joint.py`); **not signed off** by either author yet.
+
+### Question
+Each check judges one change against the plant record. Two temporary changes
+on the same pump can each pass, and still exceed a limit together: one raises
+the suction pressure, the other fits a larger impeller. Approved one at a
+time, nothing stops the second. B7 asks: with every open change on this
+pressure path in force at once, does any pressure check still pass?
+
+### A wrapper, not a new check
+B7 has no formula of its own. The physics of a combined state is exactly the
+physics of C2, C3, C5 and C6; only their inputs change. A new check id would
+copy those formulas and need its own verifier for each of them, and the two
+copies could drift. So B7 builds the combined state and runs the existing
+checks on it, unchanged: each run carries the inner check's own id, formula,
+version (`C2-1.1.1`, ...) and verdict rules (the 1e-9 limit rule, the
+estimate band, NEEDS_DATA for a missing limit, refused input). B7's version,
+J-1.0.0, covers only the composition rules below. Every check's single-change
+arithmetic and verdict are unchanged; the existing vectors prove it.
+
+C1 (replacement in kind) and C4 (the clock) are not run jointly: each judges
+one change on its own record and has no limit two changes can share.
+
+### Rules
+1. **Pressure path.** The groups made of one item and the items it can
+   pressurise (its `downstream` list) that contain the candidate's asset, or
+   an item whose relief basis names the asset (a relief valve belongs where
+   the items it protects belong); plus the asset itself; plus the relief valve
+   named in the relief basis of every item in those groups. One hop, as the
+   plant model records it.
+2. **Open changes.** The caller passes the changes to count (the app: every
+   change approved and not yet closed). An overdue temporary change is still
+   physically in place, so it counts. The candidate may be among them; each
+   change counts once. Changes on assets off the path are ignored. If no other
+   change is on the path, nothing compounds: the verdict is PASS with no runs,
+   and the change's own verdict stands.
+3. **Combined state of one asset.** The changes on that asset (the candidate
+   included), sorted by id, merged field by field over `newSpec` and
+   `proposedSetpoints`. Two changes that set a field to the same JSON value
+   agree (key order does not matter; 245 mm and 0.245 m do not agree). A field
+   set to two different values is a **conflict**: one pump cannot have two
+   impellers, so the combined state is not defined and the verdict is
+   **NEEDS_DATA**, naming the field, both changes and both values. `oldSpec`
+   is not merged: no joint check reads it.
+4. **Runs.** For each asset with a combined change, in tag order, every check
+   of C2, C3, C5, C6 that applies to the combined change runs on it, against
+   the plant record with every *other* asset's combined numbers (a `newSpec`
+   value with a finite number and a unit) laid over that asset's design data.
+   The asset's own record is not overlaid: its combined change carries its new
+   values, and the record stays the reference (C2 scales the shutoff head from
+   the impeller on record). So a derate of a downstream vessel, a smaller
+   relief valve, or a derate of a booster pump's casing reaches the C2 and C5
+   runs of the pump that feeds it.
+5. **Alone.** Each run also lists the same check on each change of that asset
+   alone, against the plant record, so the arithmetic shows "PASS alone, BLOCK
+   together".
+6. **Verdict.** The worst run (BLOCK, NEEDS_DATA, NEEDS_MOC, PASS); PASS when
+   no check applies to the combined state. Refused input in any run (or in an
+   alone run) refuses the joint evaluation, as `evaluate()` does.
+
+| Condition | Status |
+|---|---|
+| no other open change on the path | PASS (no runs) |
+| two changes set one field to different values | NEEDS_DATA |
+| otherwise | the worst check run on the combined state |
+
+### At Approve
+Approve should refuse the change when the joint verdict is BLOCK or
+NEEDS_DATA, as it does for the change's own verdict, and show the joint
+arithmetic: the open changes, the combined state of each asset, any value laid
+over another asset, "alone" and "together", then the inner check's lines.
+Counting only approved changes means the *second* Approve is the one refused;
+the first was right on what was approved then.
+
+### What B7 does not do
+- It does not follow a path further than the plant model's one hop (a pump
+  that feeds a vessel that feeds a line).
+- It does not decide which change should give way: it refuses the one being
+  approved, and says which others are in force.
+- It does not compute "the others already block without this one": if the
+  approved changes alone already exceed a limit, the candidate is refused with
+  them, and the runs show it.
+- It is not wired into the app yet (see the PR and `b7.md`).
+
+### Reference cases (test vectors j-001..007, `test-vectors/b7-joint.json`)
+P-101 (1.5 barg suction, 850 kg/m³, H₀ 95 m at 240 mm) feeds E-101 (design
+10 barg). MOC-201 raises the suction to 1.9 barg: p_max = 1.9 + 7.9216 =
+9.8216 barg, PASS. MOC-202 fits a 245 mm impeller with a vendor H₀ of 99 m:
+p_max = 1.5 + 8.2551 = 9.7551 barg, PASS. Together: 1.9 + 850 × 9.81 × 99 Pa
+= 1.9 + 8.2551 = 10.1551 barg ≥ 10 barg, **BLOCK** (C2), and C5 BLOCKs too
+(E-101's relief basis does not list a blocked outlet of P-101).
+
+| Vector | Case | Joint status |
+|---|---|---|
+| j-001 | the two changes above | BLOCK (C2, C5) |
+| j-002 | the only other open change is on P-102's path | PASS, no runs |
+| j-003 | two changes fit 245 mm and 250 mm impellers | NEEDS_DATA (1 conflict) |
+| j-004 | E-101 derated to 9.8 barg (C3 PASS alone) with MOC-201: 9.8216 ≥ 9.8 | BLOCK (C2, C5) |
+| j-005 | two changes set the same suction | PASS |
+| j-006 | affinity-law 245 mm impeller with MOC-201, E-101 at 11 barg: 10.1551 barg within 10% on an estimate | NEEDS_DATA |
+| j-007 | j-001 with the candidate also listed as open | BLOCK, counted once |
+
+### Tests
+`packages/engine/test/b7-joint.test.ts` (the vectors, the arithmetic lines,
+order independence, a booster pump in series, the path); and in
+`verification/`, `test_joint_vectors.py` and `test_joint_differential.py`
+(2,000 seeded random sets of open changes through both, compared on the
+verdict, path, contributing changes, conflict count, every run with its
+"alone" statuses, and C2's p_max and H₀ to 1e-9).

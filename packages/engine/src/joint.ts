@@ -1,0 +1,287 @@
+/**
+ * B7: compounding. The joint evaluation of every open change on one pressure
+ * path, so two changes that each pass alone cannot both be approved when
+ * together they exceed a limit.
+ *
+ * It is a wrapper, not a new check: it builds the combined state (the plant as
+ * it stands with every open change on the path in force) and runs the existing
+ * pressure checks (C2, C3, C5, C6) on it, unchanged. Each check's own formula,
+ * version and verdict rules apply; only the inputs are joint.
+ * Rules and their reasons: docs/ENGINEERING-BASIS.md#b7.
+ */
+
+import {
+  type Change,
+  type Check,
+  type CheckResult,
+  type EngineConfig,
+  type Equipment,
+  type Measured,
+  type Status,
+  DEFAULT_CONFIG,
+  EngineInputError,
+  STATUS_SEVERITY,
+} from "./contracts.ts";
+import { C2 } from "./checks/c2-shutoff.ts";
+import { C3 } from "./checks/c3-setpoints.ts";
+import { C5 } from "./checks/c5-relief.ts";
+import { C6 } from "./checks/c6-thermal.ts";
+import { parseInstant } from "./time.ts";
+
+export const JOINT_VERSION = "J-1.0.0";
+
+/** The checks whose limits two changes can share. C1 and C4 judge one change on its own. */
+export const JOINT_CHECKS: readonly Check[] = [C2, C3, C5, C6];
+
+/** One check run on the combined state of one asset. */
+export interface JointRun {
+  assetTag: string;
+  /** The changes whose fields make up this asset's combined state, sorted by id. */
+  changeIds: string[];
+  /** The check's own result on the combined state; its arithmetic opens with the joint lines. */
+  result: CheckResult;
+  /** The same check on each of those changes alone, against the plant record. */
+  alone: Record<string, Status>;
+}
+
+export interface JointVerdict {
+  /** The change being evaluated (the one about to be approved). */
+  changeId: string;
+  status: Status;
+  formulaVersion: string;
+  /** Every equipment tag on the pressure path of the candidate, sorted. */
+  pathTags: string[];
+  /** The other open changes on that path, sorted by id. Empty: nothing compounds. */
+  contributing: string[];
+  /** Fields two changes set to different values. Any one makes the verdict NEEDS_DATA. */
+  conflicts: string[];
+  runs: JointRun[];
+  arithmetic: string[];
+  computedAt: string;
+}
+
+/**
+ * The pressure path of an asset: every group made of one item and the items it
+ * can pressurise (`downstream`) that the asset belongs to (a relief valve
+ * belongs where the items it protects belong), and the relief valve named in
+ * the relief basis of each item in those groups.
+ */
+export function pressurePath(assetTag: string, plant: Equipment[]): string[] {
+  const seeds = new Set<string>([assetTag]);
+  for (const e of plant) if (e.reliefBasis?.psvTag === assetTag) seeds.add(e.tag);
+  const tags = new Set<string>(seeds);
+  for (const root of plant) {
+    const group = [root.tag, ...(root.downstream ?? [])];
+    if (group.some((t) => seeds.has(t))) for (const t of group) tags.add(t);
+  }
+  for (const t of [...tags]) {
+    const psv = plant.find((e) => e.tag === t)?.reliefBasis?.psvTag;
+    if (psv) tags.add(psv);
+  }
+  return [...tags].sort(byCodeUnit);
+}
+
+function byCodeUnit(a: string, b: string): number {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+/** Equality of two JSON values: same type, same numbers and strings, same keys. */
+export function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== typeof b || a === null || b === null || typeof a !== "object") return false;
+  if (Array.isArray(a) !== Array.isArray(b)) return false;
+  if (Array.isArray(a)) {
+    const bb = b as unknown[];
+    return a.length === bb.length && a.every((x, i) => sameValue(x, bb[i]));
+  }
+  const ka = Object.keys(a as object).sort(byCodeUnit);
+  const kb = Object.keys(b as object).sort(byCodeUnit);
+  return (
+    ka.length === kb.length &&
+    ka.every((k, i) => k === kb[i] && sameValue((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
+  );
+}
+
+function isMeasured(x: unknown): x is Measured {
+  return (
+    typeof x === "object" &&
+    x !== null &&
+    typeof (x as Measured).value === "number" &&
+    Number.isFinite((x as Measured).value) &&
+    typeof (x as Measured).unit === "string"
+  );
+}
+
+function show(x: unknown): string {
+  return isMeasured(x) ? `${x.value} ${x.unit}` : JSON.stringify(x);
+}
+
+/** Merge one field map across changes; a field two changes set differently is a conflict. */
+function mergeFields(
+  tag: string,
+  label: string,
+  changes: Change[],
+  pick: (c: Change) => Record<string, unknown> | undefined,
+  conflicts: string[],
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  const from: Record<string, string> = {};
+  for (const c of changes) {
+    for (const [k, v] of Object.entries(pick(c) ?? {})) {
+      if (!(k in out)) {
+        out[k] = v;
+        from[k] = c.id;
+      } else if (!sameValue(out[k], v)) {
+        conflicts.push(
+          `${tag}.${k}${label}: ${from[k]} sets ${show(out[k])}, ${c.id} sets ${show(v)}; one item cannot have both`,
+        );
+      }
+    }
+  }
+  return out;
+}
+
+function describe(c: Change): string {
+  const fields = { ...c.newSpec, ...(c.proposedSetpoints ?? {}) };
+  const parts = Object.entries(fields).map(([k, v]) => `${k} ${show(v)}`);
+  return `${c.id} (${c.type}${parts.length > 0 ? `: ${parts.join(", ")}` : ""})`;
+}
+
+/**
+ * Evaluate a change together with the other open changes on its pressure path.
+ *
+ * `open` is every change still in force or awaiting approval that the caller
+ * wants counted (the app passes the approved, not yet closed changes; an
+ * overdue temporary change is still physically in place, so it counts). The
+ * candidate may appear in it; it is counted once. Changes off the path are
+ * ignored. A pure function: same inputs, same verdict.
+ */
+export function evaluateJoint(
+  candidate: Change,
+  open: readonly Change[],
+  plant: Equipment[],
+  config: EngineConfig = DEFAULT_CONFIG,
+  now?: Date,
+): JointVerdict {
+  if (now === undefined) {
+    if (config.now === undefined) now = new Date();
+    else {
+      const parsed = parseInstant(config.now);
+      if (parsed === undefined) throw new EngineInputError(`now has no UTC offset (Z or ±HH:MM), so it names no instant: ${JSON.stringify(config.now)}`);
+      now = parsed;
+    }
+  }
+  if (Number.isNaN(now.getTime())) throw new EngineInputError(`now is not a valid time: ${String(config.now)}`);
+  const cfg: EngineConfig = { ...config, now: now.toISOString() };
+  const path = pressurePath(candidate.assetTag, plant);
+  const onPath = new Set(path);
+
+  const seen = new Set<string>([candidate.id]);
+  const others: Change[] = [];
+  for (const c of open) {
+    if (seen.has(c.id) || !onPath.has(c.assetTag)) continue;
+    seen.add(c.id);
+    others.push(c);
+  }
+  others.sort((a, b) => byCodeUnit(a.id, b.id));
+  const contributing = others.map((c) => c.id);
+
+  const at = now.toISOString();
+  const base = (status: Status, arithmetic: string[], conflicts: string[] = [], runs: JointRun[] = []): JointVerdict => ({
+    changeId: candidate.id,
+    status,
+    formulaVersion: JOINT_VERSION,
+    pathTags: path,
+    contributing,
+    conflicts,
+    runs,
+    arithmetic,
+    computedAt: at,
+  });
+
+  if (others.length === 0) {
+    return base("PASS", [`No other open change on the pressure path of ${candidate.assetTag} (${path.join(", ")}): nothing compounds, the change's own verdict stands.`]);
+  }
+
+  // Combined state per asset: every change on that asset, merged field by field.
+  const all = [candidate, ...others].sort((a, b) => byCodeUnit(a.id, b.id));
+  const byAsset = new Map<string, Change[]>();
+  for (const c of all) byAsset.set(c.assetTag, [...(byAsset.get(c.assetTag) ?? []), c]);
+  const conflicts: string[] = [];
+  const merged = new Map<string, Change>();
+  for (const tag of [...byAsset.keys()].sort(byCodeUnit)) {
+    const cs = byAsset.get(tag)!;
+    const newSpec = mergeFields(tag, "", cs, (c) => c.newSpec, conflicts);
+    const setpoints = mergeFields(tag, " (proposed setpoint)", cs, (c) => c.proposedSetpoints, conflicts);
+    merged.set(tag, {
+      id: cs.map((c) => c.id).join(" + "),
+      assetTag: tag,
+      type: cs.some((c) => c.type === "temporary") ? "temporary" : "permanent",
+      summary: `combined state of ${cs.map((c) => c.id).join(", ")}`,
+      oldSpec: {},
+      newSpec,
+      ...(Object.keys(setpoints).length > 0 ? { proposedSetpoints: setpoints as Record<string, Measured> } : {}),
+    });
+  }
+  const header = `Open changes on the pressure path of ${candidate.assetTag}: ${all.map(describe).join("; ")}.`;
+  if (conflicts.length > 0) {
+    return base(
+      "NEEDS_DATA",
+      [header, ...conflicts.map((c) => `${c} → the combined state is not defined`), "Close or withdraw one of them, or make them agree, and re-run."],
+      conflicts,
+    );
+  }
+
+  // Each asset's checks run on its combined change, against the plant with the
+  // other assets' combined numbers in force. The asset's own record is not
+  // overlaid: its combined change carries its new values, and its record stays
+  // the reference (C2 scales the shutoff head from the impeller on record).
+  const runs: JointRun[] = [];
+  for (const [tag, change] of merged) {
+    const overlays: string[] = [];
+    const jointPlant = plant.map((e) => {
+      const m = merged.get(e.tag);
+      if (!m || e.tag === tag) return e;
+      const design = { ...e.design };
+      for (const [k, v] of Object.entries(m.newSpec)) {
+        if (!isMeasured(v)) continue;
+        design[k] = v;
+        overlays.push(`${e.tag}.${k} = ${show(v)} (${byAsset.get(e.tag)!.filter((c) => k in c.newSpec).map((c) => c.id).join(", ")})`);
+      }
+      return { ...e, design };
+    });
+    const ids = byAsset.get(tag)!.map((c) => c.id);
+    for (const check of JOINT_CHECKS) {
+      if (!check.appliesTo(change, jointPlant)) continue;
+      const r = check.run(change, jointPlant, cfg);
+      const alone: Record<string, Status> = {};
+      for (const c of byAsset.get(tag)!) {
+        if (check.appliesTo(c, plant)) alone[c.id] = check.run(c, plant, cfg).status;
+      }
+      const lines = [
+        `Combined state of ${tag}: ${ids.join(" + ")}${overlays.length > 0 ? `, with ${overlays.join("; ")}` : ""}.`,
+      ];
+      const aloneIds = Object.keys(alone);
+      if (aloneIds.length > 0) lines.push(`Alone: ${aloneIds.map((id) => `${id} ${alone[id]}`).join(", ")}. Together: ${r.status}.`);
+      runs.push({ assetTag: tag, changeIds: ids, result: { ...r, arithmetic: [...lines, ...r.arithmetic] }, alone });
+    }
+  }
+
+  const status = runs.reduce<Status>(
+    (worst, run) => (STATUS_SEVERITY[run.result.status] > STATUS_SEVERITY[worst] ? run.result.status : worst),
+    "PASS",
+  );
+  const arithmetic = [header];
+  if (runs.length === 0) arithmetic.push("No pressure check applies to the combined state, so nothing compounds.");
+  for (const run of runs) arithmetic.push(`${run.result.checkId} on ${run.assetTag} (${run.changeIds.join(" + ")}): ${run.result.status}`);
+  const compounded = runs.filter((run) => {
+    const alone = Object.values(run.alone).map((s) => STATUS_SEVERITY[s]);
+    return alone.length > 0 && STATUS_SEVERITY[run.result.status] > Math.max(...alone);
+  });
+  for (const run of compounded) {
+    arithmetic.push(
+      `${run.result.checkId} on ${run.assetTag}: ${Object.entries(run.alone).map(([id, s]) => `${id} ${s}`).join(", ")} alone, ${run.result.status} together.`,
+    );
+  }
+  return base(status, arithmetic, [], runs);
+}

@@ -84,6 +84,10 @@ Screenshots from the development site, 2026-12-05; the plant map, 2026-12-12 (ap
 - **Engine:** typed physical units (adding a pressure to a length is an
   error), a pure `evaluate(change, plant)` and checks C1 to C6. Every
   result carries its inputs, units, sources and each arithmetic step.
+  `evaluateJoint` (B7, engine only, not yet wired into Approve) runs C2, C3,
+  C5 and C6 on the combined state of every open change on one pressure path,
+  so two changes that each pass alone are refused together
+  ([basis](docs/ENGINEERING-BASIS.md#b7)).
 - **Plant map:** above the gauges, the pressure path the change puts load on:
   the pump, its discharge line, the items it feeds and the relief valve that
   protects each, drawn from the engine's own trace and the register's
@@ -243,7 +247,9 @@ vectors in [`test-vectors/`](test-vectors/), and a differential test feeds both
 thousands of random changes. All six checks have their Python verifier. Both
 sides agree on every shared vector, and the differential runs agree on 3,000
 of 3,000 random changes per check (C1: the 2,744 the basis decides); the few
-known disagreements are pinned by tests.
+known disagreements are pinned by tests. B7's joint evaluation has a Python
+mirror on top of those verifiers; it agrees on 7 of 7 vectors and on 2,000 of
+2,000 random sets of open changes.
 Questions remain open for the authors of C1, C2, C3 and C6, and neither side
 applies C5's MAWP and 105% / 110% set-pressure rule yet; each is listed in
 [verification/](verification/).
