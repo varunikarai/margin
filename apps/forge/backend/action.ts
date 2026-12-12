@@ -12,7 +12,10 @@
 import { checkIssueAndRecord, checkRaw } from "./check.ts";
 import { getPlant } from "./plantSource.ts";
 import type { Actor as Who } from "./core/history.ts";
+import { missingData, verdictComment } from "./core/comment.ts";
 import { explain } from "./core/explain.ts";
+import { route } from "@forge/api";
+import { jiraJson } from "./jira.ts";
 import { type ProposalInput, buildChange, fieldsNotFor, inputsBesideKey, misnamedInputs, temperatureOrderError, unitSuspectsForChange, unreadQuantityInputs } from "./core/proposal.ts";
 import type { Assessment } from "./core/verdict.ts";
 import { writePackage } from "./package.ts";
@@ -38,6 +41,7 @@ export function toolOutput(a: Assessment) {
       notes: c.notes,
       formulaVersion: c.formulaVersion,
     })),
+    missingData: missingData(a),
     engineVersion: a.engineVersion,
     computedAt: a.computedAt,
     instructions: "Report the verdict and the arithmetic exactly as given. Do not recompute or reword the numbers.",
@@ -50,6 +54,22 @@ interface InvocationContext {
   cloudId?: string;
   /** "ari:cloud:jira::site/<cloudId>" */
   installContext?: string;
+}
+
+/**
+ * The work item the agent was opened on, when the call names none: Rovo passes
+ * it as `context.jira.issueKey` (chat beside a work item, the editor's /ai, an
+ * assigned item). It goes through the same MOC-key refusal as a typed key.
+ */
+export function keyFromContext(payload: { context?: unknown }): string {
+  const jira = (payload.context as { jira?: { issueKey?: unknown } } | undefined)?.jira;
+  return typeof jira?.issueKey === "string" ? jira.issueKey.trim() : "";
+}
+
+/** The key given, else the work item the agent is open on. */
+function keyOf(payload: { issueKey?: unknown; context?: unknown }): string {
+  const given = typeof payload.issueKey === "string" ? payload.issueKey.trim() : "";
+  return given || keyFromContext(payload);
 }
 
 /** The site id, from the invocation or its install context, for the Teamwork Graph. */
@@ -69,11 +89,14 @@ export function caller(payload: { context?: unknown }, context?: InvocationConte
 }
 
 export async function checkChange(payload: CheckChangeInput & { context?: unknown }, context?: InvocationContext) {
-  const issueKey = typeof payload.issueKey === "string" ? payload.issueKey.trim() : "";
+  const given = typeof payload.issueKey === "string" ? payload.issueKey.trim() : "";
+  const tag = typeof payload.assetTag === "string" ? payload.assetTag.trim() : "";
+  // With no key and no equipment, the change is the one on the work item the agent is open on.
+  const issueKey = given || (tag ? "" : keyFromContext(payload));
   try {
     // By key, the run is about a work item, so it goes into that item's history.
     if (issueKey) {
-      const outside = notMocKey(issueKey);
+      const outside = await notMocKey(issueKey);
       if (outside) return { verdict: "ERROR", error: outside, allowedOnApproval: false };
       // The key checks the change recorded on the item; values beside it would be dropped.
       const beside = inputsBesideKey(payload as Record<string, unknown>);
@@ -151,10 +174,10 @@ function valuesBesideKey(tool: string, issueKey: string, payload: Record<string,
  * language from a fixed template, plus the same verdict fields as check_change.
  */
 export async function explainVerdict(payload: { issueKey?: string; context?: unknown }, context?: InvocationContext) {
-  const issueKey = typeof payload.issueKey === "string" ? payload.issueKey.trim() : "";
+  const issueKey = keyOf(payload);
   if (!issueKey) return { verdict: "ERROR", error: "issueKey is required, for example MOC-3", allowedOnApproval: false };
   try {
-    const outside = notMocKey(issueKey);
+    const outside = await notMocKey(issueKey);
     if (outside) return { verdict: "ERROR", error: outside, allowedOnApproval: false };
     const beside = valuesBesideKey("explain_verdict", issueKey, payload as Record<string, unknown>);
     if (beside) return { verdict: "ERROR", error: beside, allowedOnApproval: false };
@@ -173,11 +196,11 @@ export async function explainVerdict(payload: { issueKey?: string; context?: unk
  * is and the verdict it records.
  */
 export async function draftMocPackage(payload: { issueKey?: string; context?: unknown }, context?: InvocationContext) {
-  const issueKey = typeof payload.issueKey === "string" ? payload.issueKey.trim() : "";
+  const issueKey = keyOf(payload);
   if (!issueKey) return { outcome: "ERROR", error: "issueKey is required, for example MOC-13" };
   try {
     // Before the read: a package page and a link must not land on an item in another project.
-    const outside = notMocKey(issueKey);
+    const outside = await notMocKey(issueKey);
     if (outside) return { outcome: "ERROR", error: outside };
     const beside = valuesBesideKey("draft_moc_package", issueKey, payload as Record<string, unknown>);
     if (beside) return { outcome: "ERROR", error: beside };
@@ -204,6 +227,39 @@ export async function draftMocPackage(payload: { issueKey?: string; context?: un
     };
   } catch (err) {
     console.error(`draft_moc_package failed: ${err instanceof Error ? err.stack : String(err)}`);
+    return { outcome: "ERROR", error: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/**
+ * Rovo action `post_verdict_comment`: checks the change on a MOC work item,
+ * records the run, and posts the verdict with its arithmetic and the missing
+ * data as a comment, as the person who asked. It approves, transitions and
+ * assigns nothing; Jira refuses the comment if that person may not comment.
+ */
+export async function postVerdictComment(payload: { issueKey?: string; context?: unknown }, context?: InvocationContext) {
+  const issueKey = keyOf(payload);
+  if (!issueKey) return { outcome: "ERROR", error: "issueKey is required, for example MOC-13" };
+  try {
+    const outside = await notMocKey(issueKey);
+    if (outside) return { outcome: "ERROR", error: outside };
+    const r = await checkIssueAndRecord(issueKey, "user", { surface: "verdict-comment", who: caller(payload, context) });
+    const a = r.assessment;
+    const { body } = await jiraJson<{ id?: string; self?: string }>(route`/rest/api/3/issue/${issueKey}/comment`, {
+      method: "POST",
+      as: "user",
+      body: { body: verdictComment(a, r.recordError ? undefined : r.record.id) },
+    });
+    console.log(`post_verdict_comment ${issueKey}: ${a.status}, comment ${body?.id ?? "?"}`);
+    return {
+      outcome: "POSTED",
+      issueKey,
+      commentId: body?.id,
+      ...toolOutput(a),
+      instructions: "Tell the user the comment was posted on the work item, with the verdict exactly as returned. Do not reword the numbers.",
+    };
+  } catch (err) {
+    console.error(`post_verdict_comment failed: ${err instanceof Error ? err.stack : String(err)}`);
     return { outcome: "ERROR", error: err instanceof Error ? err.message : String(err) };
   }
 }

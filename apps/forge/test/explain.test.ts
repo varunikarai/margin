@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../backend/jira.ts", () => ({ readChangeProperty: vi.fn() }));
+vi.mock("../backend/search.ts", () => ({ historyForIndex: vi.fn(async () => []), indexVerdict: vi.fn(async () => undefined) }));
 
 import { readChangeProperty } from "../backend/jira.ts";
 import { explainVerdict } from "../backend/action.ts";
