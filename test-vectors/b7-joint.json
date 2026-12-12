@@ -1,6 +1,6 @@
 {
   "check": "B7",
-  "formulaVersion": "J-1.1.0",
+  "formulaVersion": "J-1.2.0",
   "tolerance": {
     "relative": 1e-06
   },

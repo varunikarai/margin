@@ -17,6 +17,7 @@ import {
   type EngineConfig,
   type Equipment,
   type Measured,
+  type ReliefBasis,
   type Status,
   DEFAULT_CONFIG,
   EngineInputError,
@@ -29,7 +30,7 @@ import { C5 } from "./checks/c5-relief.ts";
 import { C6 } from "./checks/c6-thermal.ts";
 import { parseInstant } from "./time.ts";
 
-export const JOINT_VERSION = "J-1.1.0";
+export const JOINT_VERSION = "J-1.2.0";
 
 /** The checks whose limits two changes can share. C1 and C4 judge one change on its own. */
 export const JOINT_CHECKS: readonly Check[] = [C2, C3, C5, C6];
@@ -101,6 +102,11 @@ export function sameValue(a: unknown, b: unknown): boolean {
     ka.length === kb.length &&
     ka.every((k, i) => k === kb[i] && sameValue((a as Record<string, unknown>)[k], (b as Record<string, unknown>)[k]))
   );
+}
+
+function isReliefBasis(x: unknown): x is ReliefBasis {
+  const b = x as Partial<ReliefBasis> | null;
+  return typeof b === "object" && b !== null && typeof b.psvTag === "string" && Array.isArray(b.scenariosCovered) && b.scenariosCovered.every((t) => typeof t === "string");
 }
 
 function isMeasured(x: unknown): x is Measured {
@@ -258,12 +264,30 @@ export function evaluateJoint(
       const m = merged.get(e.tag);
       if (!m || e.tag === tag) return e;
       const design = { ...e.design };
+      const next: Equipment = { ...e, design };
+      const by = (k: string) => byAsset.get(e.tag)!.filter((c) => k in c.newSpec).map((c) => c.id).join(", ");
       for (const [k, v] of Object.entries(m.newSpec)) {
-        if (!isMeasured(v)) continue;
-        design[k] = v;
-        overlays.push(`${e.tag}.${k} = ${show(v)} (${byAsset.get(e.tag)!.filter((c) => k in c.newSpec).map((c) => c.id).join(", ")})`);
+        // J-1.2.0: what the checks read off another item is laid over too, not
+        // only its numbers: a relief basis an approved change removes or
+        // rewrites (C2, C5, C6 read it), its routing, and true/false facts
+        // such as canBeBlockedIn. Free text is not read by any check.
+        if (isMeasured(v)) {
+          design[k] = v;
+          overlays.push(`${e.tag}.${k} = ${show(v)} (${by(k)})`);
+        } else if (k === "reliefBasis") {
+          if (v === null) delete next.reliefBasis;
+          else if (isReliefBasis(v)) next.reliefBasis = v;
+          else throw new EngineInputError(`${e.tag}: reliefBasis in ${by(k)} must be a relief valve tag and a list of scenarios`);
+          overlays.push(`${e.tag}.reliefBasis = ${v === null ? "removed" : JSON.stringify(v)} (${by(k)})`);
+        } else if (k === "downstream" && Array.isArray(v)) {
+          next.downstream = v as string[];
+          overlays.push(`${e.tag}.downstream = ${(v as string[]).join(", ")} (${by(k)})`);
+        } else if (typeof v === "boolean") {
+          (design as Record<string, unknown>)[k] = v;
+          overlays.push(`${e.tag}.${k} = ${v} (${by(k)})`);
+        }
       }
-      return { ...e, design };
+      return next;
     });
     const ids = byAsset.get(tag)!.map((c) => c.id);
     for (const check of JOINT_CHECKS) {

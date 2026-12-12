@@ -182,3 +182,44 @@ describe("B7 joint evaluation", () => {
     expect(sameValue(null, {})).toBe(false);
   });
 });
+
+describe("what another item's approved change sets is laid over the plant (J-1.2.0)", () => {
+  const base = byId("j-001");
+  // E-101's relief valve listed for a blocked outlet from P-101, so a larger P-101 impeller alone is relieved.
+  const plant = (): Equipment[] =>
+    structuredClone(base.plant).map((e) =>
+      e.tag === "E-101" ? { ...e, reliefBasis: { psvTag: "PSV-101", scenariosCovered: ["fire", "blocked outlet: P-101"] } } : e,
+    );
+  const pump: Change = {
+    id: "MOC-8",
+    assetTag: "P-101",
+    type: "permanent",
+    oldSpec: {},
+    newSpec: {
+      impellerDiameter: { value: 260, unit: "mm", source: "USER" },
+      shutoffHead: { value: 111.5, unit: "m", source: "VENDOR", ref: "vendor curve, 260 mm" },
+      flowAtRelievingPressure: { value: 25, unit: "m3/h", source: "VENDOR", ref: "vendor curve, 260 mm" },
+    },
+  };
+  const relief = (basis: unknown): Change => ({ id: "MOC-4", assetTag: "E-101", type: "permanent", oldSpec: {}, newSpec: { reliefBasis: basis } });
+  const c2On = (v: ReturnType<typeof evaluateJoint>) => v.runs.find((r) => r.assetTag === "P-101" && r.result.checkId === "C2")!;
+
+  it("credits the relief valve when nothing else changes it", () => {
+    expect(evaluate(pump, plant(), base.config).status).toBe("NEEDS_MOC");
+  });
+
+  it("does not credit a relief basis an approved change rewrote without the blocked outlet", () => {
+    const v = evaluateJoint(pump, [relief({ psvTag: "PSV-101", scenariosCovered: ["fire"] })], plant(), base.config);
+    expect(c2On(v).result.status).toBe("BLOCK");
+    expect(c2On(v).result.arithmetic.join(" ")).toContain("E-101.reliefBasis");
+  });
+
+  it("does not credit a relief basis an approved change removed", () => {
+    const v = evaluateJoint(pump, [relief(null)], plant(), base.config);
+    expect(c2On(v).result.status).toBe("BLOCK");
+  });
+
+  it("refuses a relief basis that is not one, as input", () => {
+    expect(() => evaluateJoint(pump, [relief("PSV-101")], plant(), base.config)).toThrow(/reliefBasis/);
+  });
+});

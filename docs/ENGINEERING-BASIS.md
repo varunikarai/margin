@@ -16,7 +16,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | [C5 Relief basis](#c5) | written, engine done (C5-1.0.1) except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..014; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.3.0), vectors c6-001..012; verifier written and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [Input guard](#input-guard) (values ten times off the record, on every change) | written (M-1.0.0, 2026-12-12), engine done, vectors m-001..010; verifier written and agrees; not signed off | Varunika | Aeshvarya |
-| [B7 Compounding](#b7) (a wrapper over C2, C3, C5, C6) | written (J-1.1.0, 2026-12-12), engine done, vectors j-001..010; mirror written and agrees; runs on Approve; not signed off | Varunika | Aeshvarya |
+| [B7 Compounding](#b7) (a wrapper over C2, C3, C5, C6) | written (J-1.2.0, 2026-12-12), engine done, vectors j-001..010; mirror written and agrees; runs on Approve; not signed off | Varunika | Aeshvarya |
 
 <a id="coverage"></a>
 ### What the checks cover, and what they do not
@@ -1015,7 +1015,11 @@ lists the same jumps before it saves and leaves the decision to the person.
 <a id="b7"></a>
 ## B7: Compounding (joint evaluation of open changes)
 
-**Version:** J-1.1.0 (2026-12-12; J-1.0.0 was 2026-12-11). Written and implemented in one Claude
+**Version:** J-1.2.0 (2026-12-12; J-1.1.0 the same day, J-1.0.0 2026-12-11). J-1.2.0 lays over
+another asset not only its numbers but also a relief basis its change rewrites or
+removes, its routing (`downstream`) and true/false facts such as `canBeBlockedIn`;
+before, C2 could credit a relief valve whose basis an approved change had removed.
+Written and implemented in one Claude
 session with the engine (`packages/engine/src/joint.ts`) and the mirror
 (`verification/joint.py`); **not signed off** by either author yet.
 
@@ -1094,7 +1098,18 @@ one change on its own record and has no limit two changes can share.
 
 ### At Approve
 A change its own checks allow is checked again with the project's other changes
-in *Approved* or *Implemented (PSSR)* (`apps/forge/backend/core/together.ts`).
+in force (`apps/forge/backend/core/together.ts`), as the app's in-force ledger
+holds them (`apps/forge/backend/core/ledger.ts`). The ledger is an app property
+per work item that only the app writes: the gate writes it *pending* before it
+reads the others, *approved* when it lets the change through (an approval whose
+entry cannot be written is refused), and Close marks it *closed*. So it counts
+a change being approved at this same moment, an approved or implemented one, a
+temporary one extended back into review with its hardware in, and a permanent
+one closed before the register is imported again to show it. An entry stops
+counting when its work item is rejected or deleted, a closed temporary change
+leaves at once, and a pending entry left by a gate run that never finished is
+ignored after five minutes. Changes approved before the ledger existed still
+count by status, *Approved* or *Implemented (PSSR)* matched without case.
 Approve refuses it when the joint verdict is BLOCK or
 NEEDS_DATA, as it does for the change's own verdict, and shows the joint
 arithmetic: the open changes, the combined state of each asset, any value laid
@@ -1114,11 +1129,16 @@ replay reproduces the refusal. Close does not run it.
 - It does not compute "the others already block without this one": if the
   approved changes alone already exceed a limit, the candidate is refused with
   them, and the runs show it.
-- It does not see two approvals made within the moment Jira's search index
-  takes to catch up; the next check on either item does.
-- It does not count a change still in review, or one approved on a workflow
-  without the *Approved* and *Implemented (PSSR)* statuses (there approval is
-  the transition into Done, and a done change belongs in the register).
+- It does not count a change still in review that was never approved. A
+  change returned to draft after approval still counts (its hardware may be
+  in) until it is closed, rejected or deleted.
+- On a workflow without the MOC statuses, approval is the transition into
+  Done: the ledger then counts the change until a Close the app validates,
+  which such a workflow does not have, so it keeps counting until it is
+  rejected or deleted. That refuses more, never less.
+- Two approvals at the same moment that together exceed a limit are both
+  refused (each sees the other pending); approve one again and it goes
+  through.
 
 ### Reference cases (test vectors j-001..010, `test-vectors/b7-joint.json`)
 P-101 (1.5 barg suction, 850 kg/m³, H₀ 95 m at 240 mm) feeds E-101 (design
