@@ -36,17 +36,17 @@ only fail together) answers **PASS**, **NEEDS_MOC**, **NEEDS_DATA** or
 Rovo agent and the MCP tools relay the engine's verdict unchanged.
 
 > Built for Atlassian Codegeist 2026, Specialized Industries.
-> **Status:** deployed to the development Jira site as app 9.9.0, from main
-> `3da480f` (2026-12-12). Sample work item keys depend on the site, so this
+> **Status:** deployed to the development Jira site as app 9.10.0, built from
+> main `3da480f` (2026-12-12); every screenshot below is from that site. Sample work item keys depend on the site, so this
 > page names them by summary.
 
 ## The verdict, on the work item
 
 <table>
 <tr>
-<td width="33%" valign="top"><b>BLOCK</b>: P-101, 240 → 260 mm<br><img src="docs/img/panel-block.png" alt="Margin panel on 'P-101: replace impeller 240 mm → 260 mm': BLOCK, approval refused. P-101: C2 10.80 barg ≥ E-101 design pressure 10.00 barg. Next: do not approve; change the proposal or attach the vendor curve's shutoff head. Gauge EXCEEDED: 10.80 barg of 10.00 barg (108.0% of limit), over by 0.80 barg on an estimate."></td>
-<td width="33%" valign="top"><b>NEEDS_MOC</b>: P-102, same impeller<br><img src="docs/img/panel-needs-moc.png" alt="Margin panel on 'P-102: replace impeller 240 mm → 260 mm': NEEDS_MOC, may be approved. Not a replacement in kind; MOC review required. C2 10.80 barg < E-102 design pressure 16.00 barg. Gauge WITHIN, ESTIMATE: 10.80 barg of 16.00 barg (67.5% of limit), 5.20 barg headroom."></td>
-<td width="33%" valign="top"><b>PASS</b>: P-101, same 240 mm, new supplier<br><img src="docs/img/panel-pass.png" alt="Margin panel on 'P-101: replacement impeller from a new supplier (240 mm, same spec)': PASS, may be approved. Within the limits checked. C2 9.42 barg < E-101 design pressure 10.00 barg. Gauge WITHIN: 9.42 barg of 10.00 barg (94.2% of limit), 0.58 barg headroom."></td>
+<td width="33%" valign="top"><b>BLOCK</b>: P-101, 240 → 260 mm<br><img src="docs/img/panel-block.png" alt="Margin panel on 'P-101: replace impeller 240 mm → 260 mm': BLOCK, approval refused. P-101: C2 10.80 barg ≥ E-101 design pressure 10.00 barg. Next: do not approve; change the proposal or attach the vendor curve's shutoff head. Pressure path in red: P-101 BLOCK, impeller 260 mm, shutoff 10.80 barg (estimate), to E-101 EXCEEDED, design 10.00 barg, to PSV-101 BASIS INVALID, set 10.00 barg."></td>
+<td width="33%" valign="top"><b>NEEDS_MOC</b>: P-102, same impeller<br><img src="docs/img/panel-needs-moc.png" alt="Margin panel on 'P-102: replace impeller 240 mm → 260 mm': NEEDS_MOC, may be approved. Not a replacement in kind; MOC review required. C2 10.80 barg < E-102 design pressure 16.00 barg. Pressure path all clear: P-102 PASS, shutoff 10.80 barg (estimate), to E-102 WITHIN, design 16.00 barg, to PSV-102, set 16.00 barg."></td>
+<td width="33%" valign="top"><b>PASS</b>: P-101, same 240 mm, new supplier<br><img src="docs/img/panel-pass.png" alt="Margin panel on 'P-101: replacement impeller from a new supplier (240 mm, same spec)': PASS, may be approved. Within the limits checked. C2 9.42 barg < E-101 design pressure 10.00 barg. Pressure path all clear: P-101 PASS, impeller 240 mm, shutoff 9.42 barg, to E-101 WITHIN, design 10.00 barg, to PSV-101, set 10.00 barg."></td>
 </tr>
 </table>
 
@@ -440,7 +440,7 @@ After `npm ci` at the root:
 | Test counts | measured on main `3da480f` | `npm test` prints the engine, Forge app, playground and benchmark counts; `pytest -q verification` the Python count. CI runs all of them on every PR |
 | 3,000 and 2,000 random cases per differential test | a parameter in the tests | `N_CASES` in `verification/test_*_differential.py` |
 | Newest 200 work items (plant explorer, daily clock) | a limit in the code | `MAX_ITEMS` in `apps/forge/backend/project.ts` |
-| App version 9.9.0 on the development site | as deployed, 2026-12-12, from main `3da480f` | not reproducible from a clone: `forge deploy` prints it for the deployer |
+| App version 9.10.0 on the development site | as deployed, 2026-12-12, built from main `3da480f` | not reproducible from a clone: `forge deploy` prints it for the deployer |
 
 ```bash
 npm ci
