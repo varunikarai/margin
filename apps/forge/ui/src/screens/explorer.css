@@ -1,0 +1,260 @@
+/* Plant explorer. Colours and type come from tokens.css and base.css; the shared parts style themselves. */
+.explorer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.explorer p,
+.explorer h1,
+.explorer h2,
+.explorer dl,
+.explorer dd {
+  margin: 0;
+}
+
+.explorer h1 {
+  font-family: var(--font-cond);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+.explorer h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.explorer header {
+  display: grid;
+  gap: 6px;
+}
+
+.explorer-sub,
+.explorer-note,
+.explorer-hint {
+  color: var(--muted);
+}
+
+.explorer-sub {
+  font-size: 13px;
+  max-width: 100ch;
+}
+
+.explorer-note {
+  display: block;
+  font-size: 12px;
+}
+
+.explorer-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Banners: the bar and the bold title carry the tone, not the colour alone. */
+.explorer-banner {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 10px 14px;
+  border-left: 4px solid var(--amber);
+  background: var(--sheet);
+  font-size: 13px;
+}
+
+.explorer-banner[data-tone="error"] {
+  border-color: var(--red);
+  background: var(--red-wash);
+}
+
+/* Tally */
+.explorer-tally {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  background: var(--hair);
+  border: 1px solid var(--hair);
+}
+
+.explorer-tally li {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 10px 14px 12px;
+  background: var(--surface);
+}
+
+.explorer-count {
+  justify-self: end;
+  font-size: 28px;
+  font-weight: 600;
+  line-height: 1.1;
+}
+
+.explorer-tally li[data-status="BLOCK"]:not([data-zero]) .explorer-count {
+  color: var(--red);
+}
+
+.explorer-meaning {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* Filters */
+.explorer-bar,
+.explorer-bar [role="group"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.explorer-bar {
+  justify-content: space-between;
+}
+
+/* Tables */
+.explorer-changes[data-wide] {
+  display: grid;
+  grid-template-columns: minmax(min-content, 1fr) 320px;
+  gap: 16px;
+}
+
+.explorer-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: var(--sheet);
+  border: 1px solid var(--hair);
+  font-size: 13px;
+}
+
+section > .explorer-table {
+  margin-top: 8px;
+}
+
+.explorer-table th,
+.explorer-table td {
+  padding: 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--hair);
+}
+
+.explorer-table th {
+  vertical-align: bottom;
+}
+
+.explorer-changes tbody tr[data-row] {
+  cursor: pointer;
+}
+
+.explorer-changes tbody tr[data-row]:hover,
+.explorer-changes tbody tr[data-chosen] {
+  background: var(--surface);
+}
+
+.explorer-changes tbody tr[data-chosen] > td:first-child {
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+
+/* The key is the row's link: the whole first cell's height is its target. */
+.explorer-link {
+  display: inline-flex;
+  align-items: flex-start;
+  min-width: var(--target);
+  min-height: var(--target);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.explorer-limit {
+  min-width: 160px;
+}
+
+.explorer-verdict {
+  white-space: nowrap;
+}
+
+/* On a phone the three columns left have to share less than this. */
+@media (min-width: 600px) {
+  .explorer-change {
+    min-width: 190px;
+  }
+}
+
+/* Its words line up with the text above them; its padding and border stay as part of the target. */
+.explorer-toggle {
+  margin-left: -9.5px;
+  font-size: 13px;
+}
+
+.explorer-overdue {
+  margin-left: 8px;
+  color: var(--red);
+}
+
+/* An approval that no longer covers the change is boxed, so it never reads like a plain "Approved". */
+.explorer-approval[data-tone="holds"] {
+  font-weight: 600;
+}
+
+.explorer-approval[data-tone="stale"] {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1px dashed var(--amber-ink);
+  color: var(--amber-ink);
+  font-weight: 600;
+}
+
+.explorer-approval[data-tone="none"] {
+  color: var(--muted);
+}
+
+.explorer-more {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  font-size: 13px;
+}
+
+/* The chosen change */
+.explorer-detail {
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.explorer-path {
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.explorer-facts {
+  display: none;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 12px;
+}
+
+@media (max-width: 899px) {
+  .explorer h1 {
+    font-size: 26px;
+  }
+
+  .explorer-changes .explorer-wide-col {
+    display: none;
+  }
+
+  .explorer-facts {
+    display: grid;
+  }
+}

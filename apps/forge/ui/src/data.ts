@@ -1,6 +1,6 @@
 /**
  * Every resolver call the screens make, typed, with no logic. The payloads are the ones the
- * UI Kit screens send today (margin.tsx, explorer.tsx, register.tsx, sample.tsx).
+ * UI Kit screens send today (margin.tsx, register.tsx, sample.tsx).
  */
 import { invoke } from "@forge/bridge";
 import type {

@@ -150,7 +150,8 @@ setup trigger and its queue consumer, and the daily scheduled trigger.
 | `packages/engine` | Contracts, typed units, the six checks, `evaluate()` |
 | `apps/forge/backend/core` | Pure app logic: parsing, verdict wording, history and replay, maths, register CSV, MOC package, workflow wiring |
 | `apps/forge/backend` | Forge I/O: validator, resolvers, actions, setup, stores, Jira, Confluence and Teamwork Graph calls |
-| `apps/forge/src/frontend` | UI Kit: the panel, the context panel, the admin page, the plant explorer |
+| `apps/forge/src/frontend` | UI Kit: the panel, the context panel, the admin page |
+| `apps/forge/ui` | Custom UI (React, built with Vite to `static/ui`): the plant explorer and the shared parts |
 | `apps/forge/skills` | The Rovo skill (`SKILL.md`) |
 | `verification` | Independent Python verifiers and differential tests |
 | `test-vectors` | Shared vectors, one file per check |

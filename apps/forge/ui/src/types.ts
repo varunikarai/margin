@@ -1,9 +1,10 @@
 /**
  * The shapes the resolvers return, as the Custom UI screens read them.
- * Copied verbatim from the UI Kit screens (src/frontend/margin.tsx, explorer.tsx,
+ * Copied verbatim from the UI Kit screens (src/frontend/margin.tsx,
  * register.tsx, sample.tsx); until those files are deleted the copies must match.
  */
 import type { PlantMap } from "../../src/frontend/plantMapSvg";
+import type { GaugeCheck } from "../../src/frontend/gauge";
 import type { Source, Status } from "../../src/frontend/look";
 
 export type { PlantMap, Source, Status };
@@ -157,7 +158,7 @@ export interface GraphHistory {
   error?: string;
 }
 
-// ---- Plant explorer (explorer.tsx) ----
+// ---- Plant explorer (backend/core/explorer.ts) ----
 
 export type ExplorerFilter = "all" | "open" | "refused" | "overdue";
 export type Approval = "approved" | "edited" | "plant-changed" | "not-approved" | "unknown";
@@ -179,6 +180,10 @@ export interface ExplorerRow {
   overdue: boolean;
   clock?: string;
   flagged?: { at: string; line: string };
+  /** The limit the verdict is read by, with what its check said; null when it compared nothing with a limit. */
+  governing: (LimitLine & { check?: GaugeCheck }) | null;
+  /** The pressure path the panel draws for this change; null when there is none to draw. */
+  map: PlantMap | null;
 }
 
 export interface ExplorerPage {

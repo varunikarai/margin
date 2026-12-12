@@ -171,6 +171,12 @@ describe("explorer order and approval wording (design pass 2026-12-09)", () => {
     expect(rows[0]!.key).toBe("MOC-21");
   });
 
+  it("puts a closed change under every open one, and above the items with no change", () => {
+    const closed = (r: ExplorerRow): ExplorerRow => ({ ...r, open: false });
+    const rows = [row("MOC-1", null), closed(row("MOC-2", "PASS")), closed(row("MOC-3", "BLOCK")), row("MOC-4", "PASS"), row("MOC-5", "BLOCK"), closed(row("MOC-6", null))];
+    expect(sortRows(rows).map((r) => r.key)).toEqual(["MOC-5", "MOC-4", "MOC-3", "MOC-2", "MOC-1", "MOC-6"]);
+  });
+
   it("orders numbers as numbers, not as text", () => {
     expect(sortRows([row("MOC-10", "BLOCK"), row("MOC-9", "BLOCK")]).map((r) => r.key)).toEqual(["MOC-9", "MOC-10"]);
   });
