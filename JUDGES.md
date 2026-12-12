@@ -57,8 +57,8 @@ Work item keys depend on your site, so the items are named by summary.
   the change, the verdict, the arithmetic, the limits, the equipment history
   and a sign-off table.
 - **The plant explorer.** Top bar → **Apps** → **Margin plant explorer**:
-  every change in the project, its verdict now, its approval state, overdue
-  temporary changes.
+  every change in the project, its verdict now against its limit, its approval
+  state, overdue temporary changes. Choose one to see its pressure path.
 - **The MCP tools.** Five tools (`check_change`, `check_pressure_change`,
   `check_line_change`, `explain_verdict`, `draft_moc_package`). An admin turns
   them on first: [INSTALL.md section 4](apps/forge/INSTALL.md#4-let-mcp-clients-use-margin-optional).
@@ -108,7 +108,7 @@ Leave the date off to evaluate C4 against today.
 npm test
 ```
 About 5 s. Expected, among the lines: `Tests  403 passed (403)` (engine)
-and `Tests  913 passed (913)` (Forge app, which pins all eight verdicts in
+and `Tests  977 passed (977)` (Forge app, which pins all eight verdicts in
 `apps/forge/test/demo.test.ts`).
 
 ```bash

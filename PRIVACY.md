@@ -9,11 +9,15 @@ that data lives and how to reach us.
 ## Summary
 
 - Margin runs entirely on Atlassian Forge. It has no servers of its own and
-  sends no data outside Atlassian: no external services, no analytics, no
-  tracking. Its production build is eligible for Atlassian's
+  calls no external services: no analytics, no tracking. Data leaves Atlassian
+  only as the answer to an MCP client a person has connected and asked. Its
+  production build is eligible for Atlassian's
   [Runs on Atlassian](https://go.atlassian.com/runs-on-atlassian) program.
-- No language model or other AI service sees your data. Every verdict comes
-  from a deterministic engine that runs inside the app.
+- No language model computes a verdict. Every verdict comes from a
+  deterministic engine that runs inside the app. An AI model sees Margin's
+  answers only when a person asks for them through one: the Rovo agent or
+  skill, which Atlassian runs, or an outside MCP client, which an admin must
+  first allow. The answer then goes to that service under its own terms.
 - Your site's data stays in your Atlassian site and in the app's Forge
   storage, which only the app can read. We do not receive a copy.
 
@@ -46,8 +50,17 @@ On the Jira site where it is installed, through Atlassian's APIs:
   with one datasheet page per piece of demo equipment.
 - When someone saves a change in the Margin panel: that change, in the work
   item's `margin.change` property.
+- After each check on a work item, and once a day for the open ones: the latest
+  verdict, in the work item's `margin` property, so that it can be searched
+  with JQL.
+- When someone asks for the MOC package: a Confluence page for that change,
+  and a link to it on the work item.
+- When someone asks the Rovo agent to post the verdict: a comment on the work
+  item, as that person.
 
-Margin never deletes anything on your site.
+Margin deletes work items only when a Jira administrator chooses **Remove
+sample data** and confirms, and then only the sample items its setup made and
+marked, with any sub-tasks on them. It deletes nothing else on your site.
 
 ## What Margin stores in its own storage
 
@@ -62,6 +75,10 @@ holds:
   distinct data set), each with its SHA-256 hash;
 - the engine and formula versions, the verdict and the arithmetic.
 
+Margin also keeps, in the same places: the equipment register an administrator
+imports, with a record of each import (the account ID, the time, and which tags
+changed), and the result of the daily check on temporary changes.
+
 The account ID is the only personal data Margin collects. It stores no names,
 email addresses or other profile data, beyond anything a person types into a
 change's description.
@@ -70,8 +87,10 @@ change's description.
 
 Margin writes short operational lines to Forge's app log: what setup did
 (work item and page keys, and the account ID of the admin it made lead of a
-new project), each check tool call's work item key or equipment tag with its
-verdict (all three check tools log as `check_change`), and the error message when a step fails. Atlassian decides when
+new project or who removed the sample data), each check's work item key or
+equipment tag with its verdict (the approval check adds its one-line reason),
+the page or comment it wrote, how long the panel took to load, and the error
+message when a step fails. Atlassian decides when
 these logs are visible to us, under its log-access rules for Forge apps.
 
 ## Where the data lives

@@ -1,0 +1,38 @@
+/* Margin's tokens: the spec's Visual system table. Colour is for deviation only; PASS is ink. */
+:root {
+  --ground: #e6e6e3;
+  --surface: #f2f2ef;
+  --sheet: #faf9f5;
+  --grid: #eceae3;
+  --hair: #c4c4bf;
+  --ink: #1c1d1b;
+  --muted: #545551;
+  --dim: #2a5a8a;
+  --red: #b3241b;
+  --red-wash: #f7e4e2;
+  --amber: #f5a524;
+  --amber-ink: #8a5300;
+  --teal: #0b6585;
+
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-cond: "IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --target: 44px;
+}
+
+/* Jira dark mode (view.theme.enable sets data-color-mode on <html>). */
+[data-color-mode="dark"] {
+  --sheet: #1d1f1d;
+  --surface: #232522;
+  --ground: #171816;
+  --ink: #e6e6e1;
+  --muted: #a9aaa5;
+  --hair: #3a3c39;
+  --grid: #262825;
+  --red: #ff6b5e;
+  --red-wash: #3a1f1c;
+  --dim: #7fb0e0;
+  /* Not in the spec's dark list: the light teal and amber ink fall under 4.5:1 on the dark sheet. */
+  --teal: #5fb3d3;
+  --amber-ink: #f5b651;
+}

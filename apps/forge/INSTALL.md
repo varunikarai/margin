@@ -181,9 +181,13 @@ creates everything and has not been timed yet.
 **Apps** (top bar) → **Margin plant explorer** is one page listing every work
 item in the `MOC` project (or the project named in `MARGIN_PROJECT_KEY`): key
 and summary, equipment, change type with the end date of a temporary change,
-the verdict computed now, whether the approval on record still covers the
-change, and the Jira status. Above the table, one lozenge per status counts
-the verdicts and says what each means. The filters show the open items, the ones Margin
+the verdict computed now, the value against the limit it is read by, whether
+the approval on record still covers the change, and the Jira status. The title
+says how many open changes cannot be approved today, and under it each status
+has its count and what it means. Open changes come first, the worst verdict on
+top; closed ones follow, and items with no change have their own table. Choose
+a change to see its pressure path drawn: beside the table on a wide screen,
+under the row on a narrow one. The filters show the open items, the ones Margin
 refuses approval now, and the open temporary changes past their end. Each key
 links to its work item. The page computes every verdict as it loads and
 records none. It reads as the person viewing it, so it lists only the items
@@ -343,9 +347,9 @@ Jira settings → **Apps** → **Margin equipment register** → *Sample data*
   eight changes and three incidents). It deletes an item only when setup
   recorded it and the item still carries setup's `margin.sample` mark for
   that slot and is still in Margin's project; anything else is kept and
-  listed with the reason. It does not delete the project, the Margin MOC
-  workflow or scheme, any status, the datasheet pages in Confluence (Margin
-  has no permission to delete pages) or the verdict history. After a removal,
+  listed with the reason. Sub-tasks added to a sample item go with it. It does
+  not delete the project, the Margin MOC workflow or scheme, any status, the
+  datasheet pages in Confluence or the verdict history. After a removal,
   an app upgrade does not bring the sample back.
 - **Re-create sample data** queues one setup run (the same one an install
   runs). About a minute later the sample items are back, with new keys; the
@@ -367,8 +371,8 @@ What goes and what stays:
 - **Stays:** the project, its work items (incidents included) and their links,
   the Plant Engineering space and its datasheets, each item's `margin.change`,
   the `margin.demo`, `margin.records` and `margin.setup` records, the **Margin MOC workflow**
-  and its scheme, and Margin's checks on the workflows. Margin never deletes
-  anything on your site. If you are not reinstalling, move the project back
+  and its scheme, and Margin's checks on the workflows. Uninstalling
+  deletes nothing on your site. If you are not reinstalling, move the project back
   to its old scheme (*Project settings → Workflows → Switch scheme*), delete
   the Margin MOC workflow and scheme, remove the check from any other
   workflow (the transition into Done → *Rules*), and delete the project if

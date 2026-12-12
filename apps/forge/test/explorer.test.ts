@@ -12,9 +12,12 @@ import { getExplorer } from "../backend/explorer.ts";
 import { MAX_ITEMS, mocProjectKey, projectItems } from "../backend/project.ts";
 import { type ExplorerIssue, type ExplorerRow, countRows, explorerRow, matches, sortRows } from "../backend/core/explorer.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
+import { governingLimit } from "../backend/core/governing.ts";
 import { approvalState, buildRecord, changeHash, hashOf, type VerdictRecord } from "../backend/core/history.ts";
 import { loadPlant } from "../backend/core/plant.ts";
+import { plantMap } from "../backend/core/plantMap.ts";
 import { checkRaw } from "../backend/core/run.ts";
+import type { Assessment, LimitLine } from "../backend/core/verdict.ts";
 
 const change = (slot: string) => DEMO_CHANGES.find((d) => d.slot === slot)!.change;
 const NOW = new Date("2026-12-05T06:00:00Z");
@@ -168,6 +171,12 @@ describe("explorer order and approval wording (design pass 2026-12-09)", () => {
     expect(rows[0]!.key).toBe("MOC-21");
   });
 
+  it("puts a closed change under every open one, and above the items with no change", () => {
+    const closed = (r: ExplorerRow): ExplorerRow => ({ ...r, open: false });
+    const rows = [row("MOC-1", null), closed(row("MOC-2", "PASS")), closed(row("MOC-3", "BLOCK")), row("MOC-4", "PASS"), row("MOC-5", "BLOCK"), closed(row("MOC-6", null))];
+    expect(sortRows(rows).map((r) => r.key)).toEqual(["MOC-5", "MOC-4", "MOC-3", "MOC-2", "MOC-1", "MOC-6"]);
+  });
+
   it("orders numbers as numbers, not as text", () => {
     expect(sortRows([row("MOC-10", "BLOCK"), row("MOC-9", "BLOCK")]).map((r) => r.key)).toEqual(["MOC-9", "MOC-10"]);
   });
@@ -192,7 +201,66 @@ describe("explorer order and approval wording (design pass 2026-12-09)", () => {
   });
 });
 
+describe("the limit a row is read by", () => {
+  const line = (l: Partial<LimitLine>): LimitLine => ({ checkId: "C2", name: "E-101 design pressure", value: 9, limit: 10, unit: "barg", exceeded: false, ...l });
+  const of = (limits: LimitLine[], checks: unknown[] = []) => governingLimit({ limits, checks } as unknown as Assessment);
+
+  it("is the first line over its limit, however little headroom the others leave", () => {
+    const over = line({ value: 10.8, exceeded: true });
+    expect(of([line({ value: 9.99 }), over, line({ value: 50, exceeded: true })])).toEqual(over);
+  });
+
+  it("is the refused line, not one a relief valve carries", () => {
+    const refused = line({ checkId: "C6", value: 12, exceeded: true });
+    const carried = line({ value: 10.8, exceeded: true, carriedBy: "PSV-101" });
+    expect(of([carried, refused])).toEqual(refused);
+    expect(of([line({}), carried])).toEqual(carried);
+  });
+
+  it("with none over, is the line with the least headroom for its size", () => {
+    const tight = line({ value: 9.9 });
+    expect(of([line({ value: 90, limit: 100 }), tight, line({ value: 1, limit: 2 })])).toEqual(tight);
+    expect(of([tight, line({ value: -1, limit: 0 })])?.limit).toBe(0);
+  });
+
+  it("is null when nothing was compared with a limit (an overdue clock, an unreadable change)", () => {
+    expect(of([])).toBeNull();
+    for (const raw of [change("change-5"), "not a change"]) {
+      expect(explorerRow(issue("MOC-5"), raw, checkRaw("MOC-5", raw, plant, NOW), none).governing).toBeNull();
+    }
+  });
+
+  it("carries what its check said, so an unconfirmed estimate is not shown as within", () => {
+    const raw = { ...change("change-1"), newSpec: { impellerDiameter: { value: 245, unit: "mm" } } };
+    const a = checkRaw("MOC-1", raw, plant, NOW);
+    expect(a.status).toBe("NEEDS_DATA");
+    expect(explorerRow(issue("MOC-1"), raw, a, none).governing).toEqual({ ...a.limits[0], exceeded: false, check: { status: "NEEDS_DATA", estimate: true } });
+  });
+});
+
 describe("getExplorer", () => {
+  it("gives each row the panel's own map and the limit it is read by", async () => {
+    pages({ issues: [searchIssue("MOC-1", change("change-1")), searchIssue("MOC-5", change("change-5")), searchIssue("MOC-9", undefined)], isLast: true });
+    const row = new Map((await getExplorer(NOW)).rows.map((r) => [r.key, r]));
+    const a = checkRaw("MOC-1", change("change-1"), plant, NOW);
+    expect(row.get("MOC-1")!.map).toEqual(plantMap(a, plant));
+    expect(row.get("MOC-1")!.map!.nodes.map((n) => n.tag)).toEqual(["P-101", "E-101", "PSV-101"]);
+    expect(row.get("MOC-1")!.governing).toMatchObject({ name: "E-101 design pressure", limit: 10, exceeded: true, check: { status: "BLOCK" } });
+    expect(row.get("MOC-1")!.governing!.value).toBeCloseTo(10.7968, 4);
+    for (const k of ["MOC-5", "MOC-9"]) expect(row.get(k)).toMatchObject({ map: null, governing: null });
+  });
+
+  it("reads a row against the joint limit when an approved change on the same pump decides it", async () => {
+    // The sample pair: each holds E-101's 10 barg alone, both at once do not.
+    const inForce = searchIssue("MOC-4", change("change-4"));
+    inForce.fields = { summary: "in force", status: { name: "Approved", statusCategory: { key: "indeterminate" } } };
+    pages({ issues: [searchIssue("MOC-8", change("change-8")), inForce], isLast: true });
+    const r = (await getExplorer(NOW)).rows.find((x) => x.key === "MOC-8")!;
+    expect(r.governing).toMatchObject({ checkId: "B7", exceeded: true, check: { status: "BLOCK" } });
+    expect(r.governing!.value).toBeCloseTo(10.24, 2);
+    expect(r.map!.line).toContain("Together with MOC-4");
+  });
+
   it("lists every item of the MOC project with its verdict, as the user, and records nothing", async () => {
     records.push(approvedRecord("MOC-2", change("change-2")));
     pages({ issues: [searchIssue("MOC-5", change("change-5")), searchIssue("MOC-2", change("change-2")), searchIssue("MOC-9", undefined)], isLast: true });
