@@ -3,13 +3,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // The Jira calls are the only I/O; everything else runs for real (engine included).
 // No other change is approved on the project; test/together.test.ts covers the ones that are.
 vi.mock("../backend/approved.ts", () => ({ approvedChanges: vi.fn(async () => []) }));
+vi.mock("../backend/ledger.ts", () => ({ markPending: vi.fn(async () => {}), markApproved: vi.fn(async () => {}), clearPending: vi.fn(async () => {}), markClosed: vi.fn(async () => {}), ledgerChanges: vi.fn(async () => []) }));
 vi.mock("../backend/jira.ts", () => ({ readChangeProperty: vi.fn() }));
 // The history store is the other I/O: an in-memory stand-in records what would be stored.
 // The searchable copy of the verdict (issue property `margin`) has its own tests in search-property.test.ts.
 vi.mock("../backend/search.ts", () => ({ historyForIndex: vi.fn(async () => []), indexVerdict: vi.fn(async () => undefined) }));
 vi.mock("../backend/store.ts", () => ({ saveRecord: vi.fn() }));
 
+import { approvedChanges } from "../backend/approved.ts";
 import { readChangeProperty } from "../backend/jira.ts";
+import { clearPending, markApproved, markPending } from "../backend/ledger.ts";
 import { saveRecord } from "../backend/store.ts";
 import { run as validate } from "../backend/validator.ts";
 import { changeFromInputs, checkChange } from "../backend/action.ts";
@@ -41,6 +44,40 @@ describe("workflow validator", () => {
   it("allows change #2", async () => {
     read.mockResolvedValue(change("change-2"));
     expect(await validate(event("MOC-4"))).toEqual({ result: true });
+  });
+
+  it("puts the change in the ledger as pending before it reads the others, then approved with its record", async () => {
+    read.mockResolvedValue(change("change-2"));
+    vi.mocked(markPending).mockClear();
+    vi.mocked(markApproved).mockClear();
+    expect(await validate(event("MOC-4"))).toEqual({ result: true });
+    expect(vi.mocked(markPending).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(approvedChanges).mock.invocationCallOrder.at(-1)!);
+    expect(markApproved).toHaveBeenCalledWith("MOC-4", change("change-2"), expect.any(String));
+  });
+
+  it("refuses when the approved changes cannot be read, and takes the pending entry out", async () => {
+    read.mockResolvedValue(change("change-2"));
+    vi.mocked(approvedChanges).mockRejectedValueOnce(new Error("MOC has more than 1000 open work items"));
+    vi.mocked(clearPending).mockClear();
+    const r = await validate(event("MOC-4"));
+    expect(r.result).toBe(false);
+    expect(r.errorMessage).toContain("could not run");
+  });
+
+  it("refuses an approval the ledger cannot record: the next approval must see it", async () => {
+    read.mockResolvedValue(change("change-2"));
+    vi.mocked(markApproved).mockRejectedValueOnce(new Error("HTTP 503"));
+    vi.mocked(clearPending).mockClear();
+    const r = await validate(event("MOC-4"));
+    expect(r.result).toBe(false);
+    expect(r.errorMessage).toContain("could not be added to the changes in force");
+    expect(clearPending).toHaveBeenCalledWith("MOC-4");
+  });
+
+  it("refuses when the pending entry cannot be written", async () => {
+    read.mockResolvedValue(change("change-2"));
+    vi.mocked(markPending).mockRejectedValueOnce(new Error("HTTP 503"));
+    expect((await validate(event("MOC-4"))).result).toBe(false);
   });
 
   it("refuses a work item with no change recorded", async () => {

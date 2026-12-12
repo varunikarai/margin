@@ -4,11 +4,12 @@
  * against the plant record and still exceed a limit once both are in the
  * plant: the second one is refused, with the arithmetic of both.
  *
- * Counted: every other change of the project in Approved or Implemented
- * (PSSR). A change still in review is not in force; a closed one belongs in
- * the register. Pure: the caller finds the approved changes
- * (backend/approved.ts), and the record keeps the ones that counted, so a
- * replay needs nothing else.
+ * Counted: every other change of the project the in-force ledger holds
+ * (core/ledger.ts): approved or being approved at this moment, implemented,
+ * extended and back in review, or closed as permanent while the register does
+ * not show it yet; and, from before the ledger, any open item in Approved or
+ * Implemented (PSSR). Pure: the caller finds them (backend/approved.ts), and
+ * the record keeps the ones that counted, so a replay needs nothing else.
  */
 
 import { type Change, type Equipment, type JointVerdict, type Status, DEFAULT_CONFIG, STATUS_SEVERITY, evaluateJoint, pressurePath } from "@margin/engine";

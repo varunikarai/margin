@@ -1,22 +1,28 @@
 /**
- * The other changes in force on a project, for the joint check (core/together.ts):
- * approved, or implemented and not yet closed. Read as the app, so the gate
- * counts every one, whoever makes the transition. The search index can lag a
- * moment behind a transition; two approvals within that moment are the one
- * case it can miss.
+ * The other changes in force on a project, for the joint check (core/together.ts).
+ * Two sources, one per work item: the app's in-force ledger (core/ledger.ts),
+ * which the Approve gate and Close write and which does not depend on status
+ * names, the search index or timing; and, for changes approved before the
+ * ledger existed, the open items in Approved or Implemented (PSSR), matched
+ * without case. Read as the app, so the gate counts every one, whoever makes
+ * the transition.
  */
 
 import { approvalState } from "./core/history.ts";
 import { MOC_STATUSES } from "./core/mocWorkflow.ts";
 import type { ApprovedChange } from "./core/together.ts";
+import { mergeCounted } from "./core/ledger.ts";
+import { ledgerChanges } from "./ledger.ts";
 import { type ProjectItem, inBatches, projectItems } from "./project.ts";
 import { listRecords } from "./store.ts";
 
-const IN_FORCE: ReadonlySet<string> = new Set(MOC_STATUSES.filter((s) => s.key === "approved" || s.key === "implemented").map((s) => s.name));
+const IN_FORCE: ReadonlySet<string> = new Set(
+  MOC_STATUSES.filter((s) => s.key === "approved" || s.key === "implemented").map((s) => s.name.trim().toLowerCase()),
+);
 
-/** Approved and not yet closed, by the status the MOC workflow gives it. */
+/** Approved and not yet closed, by the status the MOC workflow gives it; a site's own spelling of it counts too. */
 export function inForce(statusName: string): boolean {
-  return IN_FORCE.has(statusName);
+  return IN_FORCE.has(statusName.trim().toLowerCase());
 }
 
 /** Of a project's items, the ones in force, without the item being checked. */
@@ -35,11 +41,13 @@ export async function approvedChanges(issueKey: string, asApproved = false): Pro
   const project = issueKey.slice(0, issueKey.lastIndexOf("-"));
   const { items, truncated } = await projectItems(project, { as: "app", openOnly: true, max: 1000 });
   if (truncated) throw new Error(`${project} has more than 1000 open work items, so the approved ones could not all be read`);
-  if (!asApproved) return approvedOf(items, issueKey);
-  const others = items.filter((i) => i.issue.key !== issueKey && inForce(i.issue.statusName));
+  const ledger = await ledgerChanges(issueKey);
+  if (!asApproved) return mergeCounted(ledger, approvedOf(items, issueKey));
+  const inLedger = new Set(ledger.map((c) => c.id));
+  const others = items.filter((i) => i.issue.key !== issueKey && !inLedger.has(i.issue.key) && inForce(i.issue.statusName));
   const all = await inBatches(others, async (i) => {
     const { approved } = approvalState(await listRecords(i.issue.key), "", "");
     return { id: i.issue.key, change: approved ? approved.change : i.raw };
   });
-  return all.filter((c) => c.change !== undefined && c.change !== null);
+  return mergeCounted(ledger, all.filter((c) => c.change !== undefined && c.change !== null));
 }

@@ -10,6 +10,7 @@
 
 import { checkIssueAndRecord } from "./check.ts";
 import { refusalMessage } from "./core/verdict.ts";
+import { clearPending, markApproved } from "./ledger.ts";
 
 export interface ValidatorEvent {
   issue: { key: string };
@@ -38,7 +39,7 @@ export async function run(event: ValidatorEvent, context?: InvocationContext): P
   try {
     const accountId = transitioner(event, context);
     const transition = { from: event.transition?.from?.id, to: event.transition?.to?.id };
-    const { assessment: a, recordError } = await checkIssueAndRecord(key, "app", {
+    const { assessment: a, raw, record, recordError } = await checkIssueAndRecord(key, "app", {
       surface: "validator",
       who: accountId ? { accountId } : {},
       transition,
@@ -46,9 +47,20 @@ export async function run(event: ValidatorEvent, context?: InvocationContext): P
     console.log(`validator ${key} ${transition.from ?? "?"}->${transition.to ?? "?"}: ${a.status} (${a.headline})${recordError ? " [not recorded]" : ""}`);
     if (!a.allowed) return { result: false, errorMessage: refusalMessage(a) };
     if (recordError) {
+      await clearPending(key).catch(() => undefined);
       return {
         result: false,
         errorMessage: `Margin: ${a.status}, but the verdict could not be stored in the history (${recordError}). The approval is refused until it can be recorded; try again.`,
+      };
+    }
+    // No approval the next one cannot see: the ledger entry is part of it.
+    try {
+      await markApproved(key, raw, record.id);
+    } catch (err) {
+      await clearPending(key).catch(() => undefined);
+      return {
+        result: false,
+        errorMessage: `Margin: ${a.status}, but the approval could not be added to the changes in force (${err instanceof Error ? err.message : String(err)}). The approval is refused until it can; try again.`,
       };
     }
     return { result: true };
