@@ -348,12 +348,27 @@ export function closeGate(a: Assessment, approval?: ApprovalState): CloseDecisio
 
 /**
  * An approved change that is no longer covered by its approval, and that would
- * now be refused, goes back through Approve before it closes. A register import
+ * now be refused, goes back through Approve before it closes; so does a refused
+ * change with no approval on record. A register import
  * that lowers a design limit after approval is the case this catches.
  */
 function reapprovalGate(a: Assessment, approval?: ApprovalState): CloseDecision {
   const ap = approval?.approved;
-  if (!ap || a.allowed || !(approval.plantChanged || approval.changeEdited)) return { allowed: true };
+  if (a.allowed) return { allowed: true };
+  // No approval in the history Close reads, and the change would be refused now. Close reads an
+  // item's newest 50 runs and every check by key adds one, so 50 checks pushed an approval out of
+  // reach: after a register import lowered a limit, a BLOCK closed as if never approved. An
+  // approval of the same change on the same plant data would give the same verdict, so a refused
+  // change with no approval in reach goes back through Approve too.
+  if (!ap) {
+    return {
+      allowed: false,
+      message:
+        `Margin: no approval of ${a.changeId} is in the verdict history Close reads, and checked now it is ${a.status}: ${a.headline} ` +
+        `It cannot be closed. Take "Extend: new review" to send it back to Technical review, and the approval check runs again on the change and plant data as they are now.`,
+    };
+  }
+  if (!(approval.plantChanged || approval.changeEdited)) return { allowed: true };
   const what = [approval.plantChanged && "the plant data has changed", approval.changeEdited && "the change itself was edited"]
     .filter((w): w is string => Boolean(w))
     .join(" and ");
