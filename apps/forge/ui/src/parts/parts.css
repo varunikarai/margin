@@ -1,0 +1,196 @@
+/* The shared parts. These class names live here only. */
+
+/* ---- Button ---- */
+.btn {
+  min-height: var(--target);
+  padding: 0 16px;
+  font: 600 14px/1 var(--font-sans);
+  border-radius: 3px;
+  border: 1.5px solid var(--ink);
+  cursor: pointer;
+}
+.btn:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.btn-primary {
+  background: var(--ink);
+  color: var(--sheet);
+}
+.btn-secondary {
+  background: transparent;
+  color: var(--ink);
+}
+.btn-text {
+  background: transparent;
+  border-color: transparent;
+  color: var(--dim);
+  padding: 0 8px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* ---- Sheet ---- */
+.sheet {
+  border: 1.5px solid var(--ink);
+  background: var(--sheet);
+}
+.sheet-title {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--ink);
+}
+.sheet-title .label {
+  color: var(--ink);
+}
+.sheet-mark {
+  font-size: 11px;
+  color: var(--muted);
+}
+.sheet-body {
+  padding: 10px;
+}
+.sheet-grid {
+  background-image:
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px);
+  background-size: 12px 12px;
+}
+
+/* ---- StatusMark ---- */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+}
+.mark {
+  flex: none;
+}
+.mark-square {
+  fill: var(--red);
+}
+.mark-diamond {
+  fill: var(--teal);
+}
+.mark-triangle {
+  fill: var(--amber);
+  stroke: var(--amber-ink);
+  stroke-width: 0.8;
+}
+.mark-check {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.8;
+}
+.status-BLOCK .status-word {
+  color: var(--red);
+}
+.status-NEEDS_DATA .status-word {
+  color: var(--teal);
+}
+.status-NEEDS_MOC .status-word {
+  color: var(--amber-ink);
+}
+.status-PASS .status-word {
+  color: var(--ink);
+}
+
+/* ---- Annunciator ---- */
+.annunciator {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border: 1.5px solid var(--ink);
+}
+.ann-cell {
+  padding: 6px 4px;
+  text-align: center;
+  font: 600 11px/1.2 var(--font-cond);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  background: var(--surface);
+}
+.ann-cell + .ann-cell {
+  border-left: 1px solid var(--hair);
+}
+.ann-lit.ann-BLOCK {
+  background: var(--red);
+  color: var(--sheet);
+}
+.ann-lit.ann-NEEDS_MOC {
+  background: var(--amber);
+  color: #1c1d1b;
+}
+.ann-lit.ann-NEEDS_DATA {
+  background: var(--teal);
+  color: var(--sheet);
+}
+
+/* ---- LimitBar ---- */
+.limitbar {
+  display: grid;
+  gap: 4px;
+}
+.limitbar-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: baseline;
+}
+.limitbar-title {
+  font-size: 13px;
+  font-weight: 500;
+}
+.limitbar-track {
+  position: relative;
+  height: 10px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+}
+.limitbar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--muted);
+}
+.limitbar-over {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  background: var(--amber);
+}
+.limitbar-over.hatch {
+  background: repeating-linear-gradient(135deg, var(--red) 0 3px, var(--red-wash) 3px 6px);
+}
+.limitbar-tick {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+.limitbar-read {
+  font-size: 12px;
+  color: var(--muted);
+}
+.limitbar-danger .limitbar-fill {
+  background: var(--ink);
+}
+.limitbar-danger .limitbar-state,
+.limitbar-danger .limitbar-margin {
+  color: var(--red);
+}
+.limitbar-carried .limitbar-state,
+.limitbar-carried .limitbar-margin {
+  color: var(--amber-ink);
+}
+.limitbar-unconfirmed .limitbar-state {
+  color: var(--teal);
+}
+.limitbar-ink .limitbar-state {
+  color: var(--ink);
+}
