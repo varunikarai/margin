@@ -50,10 +50,15 @@ What the docs (read 2026-12-11) say an app can use:
   backend), so a connector would mean standing up a server only to call the
   same functions, and moving the deterministic check off the platform.
 
-So the closest real thing Margin does: the reviewer works on the open work
-item with no key typed, and `post_verdict_comment` puts the verdict on the
-item as a comment when asked. What dev showed for assignment is recorded
-under [Checked on dev](#checked-on-dev).
+What dev showed (2026-12-12, below): Jira does list the Forge agent for
+assignment. In a work item's *Agents* menu → *See all agents*, **Margin MOC
+reviewer** appears (once per installation, Jira and Confluence) with
+*Assign agent* and "Ready to enable"; until a site admin enables it for work
+items it is not in the menu's own list ("No agents found ... check the agent
+is enabled for work items in Studio"). So on a site that enables it, a work
+item can be assigned to the reviewer, which checks it as in chat and drafts
+its answer for the assigner to post. `post_verdict_comment` is there for
+posting the verdict directly, when someone asks in words.
 
 ## Search the verdicts with JQL
 
@@ -116,7 +121,43 @@ project.
 
 ## Checked on dev
 
-(filled in below)
+Site one-atlas-odht, app 9.0.0 then 9.2.0 from this branch, 2026-12-12 UTC.
+
+**JQL.** Setup's clock run on the upgrade logged `search property refreshed
+on 6`. In Jira's search:
+
+| JQL | Returned |
+|---|---|
+| `project = MOC AND issue.property[margin].verdict = BLOCK` | MOC-13 (C2), MOC-17 (C4), MOC-22 (C6) |
+| `project = MOC AND marginOverdue = yes` | MOC-17 |
+| `project = MOC AND marginFailingCheck = C2` | MOC-13 (BLOCK), MOC-18 (NEEDS_DATA) |
+| `project = MOC AND marginVerdict IS NOT EMPTY` | the 6 open items with a change: MOC-13, 14, 16, 17, 18, 22 |
+
+MOC-17 also reads `approvalHolds = no`: it was approved, then edited.
+
+![JQL on the verdict](img/agents/8-jql-verdict-block.jpg)
+
+**The reviewer in Rovo chat on MOC-13.** `@Margin MOC reviewer (Jira)`
+"Check the change on this work item." (no key typed) answered "BLOCK.
+Approval may not proceed." with the headline "P-101: C2 10.80 barg ≥ E-101
+design pressure 10.00 barg." and every arithmetic line of C1, C2 and C5 as
+the engine gave them. "Now check PLANT-1." got "Margin reviews MOC work items
+only. I cannot check PLANT-1 as it is not a MOC key."
+
+![The reviewer on MOC-13](img/agents/11-reviewer-moc13-block.jpg)
+![The reviewer refuses PLANT-1](img/agents/12-reviewer-refuses-plant-1.jpg)
+
+The first try (9.0.0) offered `post_verdict_comment` for "Check the change"
+instead of checking; it was cancelled before anything was posted, and the
+instructions now say to check first and to post only when asked in words
+(9.2.0).
+
+**Assignment.** The work item's *Agents* picker does not list the reviewer
+until it is enabled for work items; *See all agents* lists it with *Assign
+agent* and "Ready to enable".
+
+![The picker before enabling](img/agents/9-assign-picker-not-listed.jpg)
+![Browse agents: Margin MOC reviewer, Assign agent](img/agents/10-browse-agents-assignable.jpg)
 
 ---
 
