@@ -77,3 +77,22 @@ describe("render: text from the register is never markup", () => {
     expect(nodeSummary(m.nodes[0]!)).toBe("P-102 · PASS · impeller 260 mm · shutoff 10.80 barg (estimate)");
   });
 });
+
+describe("render: the narrow context panel", () => {
+  // Found by hand on MOC-23 in the context panel: the wide picture shrank to about half size and
+  // its 12px labels read at about 7px. The compact layout stacks the nodes so it is drawn near size.
+  it("stacks the nodes in a picture no wider than the panel, same labels", () => {
+    const wide = plantMapSvg(mapOf("change-1"));
+    const narrow = plantMapSvg(mapOf("change-1"), { compact: true });
+    expect(narrow.width).toBeLessThanOrEqual(340);
+    expect(narrow.height).toBeGreaterThan(wide.height);
+    for (const text of ["P-101", "E-101", "PSV-101", "EXCEEDED", "BASIS INVALID", "design 10.00 barg", "shutoff 10.80 barg (estimate)"]) {
+      expect(narrow.svg).toContain(`>${text}</text>`);
+    }
+    expect(narrow.alt).toBe(wide.alt);
+  });
+
+  it("keeps a one-node map in its own layout", () => {
+    expect(plantMapSvg(mapOf("change-7"), { compact: true }).svg).toBe(plantMapSvg(mapOf("change-7")).svg);
+  });
+});

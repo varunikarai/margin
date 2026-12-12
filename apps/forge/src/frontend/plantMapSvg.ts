@@ -115,29 +115,76 @@ export interface MapPicture {
   height: number;
 }
 
-/** The picture, its data URI for UI Kit's Image, and a text alternative that says everything it shows. */
-export function plantMapSvg(map: PlantMap): MapPicture {
+/** Where each node sits: its symbol's centre, and where its text block starts and how it is aligned. */
+interface Place {
+  x: number;
+  y: number;
+  tx: number;
+  ty: number;
+  anchor: "middle" | "start";
+}
+
+const COMPACT_W = 340;
+const SLOT_H = 88;
+
+/**
+ * The picture, its data URI for UI Kit's Image, and a text alternative that says everything it shows.
+ *
+ * Wide (the issue panel): left to right, pump → items → relief valves, text under each symbol.
+ * Compact (the narrow context panel): the same nodes stacked top to bottom, text beside each
+ * symbol, so the picture is drawn near its own size and the labels stay readable. A one-node map
+ * is drawn wide in both.
+ */
+export function plantMapSvg(map: PlantMap, opts: { compact?: boolean } = {}): MapPicture {
   const cols = Math.max(...map.nodes.map((n) => n.column)) + 1;
   const rows = Math.max(...map.nodes.map((n) => n.row)) + 1;
-  const width = Math.max(360, 225 * cols);
-  const height = rows * ROW_H + 12;
-  const colX = (c: number) => Math.round((width / cols) * (c + 0.5));
-  const rowY = (r: number) => TOP + r * ROW_H;
+  const compact = opts.compact === true && cols > 1;
+  const place = new Map<string, Place>();
+  let width: number;
+  let height: number;
+  if (compact) {
+    // Pump first, then each item followed by its relief valve, indented under it.
+    const order = [...map.nodes].sort((a, b) => (a.column === 0 ? -1 : b.column === 0 ? 1 : a.row - b.row || a.column - b.column));
+    order.forEach((n, k) => {
+      const x = n.column === 2 ? 76 : 50;
+      place.set(n.tag, { x, y: 44 + k * SLOT_H, tx: x + 44, ty: 44 + k * SLOT_H - 12, anchor: "start" });
+    });
+    width = COMPACT_W;
+    height = order.length * SLOT_H + 6;
+  } else {
+    width = Math.max(360, 225 * cols);
+    height = rows * ROW_H + 12;
+    for (const n of map.nodes) {
+      const x = Math.round((width / cols) * (n.column + 0.5));
+      const y = TOP + n.row * ROW_H;
+      place.set(n.tag, { x, y, tx: x, ty: y + 46, anchor: "middle" });
+    }
+  }
   const at = new Map(map.nodes.map((n) => [n.tag, n]));
 
   const edges = map.edges
     .map((e) => {
       const a = at.get(e.from);
       const b = at.get(e.to);
-      if (!a || !b) return "";
-      const [x1, y1] = port(a.kind, colX(a.column), rowY(a.row), "out");
-      const [x2, y2] = port(b.kind, colX(b.column), rowY(b.row), "in");
-      const mid = Math.round((x1 + x2) / 2);
+      const pa = place.get(e.from);
+      const pb = place.get(e.to);
+      if (!a || !b || !pa || !pb) return "";
       const color = e.failing ? TONE_COLOR.BLOCK.stroke : TONE_COLOR.NEUTRAL.stroke;
       const dash = e.kind === "relief" ? ` stroke-dasharray="6 4"` : "";
       const w = e.failing ? 4 : 2;
+      const [x2, y2] = port(b.kind, pb.x, pb.y, "in");
+      let d: string;
+      if (compact) {
+        // Down from under the upper symbol, then across into the lower one.
+        const down = e.kind === "flow" ? 14 : pa.x;
+        d = e.kind === "flow" ? `M${pa.x - 20} ${pa.y + 10} H${down} V${y2} H${x2 - 6}` : `M${pa.x} ${pa.y + 24} V${y2} H${x2 - 6}`;
+      } else {
+        const [x1, y1] = port(a.kind, pa.x, pa.y, "out");
+        const mid = Math.round((x1 + x2) / 2);
+        d = `M${x1} ${y1} H${mid} V${y2} H${x2 - 6}`;
+      }
       return (
-        `<path d="M${x1} ${y1} H${mid} V${y2} H${x2 - 6}" stroke="${color}" stroke-width="${w}" fill="none"${dash}/>` +
+        `<path d="${d}" stroke="${color}" stroke-width="${w}" fill="none"${dash}/>` +
         `<path d="M${x2 - 8} ${y2 - 5} L${x2} ${y2} L${x2 - 8} ${y2 + 5} Z" fill="${color}"/>`
       );
     })
@@ -145,25 +192,20 @@ export function plantMapSvg(map: PlantMap): MapPicture {
 
   const nodes = map.nodes
     .map((n) => {
-      const x = colX(n.column);
-      const y = rowY(n.row);
+      const p = place.get(n.tag)!;
       const c = TONE_COLOR[n.tone];
-      const parts = [symbol(n.kind, x, y, c.stroke, c.fill, n.failing ? 3.5 : 2)];
-      let ty = y + 46;
-      parts.push(
-        `<text x="${x}" y="${ty}" text-anchor="middle" font-size="15" font-weight="700" fill="#172B4D">${esc(n.tag)}</text>`,
-      );
+      const parts = [symbol(n.kind, p.x, p.y, c.stroke, c.fill, n.failing ? 3.5 : 2)];
+      const text = (y: number, size: number, weight: number, fill: string, body: string, extra = "") =>
+        `<text x="${p.tx}" y="${y}" text-anchor="${p.anchor}" font-size="${size}" font-weight="${weight}" fill="${fill}"${extra}>${esc(body)}</text>`;
+      let ty = p.ty;
+      parts.push(text(ty, 15, 700, "#172B4D", n.tag));
       if (n.word) {
         ty += 16;
-        parts.push(
-          `<text x="${x}" y="${ty}" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="0.5" fill="${c.text}">${esc(n.word)}</text>`,
-        );
+        parts.push(text(ty, 11, 700, c.text, n.word, ' letter-spacing="0.5"'));
       }
       for (const l of n.lines) {
         ty += 15;
-        parts.push(
-          `<text x="${x}" y="${ty}" text-anchor="middle" font-size="12" font-weight="${n.failing ? 700 : 400}" fill="${n.failing ? c.text : "#44546F"}">${esc(l)}</text>`,
-        );
+        parts.push(text(ty, 12, n.failing ? 700 : 400, n.failing ? c.text : "#44546F", l));
       }
       return `<g>${parts.join("")}</g>`;
     })
