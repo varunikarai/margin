@@ -302,3 +302,13 @@ export function plantMap(a: Assessment, plant: Equipment[]): PlantMap | null {
   if (map && joint) map.line += ` Together with ${(a.together ?? []).join(" and ")}, already approved: ${f2(joint.value)} ${joint.unit}, over ${joint.name} ${f2(joint.limit)} ${joint.unit}.`;
   return map;
 }
+
+/** The map for a page; a fault in drawing it only hides the map, never the verdict. */
+export function plantMapOrNull(a: Assessment, plant: Equipment[]): PlantMap | null {
+  try {
+    return plantMap(a, plant);
+  } catch (err) {
+    console.error(`plant map ${a.changeId}: ${err instanceof Error ? err.message : String(err)}`);
+    return null;
+  }
+}

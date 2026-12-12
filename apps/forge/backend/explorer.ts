@@ -14,6 +14,7 @@ import { overdueFlag } from "./core/clock.ts";
 import { approvedOf } from "./approved.ts";
 import { type ExplorerRow, countRows, explorerRow, sortRows } from "./core/explorer.ts";
 import { type ApprovalState, approvalState, changeHash, hashOf } from "./core/history.ts";
+import { plantMapOrNull } from "./core/plantMap.ts";
 import { checkRaw } from "./core/run.ts";
 import { withApproved } from "./core/together.ts";
 import { type Assessment, inputProblem } from "./core/verdict.ts";
@@ -57,7 +58,7 @@ export async function getExplorer(now?: Date) {
       historyFailures++;
       console.error(`explorer ${issue.key}: could not read the history: ${message(err)}`);
     }
-    return explorerRow(issue, raw, assessment, state, overdueFlag(clock, issue.key));
+    return explorerRow(issue, raw, assessment, state, overdueFlag(clock, issue.key), plantMapOrNull(assessment, plant));
   });
   const rows = sortRows(found);
   const warnings: string[] = [];

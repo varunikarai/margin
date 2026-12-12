@@ -7,8 +7,10 @@
  * records it: the Explorer only reads.
  */
 
+import { type GoverningLimit, governingLimit } from "./governing.ts";
 import type { ApprovalState } from "./history.ts";
 import { MOC_STATUSES } from "./mocWorkflow.ts";
+import type { PlantMap } from "./plantMap.ts";
 import type { Assessment } from "./verdict.ts";
 
 export type Filter = "all" | "open" | "refused" | "overdue";
@@ -67,6 +69,10 @@ export interface ExplorerRow {
   clock?: string;
   /** The daily C4 clock's last run flagged this item overdue (see core/clock.ts). */
   flagged?: { at: string; line: string };
+  /** The limit the verdict is read by, for the row's bar; null when it compared nothing with a limit. */
+  governing: GoverningLimit | null;
+  /** The pressure path, the same map the panel draws for this change; null when there is none to draw. */
+  map: PlantMap | null;
 }
 
 function isObject(x: unknown): x is Record<string, unknown> {
@@ -106,7 +112,8 @@ export function clockLine(a: Assessment | null): Assessment["checks"][number] | 
  * One row. `raw` is the `margin.change` property (undefined when the item has
  * none), `assessment` the verdict computed on it now (null when there is no
  * change), `approval` the state from its history (undefined when the history
- * could not be read), `flagged` what the daily clock said, if it flagged it.
+ * could not be read), `flagged` what the daily clock said, if it flagged it,
+ * `map` the plant map drawn from the same assessment.
  * "overdue" is always C4 computed now: a flag from this morning does not keep
  * an item overdue after its end date was extended.
  */
@@ -116,6 +123,7 @@ export function explorerRow(
   assessment: Assessment | null,
   approval: ApprovalState | undefined,
   flagged?: { at: string; line: string },
+  map: PlantMap | null = null,
 ): ExplorerRow {
   const changeType = changeTypeOf(raw);
   const tag = isObject(raw) && typeof raw["assetTag"] === "string" && raw["assetTag"].trim() ? raw["assetTag"].trim() : null;
@@ -139,6 +147,8 @@ export function explorerRow(
     overdue: open && changeType === "temporary" && c4?.status === "BLOCK",
     ...(c4?.arithmetic[0] ? { clock: c4.arithmetic[0] } : {}),
     ...(flagged ? { flagged } : {}),
+    governing: assessment ? governingLimit(assessment) : null,
+    map,
   };
 }
 
