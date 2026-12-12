@@ -18,14 +18,16 @@ import { view } from "@forge/bridge";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { type Route, routeFor } from "./route";
+import { ExplorerMinimal } from "./screens/ExplorerMinimal";
 import { useTheme } from "./useTheme";
 
 function Screen({ route }: { route: Route }) {
   useTheme();
   switch (route) {
+    case "explorer":
+      return <ExplorerMinimal />;
     case "panel":
     case "context":
-    case "explorer":
     case "register":
       return <p className="screen-message">Loading Margin…</p>;
     default:

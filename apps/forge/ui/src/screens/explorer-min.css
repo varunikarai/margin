@@ -1,0 +1,58 @@
+.explorer-min {
+  max-width: 1200px;
+  display: grid;
+  gap: 12px;
+  background: var(--ground);
+  padding: 16px;
+}
+.explorer-min-intro {
+  margin: 0;
+  color: var(--muted);
+}
+.explorer-min-warning {
+  margin: 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--amber);
+  background: var(--surface);
+}
+.explorer-min-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.explorer-min-table th {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--ink);
+}
+.explorer-min-table td {
+  padding: 8px;
+  vertical-align: top;
+  border-bottom: 1px solid var(--hair);
+}
+.explorer-min-table a {
+  display: inline-block;
+  min-height: 24px;
+  font-weight: 600;
+}
+.explorer-min-summary {
+  color: var(--muted);
+  font-size: 13px;
+}
+.explorer-min-none {
+  color: var(--muted);
+}
+.explorer-min-actions {
+  display: flex;
+  gap: 8px;
+}
+.failure {
+  padding: 10px 12px;
+  border-left: 3px solid var(--red);
+  background: var(--red-wash);
+}
+.failure p {
+  margin: 0 0 8px;
+}
+.failure-title {
+  font-weight: 600;
+}
