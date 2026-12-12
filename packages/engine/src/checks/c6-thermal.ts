@@ -18,7 +18,7 @@ import { EngineInputError } from "../contracts.ts";
 import { type Quantity, DIM, UnitError, fmt, q, sameDim, toDelta } from "../units.ts";
 
 export const C6_ID = "C6";
-export const C6_VERSION = "C6-1.2.1";
+export const C6_VERSION = "C6-1.3.0";
 export const C6_FORMULA = "p_final = p_blocked + (β / κ) · (T_max − T_blocked)";
 
 const REL_TOL = 1e-9;
@@ -103,7 +103,7 @@ export const C6: Check = {
 
   appliesTo(change: Change, plant: Equipment[]) {
     const asset = plant.find((e) => e.tag === change.assetTag);
-    return asset?.kind === "line" && Object.keys(change.newSpec).some((k) => INPUT_SET.has(k));
+    return (asset?.kind === "line" || asset?.kind === "exchanger") && Object.keys(change.newSpec).some((k) => INPUT_SET.has(k));
   },
 
   run(change: Change, plant: Equipment[]): CheckResult {

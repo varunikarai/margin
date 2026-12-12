@@ -14,7 +14,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | [C3 Setpoint ordering](#c3) | written, engine done (C3-1.2.0), vectors c3-001..013; verifier written, open G1 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C4 Temporary-change clock](#c4) | written, engine done (C4-1.2.0 on top of C4-1.1.0), vectors c4-001..013; verifier written and agrees ([verification](../verification/README.md)); C4-1.2.0 time zone rules await Varunika's sign-off | Aeshvarya | Varunika |
 | [C5 Relief basis](#c5) | written, engine done (C5-1.0.1) except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..014; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
-| [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.2.1), vectors c6-001..010; verifier written, open G1, G3, G4 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
+| [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.3.0), vectors c6-001..011; verifier written, open G1, G3, G4 ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 
 <a id="coverage"></a>
 ### What the checks cover, and what they do not
@@ -661,9 +661,18 @@ choice**. OSHA 3918 pages are its printed page numbers.
 <a id="c6"></a>
 ## C6: Trapped-liquid thermal expansion
 
-**Version:** C6-1.2.1 (draft, awaiting verifier sign-off)
+**Version:** C6-1.3.0 (draft, awaiting verifier sign-off)
 
-**Changes:** C6-1.2.1 (2026-12-07): a blocked-in or design pressure below
+**Changes:** C6-1.3.0 (2026-12-11): C6 covers a liquid-full `exchanger`
+shell as well as a `line`. The incident this section cites, the Williams
+reboiler, is an exchanger shell closed in full of liquid propane; entered as
+its real kind, C6 used to skip it (F1 of the real-case replay). The physics is
+the same closed liquid volume, and ignoring wall elasticity keeps the estimate
+on the high side for a shell as for a pipe. Vessels stay out: they usually
+hold a vapour space, which this formula does not model. Every line's output is
+unchanged.
+
+C6-1.2.1 (2026-12-07): a blocked-in or design pressure below
 absolute zero, or a temperature at or below absolute zero, is rejected, as the
 paragraph on rejected input says. Before, a maximum temperature typed as
 −300 °C read as a cooling and the line passed (found by a probe, PR 77).
@@ -730,7 +739,7 @@ expansion as it warms and needs overpressure protection (p.16).
 So C6 is a screening check: a PASS is a real pass; a BLOCK means "this needs
 thermal relief or a reason it cannot be closed in", not "the pipe will fail".
 
-### Inputs (on the `line`, overridable by the change)
+### Inputs (on the `line` or `exchanger`, overridable by the change)
 - `canBeBlockedIn`: true if valves can close the section at both ends while
   it is liquid-full. False: the check passes with nothing to trap.
 - `blockedInPressure` (gauge): the pressure when it is closed in (typically
@@ -749,7 +758,7 @@ thermal relief or a reason it cannot be closed in", not "the pipe will fail".
 ### Verdict
 | Condition | Status |
 |---|---|
-| The change sets none of the inputs above on a line | check does not apply |
+| The change sets none of the inputs above on a line or exchanger, or the item is another kind (vessel, pump, PSV) | check does not apply |
 | `canBeBlockedIn` is false | **PASS**: nothing can be trapped |
 | `canBeBlockedIn` not recorded | **NEEDS_DATA**: say whether the section can be closed in |
 | The relief basis lists `thermal expansion` and its PSV is on record | **PASS**, with Δp shown and a note that the thermal relief valve, not this check, carries the case |
@@ -772,7 +781,10 @@ gas-filled sections (gas is far more compressible; this formula does not
 apply). A vapour space in the section takes up much of the expansion: the CSB's
 Appendix E calculation for two natural gas liquid mixtures notes that the rise
 would have been larger had the start been all liquid. So C6 applies to
-liquid-full sections only, where its estimate is on the high side.
+liquid-full sections only, where its estimate is on the high side: lines and
+exchanger shells, not vessels. An exchanger is entered by its shell (or tube)
+side that can be closed in; the CSB treats a reboiler shell and its piping as
+one volume (App. B p.69), and the same can be entered as one `line`.
 
 ### Reference cases
 | Section | Data | Expected |
@@ -787,6 +799,7 @@ liquid-full sections only, where its estimate is on the high side.
 | Same, T_max = T_blocked | | PASS: no warming, 3 barg < 10 |
 | Same, T_max = T_blocked, design pressure derated to 2 barg | | BLOCK: closed in at 3 barg ≥ 2, before any warming |
 | Same, `canBeBlockedIn` not recorded | | NEEDS_DATA |
+| E-101 exchanger shell with the same data as L-101 (C6-1.3.0) | | BLOCK, same Δp and p_final as L-101 (c6-011) |
 
 <a id="c6-sources"></a>
 ### Sources

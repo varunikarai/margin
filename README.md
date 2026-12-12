@@ -227,7 +227,7 @@ differential tests call the engine through Node and are skipped without it.
 | C3 | Setpoint ordering | Do operating, alarm, trip, relief set and design pressure still sit in the right order? |
 | C4 | Temporary-change clock | Has a temporary change outlived its expiry? |
 | C5 | Relief basis | Does the change create an overpressure case the relief study never covered? |
-| C6 | Trapped-liquid thermal expansion | Can heated, blocked-in liquid overpressure a line? |
+| C6 | Trapped-liquid thermal expansion | Can heated, blocked-in liquid overpressure a line or exchanger shell? |
 
 The physics behind each check, with derivations, assumptions and limits:
 [docs/ENGINEERING-BASIS.md](docs/ENGINEERING-BASIS.md). How much of OSHA

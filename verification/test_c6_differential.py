@@ -8,8 +8,8 @@ to one part in 10^9. Cases cover every rule row: lines that cannot be closed
 in or say nothing, thermal relief in several spellings with and without its
 PSV, each input missing, inputs set by the change, mixed units, no warming
 and cooling, design pressure sitting on p_final, negative beta, kappa or
-bulk modulus at or below zero, and changes that set no C6 input or are on
-another kind of item.
+bulk modulus at or below zero, exchanger shells (C6-1.3.0), and changes that
+set no C6 input or are on another kind of item.
 """
 
 from __future__ import annotations
@@ -82,7 +82,7 @@ def random_case(rng: random.Random, i: int) -> dict:
         if rng.random() < 0.04:
             d.pop(name, None)
 
-    line = {"tag": "L-1", "kind": "line" if rng.random() < 0.95 else rng.choice(["vessel", "pump"]), "design": d}
+    line = {"tag": "L-1", "kind": rng.choice(["line"] * 17 + ["exchanger"] * 2 + ["vessel"]) if rng.random() < 0.95 else rng.choice(["vessel", "pump"]), "design": d}
     plant = [line]
     if rng.random() < 0.3:
         line["reliefBasis"] = {"psvTag": "TRV-1", "scenariosCovered": rng.sample(SPELLINGS, rng.randint(1, 2))}

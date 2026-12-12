@@ -37,7 +37,7 @@ describe("why the form warns: a density typo turns the headline BLOCK into an al
 });
 
 describe("why the form warns on gauge pressures: E-101's design pressure typed in psi is allowed", () => {
-  it("10 → 145 barg passes C3 and leaves the change NEEDS_MOC", () => {
+  it("10 → 145 barg passes C3; only C6 asks a question, and not about the unit", () => {
     const a = assess(
       parseChange("X", {
         assetTag: "E-101",
@@ -48,8 +48,12 @@ describe("why the form warns on gauge pressures: E-101's design pressure typed i
       loadPlant(),
       now,
     );
-    expect(a.status).toBe("NEEDS_MOC");
+    // C6-1.3.0 covers an exchanger shell, and E-101's record does not say
+    // whether the shell can be closed in, so C6 asks for that. Nothing in the
+    // checks notices that 145 is a psi value, which is why the form warns.
+    expect(a.status).toBe("NEEDS_DATA");
     expect(a.checks.find((c) => c.checkId === "C3")?.status).toBe("PASS");
+    expect(a.checks.find((c) => c.checkId === "C6")?.status).toBe("NEEDS_DATA");
   });
 });
 

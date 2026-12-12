@@ -58,6 +58,7 @@ function isMeasured(x: unknown): x is Measured {
 }
 
 function show(x: unknown): string {
+  if (x === undefined) return "not on record";
   if (isMeasured(x)) return `${x.value} ${x.unit}`;
   if (typeof x === "string") return `"${x.trim()}"`;
   return JSON.stringify(x);

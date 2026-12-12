@@ -217,9 +217,19 @@ def test_applies_to_a_line_whose_change_sets_a_c6_input(name):
     assert verify(case(d, new={name: d.get(name, True)})) is not None
 
 
-@pytest.mark.parametrize("kind", ["vessel", "pump", "psv", "exchanger"])
+@pytest.mark.parametrize("kind", ["vessel", "pump", "psv"])
 def test_does_not_apply_to_other_kinds(kind):
     assert verify(case(design(), kind=kind)) is None
+
+
+def test_an_exchanger_shell_is_checked_like_a_line():
+    # C6-1.3.0: a liquid-full exchanger shell closed in at both ends.
+    as_line = verify(case(design()))
+    as_shell = verify(case(design(), kind="exchanger"))
+    assert as_shell is not None
+    assert as_shell.status == as_line.status
+    assert as_shell.pressure_rise_bar == as_line.pressure_rise_bar
+    assert as_shell.final_pressure_barg == as_line.final_pressure_barg
 
 
 @pytest.mark.parametrize("new", [{}, {"material": "SS316"}, {"setPressure": q(10.0, "barg")}])
