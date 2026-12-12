@@ -100,9 +100,10 @@ export interface ProjectItem {
  */
 export async function projectItems(
   projectKey: string,
-  opts: { as?: Actor; openOnly?: boolean } = {},
+  opts: { as?: Actor; openOnly?: boolean; max?: number } = {},
 ): Promise<{ items: ProjectItem[]; truncated: boolean }> {
   const as = opts.as ?? "user";
+  const max = opts.max ?? MAX_ITEMS;
   // Checked again here, where it is written into JQL, not only where it is read.
   if (!isProjectKey(projectKey)) throw new Error(`not a Jira project key: ${JSON.stringify(projectKey)}`);
   const jql = `project = "${projectKey}"${opts.openOnly ? " AND statusCategory != Done" : ""} ORDER BY created DESC`;
@@ -116,14 +117,14 @@ export async function projectItems(
     const { body } = await jiraJson<SearchPage>(path, { as });
     found.push(...(body.issues ?? []));
     const more = !body.isLast && Boolean(body.nextPageToken);
-    if (found.length >= MAX_ITEMS) {
-      truncated = found.length > MAX_ITEMS || more;
+    if (found.length >= max) {
+      truncated = found.length > max || more;
       break;
     }
     if (!more) break;
     token = body.nextPageToken;
   }
-  const items = await inBatches(found.slice(0, MAX_ITEMS), async (i) => ({
+  const items = await inBatches(found.slice(0, max), async (i) => ({
     issue: {
       key: i.key,
       summary: i.fields?.summary ?? "",

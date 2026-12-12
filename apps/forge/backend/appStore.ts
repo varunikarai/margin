@@ -89,6 +89,15 @@ export async function getJson<T>(key: string): Promise<T | undefined> {
   return JSON.parse(json) as T;
 }
 
+/** Remove `key` and any parts it was split into. Nothing stored is not an error. */
+export async function deleteKey(key: string): Promise<void> {
+  if (key.includes(PART)) throw new Error(`app property key ${key} must not contain "${PART}"`);
+  const head = await getRaw(key);
+  const parts = head && "parts" in head ? head.parts : 0;
+  await jiraJson(route`/rest/forge/1/app/properties/${key}`, { method: "DELETE", accept: [404] });
+  for (let i = 0; i < parts; i++) await jiraJson(route`/rest/forge/1/app/properties/${`${key}${PART}${i}`}`, { method: "DELETE", accept: [404] });
+}
+
 /** Every head key that starts with `prefix` (parts left out), in Jira's order. */
 export async function listKeys(prefix: string): Promise<string[]> {
   const r = await jiraJson<{ keys?: { key: string }[] }>(route`/rest/forge/1/app/properties`);

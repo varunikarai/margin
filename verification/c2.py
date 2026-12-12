@@ -1,6 +1,6 @@
 """Independent verifier for check C2: pump shutoff pressure.
 
-Written from docs/ENGINEERING-BASIS.md (C2-1.1.1) and the shared vectors only,
+Written from docs/ENGINEERING-BASIS.md (C2-1.3.0) and the shared vectors only,
 without reading the TypeScript engine.
 
 At zero flow the velocity terms of the pump energy balance vanish, so
@@ -18,6 +18,19 @@ known limit it already exceeds still blocks.
 A maximum suction pressure below absolute zero (under -1.01325 barg) is
 rejected as input, once the shutoff pressure can be computed: it would lower
 p_max, and could turn a BLOCK into a PASS (C2-1.1.1).
+
+P(exceed), display only (C2-1.2.0): the chance the true shutoff pressure
+reaches the lowest known downstream design pressure if the true H0 is
+uniform within +/-10% of the H0 used (API 610 shutoff-head test tolerance,
+as reported in Chemical Processing, 2018). It never changes the verdict.
+
+Relief (C2-1.3.0): an item at or above its design pressure is a BLOCK unless
+the relief valve on record carries a blocked outlet from this pump in full
+(relief.py). Then it is NEEDS_MOC, or NEEDS_DATA while p_max rests on an
+estimate or an unconfirmed vendor head. C2-1.3.1: when the change raises the
+pump curve and gives no new flow, the flow on record is only a lower bound, so
+relief cannot be shown to carry it: NEEDS_DATA, or BLOCK if even the record
+flow is above the valve's capacity.
 """
 
 from __future__ import annotations
@@ -25,11 +38,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+import relief
 from quantities import P_ATM, from_si, si
 
-FORMULA_VERSION = "C2-1.1.1"
+FORMULA_VERSION = "C2-1.3.1"
 AT_LIMIT_REL = 1e-9  # within one part in 1e9 of the limit counts as at the limit
 VENDOR_HEAD_TOLERANCE = 0.25  # relative to the affinity estimate; exactly 25% is consistent
+SEVERITY = {"PASS": 0, "NEEDS_MOC": 1, "NEEDS_DATA": 2, "BLOCK": 3}
+SHUTOFF_HEAD_TOLERANCE = 0.10  # half-width of the uniform error on H0 behind P(exceed)
 
 
 class Rejected(ValueError):
@@ -38,13 +54,14 @@ class Rejected(ValueError):
 
 @dataclass(frozen=True)
 class C2Result:
-    status: str  # PASS | BLOCK | NEEDS_DATA
+    status: str  # PASS | NEEDS_MOC | NEEDS_DATA | BLOCK
     estimate: bool
     shutoff_head_m: float | None = None
     shutoff_pressure_barg: float | None = None
     limit_barg: float | None = None
     limit_tag: str | None = None
     vendor_head_unconfirmed: bool = False
+    exceed_probability: float | None = None  # display only, never read by the verdict
 
 
 def shutoff_head(h_ref: float, d_ref: float, d_new: float,
@@ -67,6 +84,22 @@ def vendor_head_differs(h_vendor: float, h_affinity: float) -> bool:
     if h_affinity == 0:
         return h_vendor != 0
     return abs(h_vendor - h_affinity) / h_affinity > VENDOR_HEAD_TOLERANCE
+
+
+def exceed_probability(p_abs: float, rise: float, limit_abs: float,
+                       tol: float = SHUTOFF_HEAD_TOLERANCE) -> float:
+    """Chance that p_s + rho*g*H0*(1 + e) reaches the limit, e uniform on [-tol, tol].
+
+    Pressures in Pa absolute, rise = rho*g*H0 in Pa. The true pressure reaches
+    the limit when e >= (limit - p) / rise, and a uniform e does that with
+    probability (tol - e*) / (2 tol), held between 0 and 1. With no rise the
+    pressure is exact: 1 at or above the limit, 0 below it.
+    """
+    margin = limit_abs - p_abs
+    if rise <= 0:
+        return 1.0 if margin <= 0 else 0.0
+    e_star = margin / rise
+    return min(1.0, max(0.0, (tol - e_star) / (2 * tol)))
 
 
 def _field(new_spec: dict, design: dict, name: str):
@@ -162,18 +195,29 @@ def verify(vector: dict[str, Any]) -> C2Result:
     # terms, the way the basis states the band.
     limit_abs, limit_tag = min(limits)
     limit_barg = from_si(limit_abs, "barg")
-    limit_gauge = limit_abs - P_ATM
     p_gauge = p_abs - P_ATM
+    p_exceed = exceed_probability(p_abs, rho * g * h0, limit_abs)
 
-    # A known limit exceeded blocks even if another item's data is missing or
-    # the vendor head is unconfirmed; otherwise either means NEEDS_DATA, never
-    # a pass. p_max above still comes from the vendor head.
-    if p_gauge >= limit_gauge * (1 - AT_LIMIT_REL):
-        status = "BLOCK"
-    elif missing or unconfirmed:
-        status = "NEEDS_DATA"
-    elif estimate and p_gauge >= limit_gauge * (1 - band):
-        status = "NEEDS_DATA"
-    else:
-        status = "PASS"
-    return C2Result(status, estimate, h0, p_barg, limit_barg, limit_tag, unconfirmed)
+    # Item by item, the worst wins. A known limit exceeded blocks even if
+    # another item's data is missing or the vendor head is unconfirmed, unless
+    # relief carries it; otherwise either means NEEDS_DATA, never a pass.
+    # p_max above still comes from the vendor head.
+    flow, lower_bound = relief.pump_flow(new, design)
+    found = {"NEEDS_DATA"} if missing or unconfirmed else {"PASS"}
+    for item_abs, tag in limits:
+        item_gauge = item_abs - P_ATM
+        if p_gauge >= item_gauge * (1 - AT_LIMIT_REL):
+            try:
+                r = relief.blocked_outlet_relief(plant, plant[tag], pump["tag"], item_abs, flow, lower_bound)
+            except relief.Rejected as err:
+                raise Rejected(str(err)) from err
+            if r.status == "PASS":
+                found.add("NEEDS_DATA" if estimate or unconfirmed else "NEEDS_MOC")
+            elif r.reason == relief.LOWER_BOUND:
+                found.add("NEEDS_DATA")  # listed for the case, but the new curve's flow is not given
+            else:
+                found.add("BLOCK")
+        elif estimate and p_gauge >= item_gauge * (1 - band):
+            found.add("NEEDS_DATA")
+    status = max(found, key=SEVERITY.__getitem__)
+    return C2Result(status, estimate, h0, p_barg, limit_barg, limit_tag, unconfirmed, p_exceed)

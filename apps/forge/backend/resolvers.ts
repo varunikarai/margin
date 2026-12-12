@@ -6,7 +6,8 @@
 
 import Resolver from "@forge/resolver";
 import type { Equipment } from "@margin/engine";
-import { type Recorded, checkAndRecordRaw } from "./check.ts";
+import { approvedChanges } from "./approved.ts";
+import { type Recorded, checkAndRecordRaw, together } from "./check.ts";
 import { lastClockRun } from "./clock.ts";
 import { overdueFlag } from "./core/clock.ts";
 import { clockLine } from "./core/explorer.ts";
@@ -24,6 +25,7 @@ import {
 } from "./core/history.ts";
 import { type ProposalInput, buildChange, equipmentOptions, fieldsNotFor, overStored, proposalFromChange, temperatureOrderError } from "./core/proposal.ts";
 import { checkRaw } from "./core/run.ts";
+import type { ApprovedChange } from "./core/together.ts";
 import { type PlantMap, plantMap } from "./core/plantMap.ts";
 import { type Assessment, nextStep } from "./core/verdict.ts";
 import { equipmentHistory } from "./graph.ts";
@@ -101,10 +103,10 @@ function mapOf(a: Assessment, plant: Equipment[]): PlantMap | null {
 }
 
 /** The verdict, what to do next, the approval notice and the history, for a change as it is now. */
-function view(raw: unknown, assessment: Assessment | null, records: VerdictRecord[], plant: Equipment[], extra: { historyError?: string; recordError?: string }) {
+function view(raw: unknown, assessment: Assessment | null, records: VerdictRecord[], plant: Equipment[], extra: { historyError?: string; recordError?: string; approvedError?: string }) {
   const state = approvalState(records, changeHash(raw), hashOf(plant));
   const notice = assessment ? approvalNotice(state, assessment) : undefined;
-  const warnings = [extra.historyError, extra.recordError && `This check could not be stored in the history: ${extra.recordError}`].filter(
+  const warnings = [extra.historyError, extra.approvedError, extra.recordError && `This check could not be stored in the history: ${extra.recordError}`].filter(
     (w): w is string => Boolean(w),
   );
   return {
@@ -132,12 +134,13 @@ async function allInOrder<T extends readonly unknown[]>(parts: { [K in keyof T]:
  */
 export async function getPanel(key: string, context: unknown = {}) {
   const sw = stopwatch();
-  const [plant, raw, h, mocPackage, clockRun] = await allInOrder([
+  const [plant, raw, h, mocPackage, clockRun, approved] = await allInOrder([
     sw.time("plant", getPlant()),
     sw.time("change", readChangeProperty(key, "user")),
     sw.time("history", history(key, sw)),
     sw.time("package", packageRef(key)),
     sw.time("clock", readClock(key)),
+    sw.time("approved", approvedOrWhy(key)),
   ] as const);
   const equipment = equipmentOptions(plant);
   let records = h.records;
@@ -147,12 +150,13 @@ export async function getPanel(key: string, context: unknown = {}) {
     // A version of the change with no record yet (for example written over REST) is recorded once.
     if (!h.historyError && needsViewRecord(records, changeHash(raw))) {
       const id = viewRecordId(key, changeHash(raw), records[0]?.id);
-      const r: Recorded = await sw.time("record", checkAndRecordRaw(key, raw, { id, surface: "panel-view", who: who(context), records }, plant));
+      const r: Recorded = await sw.time("record", checkAndRecordRaw(key, raw, { id, surface: "panel-view", who: who(context), records, approved: approved.changes, alone: Boolean(approved.error) }, plant));
       assessment = r.assessment;
       recordError = r.recordError;
       records = withNewest(records, r.recordError ? undefined : r.record);
     } else {
-      assessment = checkRaw(key, raw, plant);
+      const own = checkRaw(key, raw, plant);
+      assessment = approved.error ? own : (await together(key, own, raw, plant, approved.changes)).assessment;
     }
   }
   const out = {
@@ -160,10 +164,20 @@ export async function getPanel(key: string, context: unknown = {}) {
     proposal: raw === undefined ? null : proposalFromChange(raw),
     mocPackage,
     clock: flagFrom(key, clockRun, assessment),
-    ...view(raw, assessment, records, plant, { historyError: h.historyError, recordError }),
+    ...view(raw, assessment, records, plant, { historyError: h.historyError, recordError, approvedError: raw === undefined ? undefined : approved.error }),
   };
   console.log(`panel load ${key}: ${sw.line()}, ${records.length} records`);
   return out;
+}
+
+/** The project's approved changes, or why they could not be read: the panel then says its verdict covers this change alone. Approve reads them again and refuses if it cannot. */
+async function approvedOrWhy(key: string): Promise<{ changes: ApprovedChange[]; error?: string }> {
+  try {
+    return { changes: await approvedChanges(key) };
+  } catch (err) {
+    console.error(`panel ${key}: could not read the approved changes: ${message(err)}`);
+    return { changes: [], error: `The other approved changes could not be read, so this verdict covers this change alone: ${message(err)}` };
+  }
 }
 
 /** The daily C4 clock's last run, or null when it cannot be read: that only hides the flag. */
@@ -276,7 +290,7 @@ export async function glanceStatus(key: string) {
   const raw = await readChangeProperty(key, "app");
   if (raw === undefined) return { label: "No change recorded", type: "default" as const };
   const plant = await getPlant();
-  const a = checkRaw(key, raw, plant);
+  const a = (await together(key, checkRaw(key, raw, plant), raw, plant)).assessment;
   const records = await pending;
   const state = approvalState(records, changeHash(raw), hashOf(plant));
   if (state.approved && state.changeEdited) return { label: "Edited after approval", type: "removed" as const };

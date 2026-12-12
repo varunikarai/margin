@@ -35,7 +35,7 @@ On the Jira site where it is installed, through Atlassian's APIs:
 
 ## What Margin writes to your site
 
-- On install or upgrade: the project (if none exists), seven demo work
+- On install or upgrade: the project (if none exists), eight demo work
   items, three demo incident work items, links between them, the proposed
   change on each demo item, and the Margin MOC workflow with Margin's checks
   on *Approve* and *Close*. If the project still has the workflow its
@@ -100,4 +100,7 @@ We will post any change to this policy here, with a new effective date.
 
 ## Contact
 
-Questions about privacy or security: [contact email].
+Questions about privacy: open an issue at
+https://github.com/varunikarai/margin/issues (it is public, so leave out
+anything from your site). Report a security problem privately, with
+[Report a vulnerability](https://github.com/varunikarai/margin/security/advisories/new).

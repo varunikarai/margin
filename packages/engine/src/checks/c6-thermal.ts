@@ -13,12 +13,12 @@
  * Derivation and cases: docs/ENGINEERING-BASIS.md#c6.
  */
 
-import type { Change, Check, CheckResult, Equipment, Measured, Status } from "../contracts.ts";
+import type { Change, Check, CheckResult, Equipment, Measured, ReliefBasis, Status } from "../contracts.ts";
 import { EngineInputError } from "../contracts.ts";
 import { type Quantity, DIM, UnitError, fmt, q, sameDim, toDelta } from "../units.ts";
 
 export const C6_ID = "C6";
-export const C6_VERSION = "C6-1.2.1";
+export const C6_VERSION = "C6-1.3.0";
 export const C6_FORMULA = "p_final = p_blocked + (β / κ) · (T_max − T_blocked)";
 
 const REL_TOL = 1e-9;
@@ -39,7 +39,8 @@ export const C6_INPUTS = [
   "bulkModulus",
   "designPressure",
 ] as const;
-const INPUT_SET: ReadonlySet<string> = new Set(C6_INPUTS);
+/** `reliefBasis` too: a change that takes thermal relief away must not skip C6 (C6-1.3.0). */
+const INPUT_SET: ReadonlySet<string> = new Set([...C6_INPUTS, "reliefBasis"]);
 
 function value(change: Change, line: Equipment, key: string): unknown {
   const fromChange = change.newSpec[key];
@@ -90,8 +91,17 @@ function compressibility(change: Change, line: Equipment, inputs: Record<string,
   return undefined;
 }
 
-function coversThermal(line: Equipment, plant: Equipment[]): boolean {
-  const b = line.reliefBasis;
+/** The relief basis after the change: the change's own when it sets one, else the record's. */
+function reliefBasis(change: Change, line: Equipment): ReliefBasis | undefined {
+  const v = change.newSpec["reliefBasis"] as Partial<ReliefBasis> | null | undefined;
+  if (v === undefined || v === null) return line.reliefBasis;
+  if (typeof v !== "object" || typeof v.psvTag !== "string" || !Array.isArray(v.scenariosCovered) || !v.scenariosCovered.every((s) => typeof s === "string")) {
+    throw new EngineInputError(`${line.tag}: reliefBasis must be a relief valve tag and a list of scenarios`);
+  }
+  return v as ReliefBasis;
+}
+
+function coversThermal(b: ReliefBasis | undefined, plant: Equipment[]): b is ReliefBasis {
   if (!b?.psvTag || !plant.some((e) => e.tag === b.psvTag)) return false;
   return b.scenariosCovered.some((s) => s.replace(/\s+/g, "").toLowerCase() === "thermalexpansion");
 }
@@ -103,7 +113,7 @@ export const C6: Check = {
 
   appliesTo(change: Change, plant: Equipment[]) {
     const asset = plant.find((e) => e.tag === change.assetTag);
-    return asset?.kind === "line" && Object.keys(change.newSpec).some((k) => INPUT_SET.has(k));
+    return (asset?.kind === "line" || asset?.kind === "exchanger") && Object.keys(change.newSpec).some((k) => INPUT_SET.has(k));
   },
 
   run(change: Change, plant: Equipment[]): CheckResult {
@@ -153,13 +163,14 @@ export const C6: Check = {
     for (const [name, x] of [["blocked-in temperature", t0], ["maximum temperature", t1]] as const) {
       if (x && x.si <= 0) throw new EngineInputError(`${tag}: ${name} is at or below absolute zero`);
     }
-    if (beta && beta.si <= 0) throw new EngineInputError(`${tag}: thermal expansion coefficient must be positive (C6 does not model water below 4 °C)`);
+    if (beta && beta.si <= 0) throw new EngineInputError(`${tag}: thermal expansion coefficient must be positive (C6 does not model water at or below 4 °C)`);
 
-    if (coversThermal(line, plant)) {
+    const relief = reliefBasis(change, line);
+    if (coversThermal(relief, plant)) {
       const extra =
         p0 && t0 && t1 && beta && kappa && t1.si > t0.si ? [`${tag}: Δp = β/κ · ΔT = ${((beta.si / kappa) * (t1.si - t0.si) / 1e5).toFixed(2)} bar if closed in without relief.`] : [];
-      return done("PASS", [...extra, `${tag}: relief basis lists thermal expansion (${line.reliefBasis!.psvTag}) → thermal relief carries the case.`], [
-        `${line.reliefBasis!.psvTag} carries the trapped-liquid case; C6 does not size it.`,
+      return done("PASS", [...extra, `${tag}: relief basis lists thermal expansion (${relief.psvTag}) → thermal relief carries the case.`], [
+        `${relief.psvTag} carries the trapped-liquid case; C6 does not size it.`,
       ]);
     }
 

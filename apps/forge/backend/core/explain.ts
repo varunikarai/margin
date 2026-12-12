@@ -24,7 +24,9 @@ export const CHECK_NAMES: Record<string, string> = {
   C4: "Temporary-change clock",
   C5: "Relief basis",
   C6: "Trapped-liquid thermal expansion",
+  B7: "Together with approved changes",
   INPUT: "Input",
+  UNITS: "Units against the record",
 };
 
 const NEXT: Record<Status, string> = {
@@ -34,16 +36,23 @@ const NEXT: Record<Status, string> = {
   BLOCK: "The approval is refused. Change the proposal, or resolve the limit (for example a relief review) and run the check again.",
 };
 
+/** Said instead when a design pressure is passed and a relief valve carries it (C2-1.3.0). */
+const MEANING_RELIEF =
+  "The change needs a management-of-change review. It goes past a design pressure and relies on a relief valve on record that is set and sized for it; the review must confirm that relief basis.";
+
 /** Said instead when the change itself could not be read, so no check ran. */
 const UNREADABLE = "The change as recorded could not be read, so no check ran. An unreadable change is never treated as a pass.";
 const UNREADABLE_NEXT = "Correct or complete the change as stated above, then run the check again.";
 
 export function explain(a: Assessment): string[] {
   const unreadable = a.checks.length > 0 && a.checks.every((c) => c.checkId === "INPUT");
-  const lines = [`Verdict for ${a.changeId} (${a.assetTag}): ${a.status}. ${unreadable ? UNREADABLE : MEANING[a.status]}`];
+  const lines = [`Verdict for ${a.changeId} (${a.assetTag}): ${a.status}. ${unreadable ? UNREADABLE : a.limits.some((l) => l.carriedBy) && a.status === "NEEDS_MOC" ? MEANING_RELIEF : MEANING[a.status]}`];
   for (const l of a.limits) {
     const verb = l.exceeded ? "reaches or exceeds" : "stays below";
-    lines.push(`${l.checkId}: ${l.value.toFixed(2)} ${l.unit} ${verb} the ${l.name} of ${l.limit.toFixed(2)} ${l.unit}.`);
+    lines.push(
+      `${l.checkId}: ${l.value.toFixed(2)} ${l.unit} ${verb} the ${l.name} of ${l.limit.toFixed(2)} ${l.unit}.` +
+        (l.carriedBy ? ` ${l.carriedBy} is set and sized to relieve it.` : ""),
+    );
   }
   for (const c of a.checks) {
     if (c.status === "PASS") continue;

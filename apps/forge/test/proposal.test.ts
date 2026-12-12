@@ -14,6 +14,9 @@ const h = vi.hoisted(() => ({
 // The panel also reads the package link and the C4 clock (app properties) and stores a
 // verdict record. Without these, each test passed through the "could not store / could
 // not read" paths and printed `No "JiraError" export is defined on the mock`.
+// No other change is approved on the project; test/together.test.ts covers the ones that are.
+vi.mock("../backend/approved.ts", () => ({ approvedChanges: vi.fn(async () => []) }));
+vi.mock("../backend/ledger.ts", () => ({ markPending: vi.fn(async () => {}), markApproved: vi.fn(async () => {}), clearPending: vi.fn(async () => {}), markClosed: vi.fn(async () => {}), ledgerChanges: vi.fn(async () => []) }));
 vi.mock("../backend/jira.ts", () => ({
   JiraError: h.JiraError,
   readChangeProperty: vi.fn(),
@@ -254,7 +257,7 @@ describe("line fields for C6 (trapped liquid)", () => {
     expect(proposalFromChange(buildChange(p))).toEqual(p);
   });
 
-  it("show what the register records now beside the form, only for lines", () => {
+  it("show what the register records now beside the form, only for lines and exchangers", () => {
     const opts = equipmentOptions(loadPlant());
     expect(opts.find((o) => o.tag === "L-101")!.current).toMatchObject({
       canBeBlockedIn: "no",
@@ -263,8 +266,16 @@ describe("line fields for C6 (trapped liquid)", () => {
     });
     expect(opts.find((o) => o.tag === "P-101")!.current["canBeBlockedIn"]).toBeUndefined();
     const kinds = Object.fromEntries(PROPOSAL_FIELDS.map((f) => [f.key, f.kinds as readonly string[]]));
-    expect(kinds["maxTemperatureC"]).toEqual(["line"]);
-    expect(kinds["blockedInPressureBarg"]).toEqual(["line"]);
+    expect(kinds["maxTemperatureC"]).toEqual(["line", "exchanger"]);
+    expect(kinds["blockedInPressureBarg"]).toEqual(["line", "exchanger"]);
+  });
+
+  // C6-1.3.0 runs on an exchanger shell, so the form must be able to answer the question it asks.
+  it("answer C6 for an exchanger shell: E-101 rerated asks whether it can be closed in, and No settles it", () => {
+    const status = (raw: Record<string, unknown>) => checkRaw("X", raw, loadPlant()).checks.find((c) => c.checkId === "C6")?.status;
+    expect(status(buildChange({ assetTag: "E-101", designPressureBarg: "12" }))).toBe("NEEDS_DATA");
+    expect(status(buildChange({ assetTag: "E-101", designPressureBarg: "12", canBeBlockedIn: "no" }))).toBe("PASS");
+    expect(fieldsNotFor({ assetTag: "E-101", canBeBlockedIn: "no", maxTemperatureC: "40" }, "exchanger")).toEqual([]);
   });
 
   it("let a person reach the Williams pattern from the form: L-101 closed in at both ends is refused by C6", () => {

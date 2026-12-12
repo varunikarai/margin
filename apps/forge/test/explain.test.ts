@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// No other change is approved on the project; test/together.test.ts covers the ones that are.
+vi.mock("../backend/approved.ts", () => ({ approvedChanges: vi.fn(async () => []) }));
+vi.mock("../backend/ledger.ts", () => ({ markPending: vi.fn(async () => {}), markApproved: vi.fn(async () => {}), clearPending: vi.fn(async () => {}), markClosed: vi.fn(async () => {}), ledgerChanges: vi.fn(async () => []) }));
 vi.mock("../backend/jira.ts", () => ({ readChangeProperty: vi.fn() }));
 vi.mock("../backend/search.ts", () => ({ historyForIndex: vi.fn(async () => []), indexVerdict: vi.fn(async () => undefined) }));
 

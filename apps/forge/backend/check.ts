@@ -6,12 +6,15 @@
  */
 
 import type { Equipment } from "@margin/engine";
+import { approvedChanges } from "./approved.ts";
 import { type Actor as Who, type Surface, type VerdictRecord, buildRecord } from "./core/history.ts";
 import { temperatureOrderError } from "./core/proposal.ts";
 import { checkRaw } from "./core/run.ts";
+import { type ApprovedChange, type Together, withApproved } from "./core/together.ts";
 import { type Assessment, inputProblem } from "./core/verdict.ts";
 import { type Actor, readChangeProperty } from "./jira.ts";
 import { getPlant } from "./plantSource.ts";
+import { clearPending, markPending } from "./ledger.ts";
 import { historyForIndex, indexVerdict } from "./search.ts";
 import { saveRecord } from "./store.ts";
 
@@ -35,6 +38,10 @@ export interface RunContext {
   transition?: { from?: string; to?: string };
   /** The item's history, newest first, when the caller has already read it; saves a read for the search property. */
   records?: VerdictRecord[];
+  /** Check the change on its own: Close asks about the approval and the clock, not about the next approval. */
+  alone?: boolean;
+  /** The project's approved changes, when the caller has already read them. */
+  approved?: ApprovedChange[];
 }
 
 /**
@@ -57,14 +64,32 @@ export function assessRaw(issueKey: string, raw: unknown, plant: Equipment[], no
 }
 
 /**
+ * A verdict with the project's approved changes counted in. They are read only
+ * when the change passes on its own; a Jira outage throws, so the gate refuses.
+ */
+export async function together(issueKey: string, own: Assessment, raw: unknown, plant: Equipment[], approved?: ApprovedChange[], gate = false): Promise<Together> {
+  if (!own.allowed) return { assessment: own, counted: [] };
+  return withApproved(own, raw, approved ?? (await approvedChanges(issueKey, gate)), plant);
+}
+
+/**
  * Check raw change JSON for a work item, store the run in its history and copy
  * the verdict to the item's search property. Pass `plant` when the caller
  * already read it in this invocation.
  */
 export async function checkAndRecordRaw(issueKey: string, raw: unknown, ctx: RunContext, plant?: Equipment[]): Promise<Recorded> {
   plant ??= await getPlant();
-  const assessment = assessRaw(issueKey, raw, plant);
-  const record = buildRecord({ id: ctx.id, issueKey, raw, plant, assessment, surface: ctx.surface, actor: ctx.who, transition: ctx.transition });
+  const own = assessRaw(issueKey, raw, plant);
+  // The Approve gate puts this change in the ledger as pending before it reads
+  // the others, so an approval running at the same moment counts it, and this
+  // one counts that. A refusal takes the pending entry out again.
+  const gate = ctx.surface === "validator" && !ctx.alone;
+  if (gate && own.allowed) await markPending(issueKey, raw);
+  const { assessment, counted } = ctx.alone ? { assessment: own, counted: [] } : await together(issueKey, own, raw, plant, ctx.approved, gate);
+  if (gate && own.allowed && !assessment.allowed) {
+    await clearPending(issueKey).catch((err) => console.error(`ledger ${issueKey}: could not clear the pending entry: ${err instanceof Error ? err.message : String(err)}`));
+  }
+  const record = buildRecord({ id: ctx.id, issueKey, raw, plant, assessment, together: counted, surface: ctx.surface, actor: ctx.who, transition: ctx.transition });
   // The history read for the approval state runs beside the write.
   const history = historyForIndex(issueKey, ctx.records);
   let recordError: string | undefined;

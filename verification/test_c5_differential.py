@@ -14,6 +14,7 @@ from pathlib import Path
 
 import pytest
 
+import c2
 from c5 import Rejected, verify
 from test_c2_differential import NODE
 
@@ -125,6 +126,31 @@ def test_engine_and_verifier_agree_on_random_relief_arrangements():
     assert {"protection by design holds", "no relief device", "set pressure above design pressure",
             "relief basis invalidated", "capacity or flow missing", "undersized", "capacity sufficient"} <= reasons
     bad = compare(cases)
+    assert not bad, f"{len(bad)} of {len(cases)} cases disagree; first 2: {bad[:2]}"
+
+
+@needs_node
+def test_c2_agrees_on_when_relief_carries_an_item_above_its_design_pressure():
+    """C2-1.3.0 on the same arrangements, half of them with a firm vendor head:
+    above design is NEEDS_MOC only when the relief rule passes and p_max is firm."""
+    rng = random.Random(SEED + 13)
+    cases = []
+    for i in range(N_CASES):
+        c = random_case(rng, 500_000 + i)
+        c["checkId"] = "C2"
+        d, new = c["plant"][0]["design"], c["change"]["newSpec"]
+        if rng.random() < 0.5:
+            scale = (new["impellerDiameter"]["value"] / d["impellerDiameter"]["value"]) ** 2
+            new["shutoffHead"] = _m(d["shutoffHead"]["value"] * scale * rng.uniform(0.7, 1.35), "m", "VENDOR")
+        cases.append(c)
+    ts_all = engine(cases)
+    seen, bad = set(), []
+    for c in cases:
+        py, ts = c2.verify(c), ts_all[c["id"]]
+        seen.add(py.status)
+        if (py.status, py.estimate) != (ts["status"], ts["estimate"]):
+            bad.append((c["id"], py.status, ts["status"], ts["arithmetic"]))
+    assert seen == {"PASS", "NEEDS_MOC", "NEEDS_DATA", "BLOCK"}
     assert not bad, f"{len(bad)} of {len(cases)} cases disagree; first 2: {bad[:2]}"
 
 

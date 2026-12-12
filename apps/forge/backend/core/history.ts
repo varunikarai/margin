@@ -16,6 +16,7 @@ import { parseChange } from "./change.ts";
 import { BLOCKABLE_FIELD, PROPOSAL_FIELDS } from "./proposal.ts";
 import { FIELD_LABELS } from "./records.ts";
 import { checkRaw } from "./run.ts";
+import { type ApprovedChange, withApproved } from "./together.ts";
 import type { Assessment, LimitLine } from "./verdict.ts";
 
 /** Which surface ran the engine. */
@@ -61,6 +62,8 @@ export interface VerdictRecord {
   headline: string;
   limits: LimitLine[];
   checks: RecordedCheck[];
+  /** The approved changes on the same pressure path this run was checked together with, as read; absent when there were none. */
+  together?: ApprovedChange[];
 }
 
 /** JSON with object keys sorted at every level, so equal data hashes equally. */
@@ -106,6 +109,7 @@ export interface RecordInput {
   raw: unknown;
   plant: Equipment[];
   assessment: Assessment;
+  together?: ApprovedChange[];
 }
 
 export function buildRecord(i: RecordInput): VerdictRecord {
@@ -134,6 +138,7 @@ export function buildRecord(i: RecordInput): VerdictRecord {
     })),
   };
   if (i.transition) rec.transition = i.transition;
+  if (i.together?.length) rec.together = i.together;
   return rec;
 }
 
@@ -205,13 +210,15 @@ export function replay(
   current: Equipment[] = snapshot,
 ): ReplayResult {
   const raw = rec.change === null ? undefined : rec.change;
-  const replayed = checkRaw(rec.issueKey, raw, snapshot, new Date(rec.at));
+  // The approved changes that counted are part of the record, so they count again here.
+  const check = (p: Equipment[], at: Date) => withApproved(checkRaw(rec.issueKey, raw, p, at), raw, rec.together ?? [], p).assessment;
+  const replayed = check(snapshot, new Date(rec.at));
   const differences: string[] = [];
   if (hashOf(snapshot) !== rec.plantHash) differences.push("plant data: snapshot hash does not match the recorded hash");
   // Records from before the hash covered the parsed change carry the raw-JSON hash.
   if (changeHash(rec.change) !== rec.changeHash && hashOf(rec.change) !== rec.changeHash) differences.push("change: stored input does not match the recorded hash");
   differences.push(...compare(rec, replayed));
-  const today = checkRaw(rec.issueKey, raw, current, now);
+  const today = check(current, now);
   return {
     reproduced: differences.length === 0,
     differences,

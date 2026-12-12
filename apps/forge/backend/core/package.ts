@@ -209,7 +209,7 @@ function limitsSection(a: Assessment): string {
       esc(`${l.value.toFixed(2)} ${l.unit}`),
       esc(`${l.limit.toFixed(2)} ${l.unit}`),
       esc(g.margin),
-      lozenge(g.state.text, l.exceeded ? "Red" : "Green"),
+      lozenge(g.state.text, l.carriedBy ? "Yellow" : l.exceeded ? "Red" : "Green"),
     ];
   });
   out.push(table(["Check", "Limit", "Value", "Limit value", "Headroom", "Result"], rows));

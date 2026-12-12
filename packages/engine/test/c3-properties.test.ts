@@ -106,11 +106,24 @@ describe("C3 setpoint ordering, properties", () => {
     expect(vac.status).toBe("PASS");
   });
 
-  it("does not apply to a pump change or to a change with no setpoint", () => {
+  it("does not apply to a change with no setpoint", () => {
     const p = plant([5, 6, 7, 8, 9]);
     expect(C3.appliesTo(touch("V-1", "sealPartNumber", 1), p)).toBe(false);
-    p.push({ tag: "P-1", kind: "pump", design: {} });
-    expect(C3.appliesTo(touch("P-1", "designPressure", 20), p)).toBe(false);
+  });
+
+  // C3-1.3.0: before, C3 did not run here, so a PT alarm above the vessel's trip was allowed on C1 alone.
+  it("never passes a layer value written on a transmitter or a pump: it is compared with nothing", () => {
+    const p = plant([5, 6, 7, 8, 9]);
+    p.push({ tag: "P-1", kind: "pump", design: {} }, { tag: "PT-1", kind: "transmitter", design: { alarmHigh: m(6, "barg") } });
+    const cfg = { g: m(9.81, "m/s2"), estimateBand: 0.1 };
+    for (const [tag, key] of [["PT-1", "alarmHigh"], ["PT-1", "tripHighHigh"], ["P-1", "designPressure"]] as const) {
+      const c = touch(tag, key, 6.5);
+      expect(C3.appliesTo(c, p)).toBe(true);
+      const r = C3.run(c, p, cfg);
+      expect(r.status).toBe("NEEDS_DATA");
+      expect(r.notes.join(" ")).toContain(`on the item ${tag} protects`);
+    }
+    expect(() => C3.run(touch("PT-1", "alarmHigh", -3), p, cfg)).toThrow(/below absolute zero/);
   });
 
   it("blocks a broken order even when the design pressure is missing", () => {

@@ -23,7 +23,7 @@ export interface VerdictOutput {
 /** The main button under the verdict: what the person should do next with the change itself. */
 export function editAction(a: VerdictOutput): { label: string; primary: boolean } {
   if (a.status !== "NEEDS_DATA") return { label: "Edit change", primary: false };
-  if (a.checks.some((c) => c.checkId === "INPUT")) return { label: "Correct the change", primary: true };
+  if (a.checks.some((c) => c.checkId === "INPUT" || c.checkId === "UNITS")) return { label: "Correct the change", primary: true };
   return { label: "Add the missing data", primary: true };
 }
 

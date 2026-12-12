@@ -1,0 +1,119 @@
+"""The relief valve rule shared by C2 and C5: can the valve on record carry a
+blocked outlet from this pump?
+
+Written from docs/ENGINEERING-BASIS.md#c5, without reading the TypeScript.
+C5 reports it; C2 asks it before refusing an item the pump can push to or
+above its design pressure (C2-1.3.0).
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass
+
+from quantities import P_ATM, si, ureg
+
+AT_LIMIT_REL = 1e-9
+
+# Flow units the vectors use; quantities.py has no aliases for them.
+_FLOW = {"m3/h": "m**3/hour", "m3/s": "m**3/s"}
+
+
+def _flow_si(field: dict) -> float | None:
+    unit = _FLOW.get(field["unit"])
+    if unit is None:
+        return None
+    return ureg.Quantity(float(field["value"]), unit).to("m**3/s").magnitude
+
+
+HYDRAULIC_FIELDS = ("impellerDiameter", "speed", "shutoffHead")
+
+
+def raises_curve(new_spec: dict, pump_design: dict) -> bool:
+    """A larger impeller, higher speed or higher vendor head than on record; anything not comparable counts."""
+    for k in HYDRAULIC_FIELDS:
+        if k not in new_spec:
+            continue
+        rec = pump_design.get(k)
+        try:
+            if rec is None or si(new_spec[k]) > si(rec):
+                return True
+        except Exception:
+            return True
+    return False
+
+
+def pump_flow(new_spec: dict, pump_design: dict) -> tuple[dict | None, bool]:
+    """The pump flow at relieving pressure, and whether it is only a lower bound.
+
+    The change's own value wins. The value on record is an upper bound unless
+    the change raises the pump curve; then it is a lower bound, which can show
+    the valve undersized but never large enough (C5-1.1.0, C2-1.3.1).
+    """
+    fresh = new_spec.get("flowAtRelievingPressure")
+    if fresh:
+        return fresh, False
+    rec = pump_design.get("flowAtRelievingPressure")
+    return rec, bool(rec) and raises_curve(new_spec, pump_design)
+
+
+LOWER_BOUND = "flow on record is a lower bound under the new curve"
+
+
+class Rejected(ValueError):
+    """A flow or capacity that cannot be real."""
+
+
+@dataclass(frozen=True)
+class ItemResult:
+    tag: str
+    status: str
+    reason: str
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"\s+", "", s).lower()
+
+
+def covers_blocked_outlet(scenarios: list[str], pump_tag: str) -> bool:
+    want = _norm(f"blocked outlet:{pump_tag}")
+    return any(_norm(s) == want for s in scenarios)
+
+
+def at_or_above(value_abs: float, limit_abs: float) -> bool:
+    return value_abs - P_ATM >= (limit_abs - P_ATM) * (1 - AT_LIMIT_REL)
+
+
+def _above(value_abs: float, limit_abs: float) -> bool:
+    return value_abs - P_ATM > (limit_abs - P_ATM) * (1 + AT_LIMIT_REL)
+
+
+def blocked_outlet_relief(plant: dict, item: dict, pump_tag: str, d_abs: float, flow: dict | None, lower_bound: bool = False) -> ItemResult:
+    """PASS only when a valve set at or below design is sized for this pump's blocked outlet."""
+    tag = item["tag"]
+    basis = item.get("reliefBasis")
+    if not basis or not basis.get("psvTag"):
+        return ItemResult(tag, "BLOCK", "no relief device")
+    psv = plant.get(basis["psvTag"])
+    set_p = (psv or {}).get("design", {}).get("setPressure")
+    if set_p is None:
+        return ItemResult(tag, "NEEDS_DATA", "PSV or its set pressure not on record")
+    if _above(si(set_p), d_abs):
+        return ItemResult(tag, "BLOCK", "set pressure above design pressure")
+    if not covers_blocked_outlet(basis.get("scenariosCovered", []), pump_tag):
+        return ItemResult(tag, "BLOCK", "relief basis invalidated")
+    cap = psv.get("design", {}).get("ratedCapacity")
+    if cap is None or flow is None:
+        return ItemResult(tag, "NEEDS_DATA", "capacity or flow missing")
+    q_cap, q_flow = _flow_si(cap), _flow_si(flow)
+    if q_cap is None or q_flow is None:
+        return ItemResult(tag, "NEEDS_DATA", "capacity and flow must be volumetric")
+    if q_flow < 0:
+        raise Rejected(f"{pump_tag}: flow at relieving pressure is negative")
+    if q_cap <= 0:
+        raise Rejected(f"{basis['psvTag']}: rated capacity is not positive")
+    if q_flow > q_cap * (1 + AT_LIMIT_REL):
+        return ItemResult(tag, "BLOCK", "undersized")
+    if lower_bound:
+        return ItemResult(tag, "NEEDS_DATA", LOWER_BOUND)
+    return ItemResult(tag, "PASS", "capacity sufficient")

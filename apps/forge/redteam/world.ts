@@ -19,6 +19,8 @@ export interface Issue {
   summary?: string;
   description?: string;
   comments?: string[];
+  /** Jira status name; "Draft" when not set. */
+  status?: string;
   /** Issue properties by name, `margin.change` among them. */
   properties: Record<string, unknown>;
 }
@@ -34,13 +36,15 @@ export interface World {
   outage?: number;
   /** When set, writes to app properties (the verdict history) fail with this status. */
   historyWriteFails?: number;
+  /** Statuses in Jira's Done category: the open-items search leaves them out. */
+  doneStatuses: Set<string>;
 }
 
 export function demoPlant(): Equipment[] {
   return structuredClone((plantJson as unknown as { items: Equipment[] }).items);
 }
 
-export const world: World = { issues: new Map(), appProps: new Map(), kvs: new Map(), plant: demoPlant(), requests: [] };
+export const world: World = { issues: new Map(), appProps: new Map(), kvs: new Map(), plant: demoPlant(), requests: [], doneStatuses: new Set(["Closed", "Rejected"]) };
 
 export function resetWorld(): void {
   world.issues = new Map();
@@ -48,6 +52,7 @@ export function resetWorld(): void {
   world.kvs = new Map();
   world.plant = demoPlant();
   world.requests = [];
+  world.doneStatuses = new Set(["Closed", "Rejected"]);
   delete world.outage;
   delete world.historyWriteFails;
 }
@@ -57,6 +62,13 @@ export function putIssue(key: string, change: unknown, extra: Partial<Omit<Issue
   const properties: Record<string, unknown> = { ...(extra.properties ?? {}) };
   if (change !== undefined) properties["margin.change"] = change;
   world.issues.set(key, { summary: extra.summary, description: extra.description, comments: extra.comments, properties });
+}
+
+/** Move a work item to a status, as Jira does once every validator allowed the transition. */
+export function setStatus(key: string, status: string): void {
+  const issue = world.issues.get(key);
+  if (!issue) throw new Error(`no work item ${key}`);
+  issue.status = status;
 }
 
 /** Overwrite the change on a work item, as a person with edit rights can over REST. */
@@ -84,6 +96,19 @@ export async function requestJira(path: string, init: { method?: string; body?: 
   const [pathname] = path.split("?");
   const parts = pathname!.split("/").map((p) => decodeURIComponent(p));
 
+  // /rest/api/3/search/jql: the open items of one project with the property asked for, as projectItems reads them
+  if (pathname === "/rest/api/3/search/jql") {
+    const q = new URLSearchParams(path.slice(path.indexOf("?")));
+    const project = /project = "([A-Z]+)"/.exec(q.get("jql") ?? "")?.[1];
+    const name = q.get("properties") ?? "";
+    const issues = [...world.issues].filter(([key, i]) => key.startsWith(`${project}-`) && !world.doneStatuses.has(i.status ?? "Draft")).map(([key, i]) => ({
+      key,
+      fields: { summary: i.summary ?? "", status: { name: i.status ?? "Draft", statusCategory: { key: i.status && i.status !== "Draft" ? "indeterminate" : "new" } } },
+      properties: name in i.properties ? { [name]: i.properties[name] } : {},
+    }));
+    return respond(200, { issues, isLast: true });
+  }
+
   // /rest/api/3/issue/<key>/properties/<name>
   if (parts[1] === "rest" && parts[2] === "api" && parts[4] === "issue") {
     const issue = world.issues.get(parts[5]!);
@@ -99,7 +124,12 @@ export async function requestJira(path: string, init: { method?: string; body?: 
     if (parts.length === 6) {
       return respond(200, {
         key: parts[5],
-        fields: { summary: issue.summary, description: issue.description, comment: { comments: (issue.comments ?? []).map((body) => ({ body })) } },
+        fields: {
+          summary: issue.summary,
+          description: issue.description,
+          status: { name: issue.status ?? "Draft" },
+          comment: { comments: (issue.comments ?? []).map((body) => ({ body })) },
+        },
       });
     }
     if (parts[6] === "comment") return respond(200, { comments: (issue.comments ?? []).map((body) => ({ body })) });
@@ -114,6 +144,10 @@ export async function requestJira(path: string, init: { method?: string; body?: 
       // Jira hands the value back as the JSON text it was given.
       world.appProps.set(key, init.body ?? "null");
       return respond(200);
+    }
+    if (method === "DELETE") {
+      if (!world.appProps.delete(key)) return respond(404);
+      return respond(204);
     }
     if (!world.appProps.has(key)) return respond(404);
     return respond(200, { key, value: world.appProps.get(key) });

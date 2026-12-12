@@ -101,12 +101,12 @@ describe("seedDemoChanges", () => {
       return {};
     };
     const keys = await seedDemoChanges(project);
-    expect(keys).toEqual({ "change-1": "MOC-3", "change-2": "MOC-4", "change-3": "MOC-5", "change-4": "MOC-6", "change-5": "MOC-7", "change-6": "MOC-8", "change-7": "MOC-9" });
+    expect(keys).toEqual({ "change-1": "MOC-3", "change-2": "MOC-4", "change-3": "MOC-5", "change-4": "MOC-6", "change-5": "MOC-7", "change-6": "MOC-8", "change-7": "MOC-9", "change-8": "MOC-10" });
     const created = calls.filter((c) => c.path === "/rest/api/3/issue");
-    expect(created).toHaveLength(7);
+    expect(created).toHaveLength(8);
     expect((created[0]!.body as { fields: { issuetype: { id: string } } }).fields.issuetype.id).toBe("2");
     expect(calls.find((c) => c.method === "PUT" && c.path.endsWith("margin.demo"))?.body).toEqual(keys);
-    expect(calls.filter((c) => c.path.startsWith("property"))).toHaveLength(7);
+    expect(calls.filter((c) => c.path.startsWith("property"))).toHaveLength(8);
   });
 
   it("reuses the recorded items on a reinstall, recreates a deleted one and adds new slots", async () => {
@@ -118,18 +118,18 @@ describe("seedDemoChanges", () => {
       return {};
     };
     const keys = await seedDemoChanges(project);
-    // change-1 reused, change-2 (deleted) recreated, change-3..7 (new slots) created.
+    // change-1 reused, change-2 (deleted) recreated, change-3..8 (new slots) created.
     expect(keys["change-1"]).toBe("MOC-3");
     expect(keys["change-2"]).toBe("MOC-20");
-    expect(Object.keys(keys)).toHaveLength(7);
-    expect(calls.filter((c) => c.path === "/rest/api/3/issue")).toHaveLength(6);
+    expect(Object.keys(keys)).toHaveLength(8);
+    expect(calls.filter((c) => c.path === "/rest/api/3/issue")).toHaveLength(7);
   });
 
   it("rewrites the change on every run so an upgrade restores the demo inputs", async () => {
     h.responder.fn = (method, path) => (path.endsWith("margin.demo") && method === "GET" ? { value: { "change-1": "MOC-3", "change-2": "MOC-4" } } : {});
     await seedDemoChanges(project);
     const writes = calls.filter((c) => c.path.startsWith("property"));
-    expect(writes.map((w) => (w.body as { assetTag: string }).assetTag)).toEqual(["P-101", "P-102", "P-101", "P-101", "E-101", "P-101", "L-101"]);
+    expect(writes.map((w) => (w.body as { assetTag: string }).assetTag)).toEqual(["P-101", "P-102", "P-101", "P-101", "E-101", "P-101", "L-101", "P-101"]);
   });
 
   it("refuses a project with only sub-task types", async () => {
@@ -185,7 +185,7 @@ describe("setup on a site with no MOC project", () => {
       projectTypeKey: "software",
       projectTemplateKey: "com.pyxis.greenhopper.jira:gh-simplified-kanban-classic",
     });
-    expect(issuePosts()).toHaveLength(7);
+    expect(issuePosts()).toHaveLength(8);
     expect(seedRecords).toHaveBeenLastCalledWith(expect.objectContaining({ key: "MOC" }), expect.objectContaining({ "change-1": "MOC-1" }));
     expect((issuePosts()[0]!.body as { fields: { project: { id: string } } }).fields.project.id).toBe("10300");
     expect(calls.some((c) => c.path === "/rest/api/3/workflowscheme/project?projectId=10300")).toBe(true);
@@ -204,7 +204,7 @@ describe("setup on a site with no MOC project", () => {
     expect(projectPosts()[1]!.body).toMatchObject({
       projectTemplateKey: "com.atlassian.jira-core-project-templates:jira-core-simplified-task-tracking",
     });
-    expect(issuePosts()).toHaveLength(7);
+    expect(issuePosts()).toHaveLength(8);
   });
 
   it("adds the key to the name when another project already has the name (found by hand on the dev site)", async () => {
@@ -214,7 +214,7 @@ describe("setup on a site with no MOC project", () => {
       ["Plant Changes", "software"],
       ["Plant Changes (MOC)", "software"],
     ]);
-    expect(issuePosts()).toHaveLength(7);
+    expect(issuePosts()).toHaveLength(8);
   });
 
   it("stops with a message naming the manual step when Jira refuses every template", async () => {
@@ -300,7 +300,7 @@ describe("the trigger queues the setup; the consumer does it", () => {
       return {};
     };
     await run({ eventType: "avi:forge:installed:app", installerAccountId: "admin-1" });
-    expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/issue")).toHaveLength(7);
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/issue")).toHaveLength(8);
     expect(vi.mocked(console.error).mock.calls.flat().join("\n")).toMatch(/could not queue/);
   });
 
@@ -321,7 +321,7 @@ describe("the trigger queues the setup; the consumer does it", () => {
   it("the consumer seeds the demo from the queued body and asks for no retry when every step worked", async () => {
     healthySite();
     const out = await consume({ queueName: "margin-setup", jobId: "job-1", eventId: "e1", body: { eventType: "avi:forge:installed:app", installerAccountId: "admin-1" } });
-    expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/issue")).toHaveLength(7);
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/issue")).toHaveLength(8);
     expect(seedRecords).toHaveBeenLastCalledWith(expect.objectContaining({ key: "MOC" }), expect.objectContaining({ "change-1": "MOC-1" }));
     expect(out).toBeUndefined();
   });
@@ -412,7 +412,7 @@ describe("setup on a busy site (a demo site with projects before Margin)", () =>
     const posts = calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/project");
     expect(posts.map((c) => (c.body as { key: string }).key)).toEqual(["PMOC"]);
     expect(writesTo("MOC", site.ids["MOC"]!)).toEqual([]);
-    expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/issue")).toHaveLength(7);
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/issue")).toHaveLength(8);
     expect(seedRecords).toHaveBeenLastCalledWith(expect.objectContaining({ key: "PMOC" }), expect.anything());
     expect(store.get("margin:project-key")).toBe("PMOC");
     expect(calls.find((c) => c.method === "PUT" && c.path === "/rest/api/3/project/PMOC/properties/margin.setup")?.body).toMatchObject({
@@ -458,7 +458,7 @@ describe("setup on a busy site (a demo site with projects before Margin)", () =>
     process.env["MARGIN_PROJECT_KEY"] = "OPS";
     await runSetup({ installerAccountId: "admin-1" });
     expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/project")).toHaveLength(0);
-    expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/issue")).toHaveLength(7);
+    expect(calls.filter((c) => c.method === "POST" && c.path === "/rest/api/3/issue")).toHaveLength(8);
     expect(store.get("margin:project-key")).toBe("OPS");
   });
 
@@ -466,7 +466,7 @@ describe("setup on a busy site (a demo site with projects before Margin)", () =>
     busySite();
     await runSetup({ installerAccountId: "admin-1" });
     const marks = calls.filter((c) => c.method === "PUT" && c.path.endsWith("/properties/margin.sample"));
-    expect(marks).toHaveLength(7);
+    expect(marks).toHaveLength(8);
     expect(marks[0]).toMatchObject({ path: "/rest/api/3/issue/X-1/properties/margin.sample", body: { slot: "change-1", project: "MOC" } });
   });
 

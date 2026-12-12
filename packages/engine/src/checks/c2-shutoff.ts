@@ -14,6 +14,11 @@
  * A vendor H0 is cross-checked against that same estimate. If the two differ
  * by more than VENDOR_HEAD_TOLERANCE, the vendor value is treated as unconfirmed
  * (a typo or the wrong curve) and the check cannot pass.
+ *
+ * Beside the verdict, C2 reports P(exceed): the chance that the true shutoff
+ * pressure reaches the tightest downstream design pressure if the true H0 lies
+ * anywhere within SHUTOFF_HEAD_TOLERANCE of the H0 used, all values equally
+ * likely. It is display only: the verdict never reads it.
  * Derivation and limits: docs/ENGINEERING-BASIS.md#c2.
  */
 
@@ -25,9 +30,11 @@ import {
   type Equipment,
   type Measured,
   type Status,
+  type TextInput,
   EngineInputError,
   STATUS_SEVERITY,
 } from "../contracts.ts";
+import { atOrAbove, blockedOutletRelief, toQ } from "./relief.ts";
 import {
   type Dim,
   type Quantity,
@@ -46,13 +53,45 @@ import {
 } from "../units.ts";
 
 export const C2_ID = "C2";
-export const C2_VERSION = "C2-1.1.1";
+export const C2_VERSION = "C2-1.3.1";
 /**
  * Largest relative difference allowed between a vendor shutoff head and the
  * affinity-law estimate from the reference impeller before C2 asks for the
  * curve to be confirmed. See docs/ENGINEERING-BASIS.md#c2.
  */
 export const VENDOR_HEAD_TOLERANCE = 0.25;
+
+/**
+ * Half-width of the error model behind P(exceed): the true shutoff head is
+ * taken as uniform within +/-10% of the H0 used. 10% is the upper end of the
+ * API 610 shop-test tolerance on shutoff head as reported by Webber, Blaikie
+ * and Winslow (2018). See docs/ENGINEERING-BASIS.md#c2-exceed.
+ */
+export const SHUTOFF_HEAD_TOLERANCE = 0.1;
+
+/**
+ * P(exceed) under the C2 error model: the chance that p_s + rho*g*H0*(1 + e)
+ * reaches the limit when e is uniform on [-tol, +tol]. Worst-case suction and
+ * density are already worst cases, so only H0 carries the error.
+ *
+ *   e* = (limit - p_max) / (rho*g*H0),   P = clamp((tol - e*) / (2*tol), 0, 1)
+ *
+ * Display only. With no pump rise (H0 = 0) the answer is 1 at or above the
+ * limit and 0 below it.
+ */
+export function exceedProbability(
+  pMax: Quantity,
+  rise: Quantity,
+  limit: Quantity,
+  tol: number = SHUTOFF_HEAD_TOLERANCE,
+): number {
+  compare(pMax, limit); // dimension guard
+  if (!(tol > 0)) throw new EngineInputError("shutoff head tolerance must be positive");
+  const margin = limit.si - pMax.si;
+  if (rise.si <= 0) return margin <= 0 ? 1 : 0;
+  const eStar = margin / rise.si;
+  return Math.min(1, Math.max(0, (tol - eStar) / (2 * tol)));
+}
 
 export const C2_FORMULA =
   "p_max = p_s,max + rho_max * g * H0;  H0_new = H0_ref * (D_new/D_ref)^2 * (N_new/N_ref)^2 when no vendor value";
@@ -105,19 +144,6 @@ function isMeasured(x: unknown): x is Measured {
 function measured(x: unknown, fallbackSource: Measured["source"] = "USER"): Measured | undefined {
   if (!isMeasured(x)) return undefined;
   return { ...x, source: (x as Partial<Measured>).source ?? fallbackSource };
-}
-
-const toQ = (m: Measured): Quantity => q(m.value, m.unit);
-
-/**
- * Values within one part in 10^9 of the limit count as AT the limit, which is
- * a BLOCK. This removes floating-point noise and always errs conservative.
- */
-export const LIMIT_REL_TOL = 1e-9;
-
-function atOrAbove(value: Quantity, limit: Quantity): boolean {
-  compare(value, limit); // dimension guard
-  return value.si >= limit.si * (1 - LIMIT_REL_TOL);
 }
 
 /**
@@ -306,15 +332,47 @@ export const C2: Check = {
     const estimatedInputs = used.filter(([, m]) => m.source === "ESTIMATE").map(([k]) => k);
     if (estimatedInputs.length > 0) estimate = true;
 
+    const textInputs: Record<string, TextInput> = {};
+    const carried: { tag: string; psv: string }[] = [];
+    const reliefNotes: string[] = [];
     let worst: { status: Status; eq: Equipment; limit: Quantity } | undefined;
+    let tightest: { eq: Equipment; limit: Quantity } | undefined;
     for (const eq of downstream) {
       const limitM = eq.design["designPressure"]!;
       inputs[`${eq.tag}.designPressure`] = limitM;
       const limit = toQ(limitM);
+      if (!tightest || limit.si < tightest.limit.si) tightest = { eq, limit };
       let status: Status;
       if (atOrAbove(pMax, limit)) {
-        status = "BLOCK";
-        arithmetic.push(`${eq.tag} design pressure ${fmt(limit, "barg")}: ${fmt(pMax, "barg")} ≥ limit → EXCEEDED`);
+        // C2-1.3.0: above design is refused unless the relief valve on record
+        // carries this exact scenario (C5's rule, in full). Then it is a change
+        // for MOC review, not a refusal. Resting on an estimate or an
+        // unconfirmed vendor head, it still cannot pass.
+        const relief = blockedOutletRelief({ change, plant, pump, eq, designPressure: limit, head: `${eq.tag}:` }, {}, {});
+        const line = `${eq.tag} design pressure ${fmt(limit, "barg")}: ${fmt(pMax, "barg")} ≥ limit`;
+        if (relief.status === "NEEDS_DATA" && relief.staleFlow) {
+          // The valve is listed for this case, but its capacity can only be
+          // compared with the pump's flow on the new curve, which the change
+          // does not give. Refused until it does (C2-1.3.1).
+          status = "NEEDS_DATA";
+          arithmetic.push(`${line}; ${eq.reliefBasis!.psvTag} is listed for a blocked outlet from ${pump.tag}, but ${pump.tag}'s flow at relieving pressure on the new curve is not given → cannot confirm the relief carries it`);
+          if (relief.note) reliefNotes.push(relief.note);
+        } else if (relief.status !== "PASS") {
+          status = "BLOCK";
+          arithmetic.push(`${line} → EXCEEDED`);
+        } else {
+          const psv = eq.reliefBasis!.psvTag;
+          const firm = !estimate && !vendorDoubt;
+          status = firm ? "NEEDS_MOC" : "NEEDS_DATA";
+          arithmetic.push(
+            firm
+              ? `${line}, and ${psv} is set and sized for a blocked outlet from ${pump.tag} (C5) → RELIEF CARRIES IT`
+              : `${line}, and ${psv} is sized for a blocked outlet from ${pump.tag} (C5), but p_max is not firm → vendor curve required`,
+          );
+          carried.push({ tag: eq.tag, psv });
+          if (firm) textInputs[`${eq.tag}.carriedBy`] = { value: psv, ref: `relief basis of ${psv}, checked by C5's rule` };
+          if (relief.note) reliefNotes.push(relief.note);
+        }
       } else {
         const limitGauge = limit.si - ATM_PA;
         const threshold = ATM_PA + limitGauge * (1 - config.estimateBand);
@@ -329,6 +387,22 @@ export const C2: Check = {
         }
       }
       if (!worst || STATUS_SEVERITY[status] > STATUS_SEVERITY[worst.status]) worst = { status, eq, limit };
+    }
+
+    // P(exceed), display only: computed after the verdicts above and never read
+    // by them. With several downstream items the tightest limit decides, since
+    // one H0 error moves p_max against all of them at once.
+    let pExceed: number | undefined;
+    if (tightest) {
+      pExceed = exceedProbability(pMax, rise, tightest.limit);
+      const tolPct = (SHUTOFF_HEAD_TOLERANCE * 100).toFixed(0);
+      const eStarText =
+        rise.si > 0
+          ? `e* = (limit - p_max) / (rho·g·H0) = (${to(tightest.limit, "barg").toFixed(4)} - ${to(pMax, "barg").toFixed(4)}) bar / ${fmtDelta(rise, "bar")} = ${((tightest.limit.si - pMax.si) / rise.si).toFixed(4)}; P = (${SHUTOFF_HEAD_TOLERANCE} - e*) / ${2 * SHUTOFF_HEAD_TOLERANCE}, clamped to 0..1`
+          : "no pump rise, so P is 1 at or above the limit and 0 below it";
+      arithmetic.push(
+        `P(exceed ${tightest.eq.tag} design pressure) = ${(pExceed * 100).toFixed(1)}% if the true H0 is anywhere within ±${tolPct}% of ${fmt(h0, "m", 3)} (API 610 shutoff-head test tolerance): ${eStarText}  [display only, verdict unchanged]`,
+      );
     }
 
     // A known limit exceeded still blocks. Otherwise an item with no design
@@ -372,14 +446,21 @@ export const C2: Check = {
       );
     }
 
+    for (const c of carried) {
+      notes.push(`${c.tag} relies on ${c.psv}, not on its design pressure, for a blocked outlet from ${pump.tag}. The MOC review must confirm that relief basis.`);
+    }
+    notes.push(...new Set(reliefNotes));
+
     return {
       checkId: C2_ID,
       status,
       inputs,
+      ...(Object.keys(textInputs).length > 0 ? { textInputs } : {}),
       outputs: {
         shutoffHead: { value: to(h0, "m"), unit: "m" },
         pressureRise: { value: to(rise, "bar"), unit: "bar" },
         shutoffDischargePressure: { value: to(pMax, "barg"), unit: "barg" },
+        ...(pExceed !== undefined ? { exceedProbability: { value: pExceed, unit: "1" } } : {}),
       },
       formula: C2_FORMULA,
       formulaVersion: C2_VERSION,

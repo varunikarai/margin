@@ -140,19 +140,22 @@ describe("real-case replay: sensitivity of R1 (not plant data)", () => {
   });
 });
 
-describe("real-case replay: findings for the check authors (tests that fail today, kept as markers)", () => {
-  // F1. C6 reads its inputs on a 'line' only. The Williams reboiler is an
-  // exchanger, and the case the basis cites for C6. Entered as its real kind,
-  // with the same published data, C6 does not run and the verdict is C1's
-  // NEEDS_MOC alone, which the approval gate lets through. Whether C6 should
-  // cover a closed-in exchanger shell is the C6 author's call; until then this
-  // test fails, so it.fails keeps CI green and flips red the day C6 covers it.
-  it.fails("F1: C6 runs on the Williams reboiler entered as an exchanger", () => {
+describe("real-case replay: findings for the check authors", () => {
+  // F1, closed by C6-1.3.0. C6 used to read its inputs on a 'line' only, so the
+  // Williams reboiler, the case the basis cites for C6, entered as its real
+  // kind (an exchanger) gave C1's NEEDS_MOC alone. C6 now covers a closed-in
+  // exchanger shell, and the verdict is the same as for the line entry.
+  it("F1: C6 runs on the Williams reboiler entered as an exchanger, with the line entry's verdict", () => {
     const c = byId("R1-williams-2001-reboiler-valves");
     const plant = c.plant.map((e) => ({ ...e, kind: "exchanger" as const }));
-    const checks = evaluate(c.change, plant, c.config).results.map((r) => r.checkId);
-    expect(checks).toContain("C6");
+    const asShell = evaluate(c.change, plant, c.config).results.find((r) => r.checkId === "C6");
+    const asLine = evaluate(c.change, c.plant, c.config).results.find((r) => r.checkId === "C6")!;
+    expect(asShell).toBeDefined();
+    expect(asShell!.status).toBe(asLine.status);
+    expect(asShell!.outputs).toEqual(asLine.outputs);
   });
+
+  // Kept as a marker: this one still fails today.
 
   // F2. C1 notes a requester's label it ignored, matching "in kind" with a
   // space. The CSB's own spelling, "replacement-in-kind", has a hyphen and is

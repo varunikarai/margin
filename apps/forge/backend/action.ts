@@ -148,7 +148,7 @@ export async function checkChange(payload: CheckChangeInput & { context?: unknow
       ...toolOutput(a),
       unitCheck: {
         values: suspects,
-        instructions: "Before the verdict, tell the user each of these values is ten times or more away from the design record and may be in the wrong unit (for example a specific gravity typed as kg/m3, or psi as barg). The verdict was computed with the values as given.",
+        instructions: "Before the verdict, tell the user each of these values is ten times or more away from the design record and may be in the wrong unit (for example a specific gravity typed as kg/m3, or psi as barg). Margin refuses the change (NEEDS_DATA) until the value is corrected or, if it is right, the plant register is corrected first.",
       },
     };
   } catch (err) {

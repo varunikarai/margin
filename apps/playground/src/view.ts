@@ -20,7 +20,7 @@ export const esc = (s: unknown) => String(s).replace(/[&<>"']/g, (c) => ESC[c]!)
 const shownUnit = (u: string) => (u === "degC" ? "°C" : u);
 
 /** "Replacement in kind (C1)", as the panel titles a check. */
-export const checkTitle = (id: string) => (CHECK_NAMES[id] && id !== "INPUT" ? `${CHECK_NAMES[id]} (${id})` : (CHECK_NAMES[id] ?? id));
+export const checkTitle = (id: string) => (CHECK_NAMES[id] && id !== "INPUT" && id !== "UNITS" ? `${CHECK_NAMES[id]} (${id})` : (CHECK_NAMES[id] ?? id));
 
 export const lozenge = (s: Status) => `<span class="lozenge lz-${s}">${esc(STATUS[s].label)}</span>`;
 

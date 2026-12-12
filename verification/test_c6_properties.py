@@ -156,9 +156,10 @@ def test_negative_beta_is_rejected_once_the_section_can_be_closed_in(beta, relie
     assert verify(case(design(beta=beta, blockable=None))).status == "NEEDS_DATA"
 
 
-def test_zero_beta_is_accepted_and_gives_no_rise():
-    r = verify(case(design(beta=0.0, p=3.0, dp=10.0)))
-    assert r.status == "PASS" and r.pressure_rise_bar == 0.0
+def test_zero_beta_is_rejected_like_a_negative_one():
+    """Water at 4 C: the basis rejects zero too since 2026-12-12, as the engine always did."""
+    with pytest.raises(Rejected):
+        verify(case(design(beta=0.0, p=3.0, dp=10.0)))
 
 
 @given(kappa=st.floats(min_value=-1e-9, max_value=0.0))
@@ -217,9 +218,19 @@ def test_applies_to_a_line_whose_change_sets_a_c6_input(name):
     assert verify(case(d, new={name: d.get(name, True)})) is not None
 
 
-@pytest.mark.parametrize("kind", ["vessel", "pump", "psv", "exchanger"])
+@pytest.mark.parametrize("kind", ["vessel", "pump", "psv"])
 def test_does_not_apply_to_other_kinds(kind):
     assert verify(case(design(), kind=kind)) is None
+
+
+def test_an_exchanger_shell_is_checked_like_a_line():
+    # C6-1.3.0: a liquid-full exchanger shell closed in at both ends.
+    as_line = verify(case(design()))
+    as_shell = verify(case(design(), kind="exchanger"))
+    assert as_shell is not None
+    assert as_shell.status == as_line.status
+    assert as_shell.pressure_rise_bar == as_line.pressure_rise_bar
+    assert as_shell.final_pressure_barg == as_line.final_pressure_barg
 
 
 @pytest.mark.parametrize("new", [{}, {"material": "SS316"}, {"setPressure": q(10.0, "barg")}])

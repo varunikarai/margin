@@ -1,6 +1,6 @@
 """Independent verifier for check C6: trapped-liquid thermal expansion.
 
-Written from docs/ENGINEERING-BASIS.md (C6-1.2.1) and the shared vectors only,
+Written from docs/ENGINEERING-BASIS.md (C6-1.3.0) and the shared vectors only,
 without reading the TypeScript check.
 
 A liquid-full section closed in at both ends that then warms cannot grow, so
@@ -24,7 +24,7 @@ basis's order:
     p_final at or above design (1 part in 1e9)   -> BLOCK
     otherwise                                    -> PASS
 
-A negative beta or a kappa (or bulk modulus) <= 0 is rejected as input. So is a
+A beta or a kappa (or bulk modulus) <= 0 is rejected as input. So is a
 value no plant can have (C6-1.2.1): a blocked-in or design pressure below
 absolute zero (under -1.01325 barg), or a blocked-in or maximum temperature at
 or below 0 K. A temperature typed below absolute zero would read as a cooling
@@ -59,7 +59,7 @@ from typing import Any
 
 from quantities import P_ATM, si
 
-FORMULA_VERSION = "C6-1.2.1"
+FORMULA_VERSION = "C6-1.3.0"
 AT_LIMIT_REL = 1e-9
 
 INPUTS = (
@@ -69,7 +69,7 @@ INPUTS = (
 
 
 class Rejected(ValueError):
-    """Input the basis rejects: negative beta, or kappa / bulk modulus not positive."""
+    """Input the basis rejects: beta, kappa or bulk modulus not positive."""
 
 
 @dataclass(frozen=True)
@@ -114,7 +114,7 @@ def verify(vector: dict[str, Any]) -> C6Result | None:
     change = vector["change"]
     line = plant.get(change["assetTag"])
     new = change.get("newSpec") or {}
-    if line is None or line.get("kind") != "line" or not any(k in new for k in INPUTS):
+    if line is None or line.get("kind") not in ("line", "exchanger") or not any(k in new for k in INPUTS):
         return None
     design = line.get("design") or {}
 
@@ -128,8 +128,8 @@ def verify(vector: dict[str, Any]) -> C6Result | None:
         return C6Result("NEEDS_DATA", "not recorded whether it can be closed in")
 
     beta = si(field("thermalExpansionCoeff"))
-    if beta is not None and beta < 0:
-        raise Rejected(f"expansion coefficient cannot be negative, got {beta}")
+    if beta is not None and beta <= 0:
+        raise Rejected(f"expansion coefficient must be positive, got {beta}")
     kappa = _kappa(new, design)
 
     p_b = si(field("blockedInPressure"))

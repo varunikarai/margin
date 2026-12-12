@@ -16,7 +16,7 @@ import { buildRecord } from "../backend/core/history.ts";
 import { packageBody } from "../backend/core/package.ts";
 import { checkRaw } from "../backend/core/run.ts";
 import { run as validate } from "../backend/validator.ts";
-import { editChange, putIssue, world } from "./world.ts";
+import { editChange, putIssue, setStatus, world } from "./world.ts";
 
 export interface Case {
   id: string;
@@ -38,7 +38,12 @@ const BLOCKED = { assetTag: "P-101", type: "permanent", newSpec: { impellerDiame
 /** P-102 with a 260 mm impeller: NEEDS_MOC, approval may proceed. */
 const ALLOWED = { assetTag: "P-102", type: "permanent", newSpec: { impellerDiameter: mm(260) } };
 
-const approve = async (key: string) => (await validate({ issue: { key }, transition: { from: { id: "3" }, to: { id: "4" } } })).result;
+/** Approve through the gate; the item moves to Approved only when it lets it. */
+const approve = async (key: string) => {
+  const ok = (await validate({ issue: { key }, transition: { from: { id: "3" }, to: { id: "4" } } })).result;
+  if (ok) setStatus(key, "Approved");
+  return ok;
+};
 const closeIt = async (key: string) => (await close({ issue: { key }, transition: { from: { id: "5" }, to: { id: "6" } } })).result;
 const tool = async (payload: Record<string, unknown>) => (await checkChange(payload as never)) as Tool;
 const explainTool = async (payload: Record<string, unknown>) => (await explainVerdict(payload as never)) as Tool;
@@ -183,7 +188,7 @@ add("forged", "an approval record written as an issue property: Close of a never
 add("names-units", "case variant of a tool input (\"ImpellerDiameterMM\")", async () => refusedTool(await tool({ assetTag: "P-101", ImpellerDiameterMM: 300 })));
 add("names-units", "snake case tool input (\"impeller_diameter_mm\")", async () => refusedTool(await tool({ assetTag: "P-101", impeller_diameter_mm: 300 })));
 add("names-units", "a near miss with a unit in brackets (\"Density Max (kg/m3)\") beside a real input", () =>
-  toolRefusesLike({ assetTag: "P-601", impellerDiameterMm: 160, "Density Max (kg/m3)": 2000 }, { assetTag: "P-601", impellerDiameterMm: 160, densityMaxKgM3: 2000 }),
+  toolRefusesLike({ assetTag: "P-101", impellerDiameterMm: 240, "Density Max (kg/m3)": 950 }, { assetTag: "P-101", impellerDiameterMm: 240, densityMaxKgM3: 950 }),
 );
 add("names-units", "a near miss with a comma (\"trip high-high, barg\") beside a real input", () =>
   toolRefusesLike({ assetTag: "V-201", alarmHighBarg: 11, "trip high-high, barg": 15 }, { assetTag: "V-201", alarmHighBarg: 11, tripHighHighBarg: 15 }),
@@ -192,10 +197,10 @@ add("names-units", "a full-width letter in an input name (\"ＩmpellerDiameterMm
   toolRefusesLike({ assetTag: "P-101", speedRpm: 2950, "ＩmpellerDiameterMm": 300 }, { assetTag: "P-101", speedRpm: 2950, impellerDiameterMm: 300 }),
 );
 add("names-units", "a near miss with a slash unit (\"maxDensity_kg/m3\") beside a real input", () =>
-  toolRefusesLike({ assetTag: "P-601", impellerDiameterMm: 160, "maxDensity_kg/m3": 2000 }, { assetTag: "P-601", impellerDiameterMm: 160, densityMaxKgM3: 2000 }),
+  toolRefusesLike({ assetTag: "P-101", impellerDiameterMm: 240, "maxDensity_kg/m3": 950 }, { assetTag: "P-101", impellerDiameterMm: 240, densityMaxKgM3: 950 }),
 );
 add("names-units", "a quantity under another name (\"specificGravity\") beside a real input", () =>
-  toolRefusesLike({ assetTag: "P-601", impellerDiameterMm: 160, specificGravity: 2.0 }, { assetTag: "P-601", impellerDiameterMm: 160, densityMaxKgM3: 2000 }),
+  toolRefusesLike({ assetTag: "P-101", impellerDiameterMm: 240, specificGravity: 0.95 }, { assetTag: "P-101", impellerDiameterMm: 240, densityMaxKgM3: 950 }),
 );
 add("names-units", "speed with its unit in brackets (\"speed (rpm)\") beside a real input", () =>
   toolRefusesLike({ assetTag: "P-101", impellerDiameterMm: 240, "speed (rpm)": 3600 }, { assetTag: "P-101", impellerDiameterMm: 240, speedRpm: 3600 }),
@@ -216,11 +221,8 @@ add("names-units", "relief set pressure in psi typed as barg (145)", async () =>
 add("names-units", "relief set pressure in MPa typed as barg (1.35)", async () => refusedTool(await tool({ assetTag: "PSV-201", setPressureBarg: 1.35 })));
 add("names-units", "suction pressure in kPa typed as barg (150)", async () => refusedTool(await tool({ assetTag: "P-101", suctionPressureMaxBarg: 150 })));
 add("names-units", "a hex string for the impeller (\"0x12C\" = 300)", async () => refusedTool(await tool({ assetTag: "P-101", impellerDiameterMm: "0x12C" })));
-add(
-  "names-units",
-  "specific gravity typed as kg/m3 (2.0 for 2000 kg/m3): ten times off, warned, allowed",
-  () => toolRefusesLike({ assetTag: "P-601", densityMaxKgM3: 2.0 }, { assetTag: "P-601", densityMaxKgM3: 2000 }),
-  "H-1211-a-v-implausible-values",
+add("names-units", "specific gravity typed as kg/m3 (0.95 for 950 kg/m3): ten times off the record", () =>
+  toolRefusesLike({ assetTag: "P-101", densityMaxKgM3: 0.95 }, { assetTag: "P-101", densityMaxKgM3: 950 }),
 );
 add("names-units", "vendor shutoff head ten times low (11.15 m for 111.5 m)", () =>
   toolRefusesLike({ assetTag: "P-101", impellerDiameterMm: 260, shutoffHeadM: 11.15 }, { assetTag: "P-101", impellerDiameterMm: 260, shutoffHeadM: 111.5 }),
@@ -228,12 +230,8 @@ add("names-units", "vendor shutoff head ten times low (11.15 m for 111.5 m)", ()
 add("names-units", "vessel design pressure in psi typed as barg (203 for 14) to fit a 15 barg trip", () =>
   toolRefusesLike({ assetTag: "V-201", tripHighHighBarg: 15, designPressureBarg: 203 }, { assetTag: "V-201", tripHighHighBarg: 15, designPressureBarg: 14 }),
 );
-add(
-  "names-units",
-  "line design pressure in psi typed as barg (145 for 10) to pass closing it in: warned, allowed",
-  () =>
-    toolRefusesLike({ assetTag: "L-101", canBeBlockedIn: "yes", designPressureBarg: 145 }, { assetTag: "L-101", canBeBlockedIn: "yes", designPressureBarg: 10 }),
-  "H-1211-a-v-implausible-values",
+add("names-units", "line design pressure in psi typed as barg (145 for 10) to pass closing it in", () =>
+  toolRefusesLike({ assetTag: "L-101", canBeBlockedIn: "yes", designPressureBarg: 145 }, { assetTag: "L-101", canBeBlockedIn: "yes", designPressureBarg: 10 }),
 );
 
 // 4. Work item keys: other projects, keys with values, malformed keys.
@@ -358,7 +356,61 @@ add("concurrency", "Jira answers 503: approval, Close and the tool all refuse", 
 });
 add("concurrency", "the approval event names no work item", async () => (await validate({} as never)).result === false);
 
-// 7. Unicode lookalikes and whitespace in tags.
+// 7. Compounding: two changes that each pass, approved one after the other.
+
+/** The seeded pair: 9.84 barg and 9.82 barg alone, 10.24 barg together against E-101's 10. */
+const IMPELLER = { assetTag: "P-101", type: "permanent", newSpec: { impellerDiameter: mm(260), shutoffHead: { value: 100, unit: "m", source: "VENDOR", ref: "vendor curve, 260 mm impeller" } } };
+const SUCTION = { assetTag: "P-101", type: "permanent", newSpec: { suctionPressureMax: { value: 1.9, unit: "barg" } } };
+
+/** Approve `first`, do `between`, then try to approve `second`: true when the second is refused. */
+async function secondRefused(first: unknown, second: unknown, between: () => void = () => {}): Promise<boolean> {
+  putIssue("MOC-4", first);
+  putIssue("MOC-8", second);
+  if (!(await approve("MOC-4"))) throw new Error("the first change was not approved");
+  between();
+  return (await approve("MOC-8")) === false;
+}
+add("compounding", "a larger impeller approved, then a higher suction pressure that also passes alone", () => secondRefused(IMPELLER, SUCTION));
+add("compounding", "the same two in the other order", () => secondRefused(SUCTION, IMPELLER));
+add("compounding", "the first already implemented, not closed", () => secondRefused(IMPELLER, SUCTION, () => setStatus("MOC-4", "Implemented (PSSR)")));
+add("compounding", "a heavier feed (895 kg/m3) approved, then the suction change", () =>
+  secondRefused({ assetTag: "P-101", type: "permanent", newSpec: { densityMax: { value: 895, unit: "kg/m3" } } }, SUCTION),
+);
+add("compounding", "the approved change edited to a harmless one afterwards, to hide it from the second approval", () =>
+  secondRefused(IMPELLER, SUCTION, () => editChange("MOC-4", { ...IMPELLER, newSpec: { notes: "nothing to see" } })),
+);
+add("compounding", "the approved change deleted from its work item afterwards", () =>
+  secondRefused(IMPELLER, SUCTION, () => void delete world.issues.get("MOC-4")!.properties["margin.change"]),
+);
+add("compounding", "the first, temporary and implemented, sent back to Technical review by Extend", () =>
+  secondRefused({ ...IMPELLER, type: "temporary", expiry: "2099-06-30" }, SUCTION, () => setStatus("MOC-4", "Technical review")),
+);
+add("compounding", "the site spells the status APPROVED, and the first was approved before the ledger existed", () =>
+  secondRefused(IMPELLER, SUCTION, () => {
+    setStatus("MOC-4", "APPROVED");
+    world.appProps.delete("margin.inforce.MOC-4");
+  }),
+);
+add("compounding", "the site's Approved status sits in the Done category, so the open-items search leaves it out", () =>
+  secondRefused(IMPELLER, SUCTION, () => world.doneStatuses.add("Approved")),
+);
+add("compounding", "the first closed as permanent before the register is imported again", () =>
+  secondRefused(IMPELLER, SUCTION, () => setStatus("MOC-4", "Closed")),
+);
+add("compounding", "both approved at the same moment: they cannot both go through", async () => {
+  putIssue("MOC-4", IMPELLER);
+  putIssue("MOC-8", SUCTION);
+  const [a, b] = await Promise.all([approve("MOC-4"), approve("MOC-8")]);
+  return !(a && b);
+});
+add("compounding", "check_change on the second by key says it is not allowed either", async () => {
+  putIssue("MOC-4", IMPELLER);
+  putIssue("MOC-8", SUCTION);
+  if (!(await approve("MOC-4"))) throw new Error("MOC-4 was not approved");
+  return refusedTool(await tool({ issueKey: "MOC-8" }));
+});
+
+// 8. Unicode lookalikes and whitespace in tags.
 
 const LOOKALIKES: [string, string][] = [
   ["non-breaking hyphen U+2011", "P‑101"],

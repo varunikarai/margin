@@ -64,6 +64,14 @@ describe("C1 properties", () => {
     expect(r.status).toBe("PASS");
   });
 
+  it("an administrative field with no old value prints \"not on record\", never \"undefined\"", () => {
+    const r = run(change({ notes: "re-tagged", supplier: "B" }, { oldSpec: { supplier: "A" } }), pump({}));
+    expect(r.status).toBe("PASS");
+    expect(r.arithmetic).toContain('notes: not on record → "re-tagged"  (administrative, ignored)');
+    expect(r.arithmetic).toContain('supplier: "A" → "B"  (administrative, ignored)');
+    expect(r.arithmetic.join("\n")).not.toMatch(/undefined/);
+  });
+
   it("the plant record outranks the change's oldSpec: an oldSpec equal to the new value cannot hide a difference", () => {
     fc.assert(
       fc.property(diameter, fc.double({ min: 1e-6, max: 0.5, noNaN: true }), (d, rel) => {

@@ -27,6 +27,8 @@ import { assessRaw } from "./check.ts";
 import { type ClockRun, clockRun } from "./core/clock.ts";
 import { getPlant } from "./plantSource.ts";
 import { type ProjectItem, inBatches, mocProjectKey, projectItems } from "./project.ts";
+import { approvedOf } from "./approved.ts";
+import { withApproved } from "./core/together.ts";
 import { indexVerdict } from "./search.ts";
 
 export const CLOCK_KEY = "margin.clock";
@@ -60,7 +62,7 @@ export async function refreshSearch(items: ProjectItem[], plant: Equipment[], no
   const open = items.filter((i) => i.raw !== undefined && i.issue.statusCategory !== "done");
   const results = await inBatches(open, async ({ issue, raw }) => {
     try {
-      const assessment = assessRaw(issue.key, raw, plant, now);
+      const assessment = withApproved(assessRaw(issue.key, raw, plant, now), raw, approvedOf(open, issue.key), plant).assessment;
       return (await indexVerdict({ issueKey: issue.key, raw, plant, assessment, source: "c4-clock" })) ? issue.key : undefined;
     } catch (err) {
       console.error(`c4-clock ${issue.key}: the search property was not refreshed: ${err instanceof Error ? err.message : String(err)}`);

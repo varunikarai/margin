@@ -106,11 +106,22 @@ describe("C6 trapped-liquid thermal expansion, properties", () => {
     expect(() => C6.run(touch({ maxTemperature: m(30, "barg") }), [line(x)], cfg)).toThrow(EngineInputError);
   });
 
-  it("applies only to a line, and only when the change touches one of its inputs", () => {
+  it("applies only to a line or an exchanger, and only when the change touches one of its inputs", () => {
     const x = { p0: 3, t0: 25, t1: 30, beta: 3.03e-4, kappa: 4.48e-10, design: 10 };
     expect(C6.appliesTo(touch({ maxTemperature: m(30, "degC") }), [line(x)])).toBe(true);
     expect(C6.appliesTo(touch({ insulation: "removed" }), [line(x)])).toBe(false);
     expect(C6.appliesTo({ ...touch({ maxTemperature: m(30, "degC") }), assetTag: "V-1" }, [{ tag: "V-1", kind: "vessel", design: {} }])).toBe(false);
+    expect(C6.appliesTo({ ...touch({ maxTemperature: m(30, "degC") }), assetTag: "E-1" }, [{ tag: "E-1", kind: "exchanger", design: {} }])).toBe(true);
+    expect(C6.appliesTo({ ...touch({ insulation: "removed" }), assetTag: "E-1" }, [{ tag: "E-1", kind: "exchanger", design: {} }])).toBe(false);
+  });
+
+  it("gives an exchanger shell the same verdict and numbers as a line with the same data (C6-1.3.0)", () => {
+    const x = { p0: 3, t0: 25, t1: 30, beta: 3.03e-4, kappa: 4.48e-10, design: 10 };
+    const asLine = C6.run(touch({ maxTemperature: m(30, "degC") }), [line(x)], cfg);
+    const shell = { ...line(x), kind: "exchanger" as const };
+    const asShell = C6.run(touch({ maxTemperature: m(30, "degC") }), [shell], cfg);
+    expect(asShell.status).toBe(asLine.status);
+    expect(asShell.outputs).toEqual(asLine.outputs);
   });
 });
 

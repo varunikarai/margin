@@ -66,7 +66,7 @@ not show that Margin would have found the hazard each review missed.
 |---|---|---|---|
 | R1 Williams | C6 | β (thermal expansion coefficient) at 187 °F | The CSB prints the liquid's density at 77 °F and 187 °F (30.89 and 20.22 lbm/ft³, App. B p.69), not β. A β from those two densities is an average along the saturation curve, not β at 187 °F, so it is not entered |
 | R1 Williams | C6 | κ (compressibility) or bulk modulus | Not printed. The CSB's own calculation (App. B p.71) uses one but does not give it |
-| S1 OSHA 3918 p.25 | C3 | Any alarm, trip, relief or design value | OSHA lists "changes to an alarm set point" with no MOC as a kind of citation, not a plant. C3 also skips setpoints changed on a transmitter today (C3 gap G1) |
+| S1 OSHA 3918 p.25 | C3 | Any alarm, trip, relief or design value | OSHA lists "changes to an alarm set point" with no MOC as a kind of citation, not a plant. A setpoint changed on a transmitter is NEEDS_DATA since C3-1.3.0: C3 asks for it on the item it protects |
 | S2 OSHA 3918 p.25 | C1 | Old and new material | Kind of citation only |
 | S3 OSHA 3918 p.25, p.27 | C4 | A change and its end date | Kind of finding only. C4's rule matches it (no end date → NEEDS_DATA, past it → BLOCK), but that is the rule, not a case |
 | S4 OSHA 3918 p.4, p.8 | C3, C5 | Set pressure, design pressure, relief basis | Findings about missing information, not about a change; C5 runs only after a pump change |
@@ -94,14 +94,15 @@ as high for the same inputs.
 Each has a marker test (`it.fails`) that fails today. It keeps CI green and
 turns red the day the behaviour changes, so the marker can be flipped.
 
-- **F1. C6 does not run on an exchanger.** C6 reads its inputs on a `line`
-  (basis, C6 Inputs). The Williams reboiler is an exchanger, and the incident
-  the basis cites for C6. Entered as its real kind with the same data, C6
-  does not run, and the verdict is C1's NEEDS_MOC alone, which the approval
-  gate lets through. The replay enters the closed-in shell and piping as one
-  `line`, as the CSB treats it as one volume (App. B p.69). The Python
-  verifier has the same scope, so both agree. Whether C6 should cover a
-  closed-in exchanger shell is the C6 author's call.
+- **F1. C6 did not run on an exchanger (closed by C6-1.3.0, 2026-12-11).**
+  C6 used to read its inputs on a `line` only. The Williams reboiler is an
+  exchanger, and the incident the basis cites for C6. Entered as its real
+  kind with the same data, C6 did not run, and the verdict was C1's
+  NEEDS_MOC alone, which the approval gate lets through. C6-1.3.0 covers a
+  liquid-full exchanger shell, in the engine and the Python verifier, and the
+  exchanger entry now gives the same C6 verdict and numbers as the `line`
+  entry. The replay still enters the closed-in shell and piping as one
+  `line`, as the CSB treats it as one volume (App. B p.69).
 - **F2. C1's label note misses the hyphenated spelling.** C1 notes a
   requester's label it ignored when the summary says "in kind" with a space.
   The CSB's spelling, "replacement-in-kind", is not noted. The verdict is
@@ -115,7 +116,8 @@ turns red the day the behaviour changes, so the marker can be flipped.
   skips it.
 - **Post-incident values.** R1's pressure and temperatures come from the
   CSB's analysis after the incident, not from the 2001 MOC file.
-- **One modelling choice.** R1's section is entered as a `line` (F1).
+- **One modelling choice.** R1's section is entered as a `line` (F1); as an
+  exchanger it gives the same C6 result since C6-1.3.0.
 - **Four cases.** A small set, chosen because the reports print usable
   numbers. It is not a rate and does not say how often Margin would catch a
   real change failure.

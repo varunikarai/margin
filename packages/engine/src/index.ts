@@ -16,16 +16,18 @@ import { C3 } from "./checks/c3-setpoints.ts";
 import { C4 } from "./checks/c4-clock.ts";
 import { C5 } from "./checks/c5-relief.ts";
 import { C6 } from "./checks/c6-thermal.ts";
+import { type MagnitudeSuspect, MAGNITUDE_ID, MAGNITUDE_VERSION, magnitudeSuspects } from "./magnitude.ts";
 import { parseInstant } from "./time.ts";
 
 export * from "./contracts.ts";
 export * as units from "./units.ts";
 export { C1, classify as classifyReplacement } from "./checks/c1-rik.ts";
-export { C2, shutoffDischarge, estimateShutoffHead } from "./checks/c2-shutoff.ts";
+export { C2, shutoffDischarge, estimateShutoffHead, exceedProbability, SHUTOFF_HEAD_TOLERANCE } from "./checks/c2-shutoff.ts";
 export { C3, C3_SIMMER_FRACTION } from "./checks/c3-setpoints.ts";
 export { C4, C4_WARNING_DAYS, parseExpiry } from "./checks/c4-clock.ts";
 export { C5, coversBlockedOutlet } from "./checks/c5-relief.ts";
 export { C6 } from "./checks/c6-thermal.ts";
+export { type MagnitudeSuspect, MAGNITUDE_FACTOR, MAGNITUDE_ID, MAGNITUDE_VERSION, magnitudeShift, magnitudeSuspects } from "./magnitude.ts";
 
 export const ENGINE_VERSION = "0.1.0";
 
@@ -47,6 +49,11 @@ export function evaluate(
   // A verdict with no check run is never a PASS: the asset is unknown (or
   // nothing applies), so the change cannot be shown to be within its limits.
   if (results.length === 0) results.push(nothingChecked(change, plant));
+  // A value ten times off the record is a unit slip until someone corrects it
+  // or the record: the checks ran on it as given, so their pass means nothing.
+  // A BLOCK stays a BLOCK.
+  const suspects = magnitudeSuspects(change, plant);
+  if (suspects.length > 0) results.push(tenTimesOff(change, suspects));
   const status = results.reduce<Status>(
     (worst, r) => (STATUS_SEVERITY[r.status] > STATUS_SEVERITY[worst] ? r.status : worst),
     "PASS",
@@ -72,6 +79,28 @@ function evaluationTime(text: string): Date {
 
 export const NO_CHECK_ID = "INPUT";
 
+function tenTimesOff(change: Change, suspects: MagnitudeSuspect[]): CheckResult {
+  const inputs: CheckResult["inputs"] = {};
+  for (const s of suspects) {
+    inputs[`${change.assetTag}.${s.field}`] = s.record;
+    inputs[`${s.field}.new`] = { ...s.proposed, source: s.proposed.source ?? "USER" };
+  }
+  return {
+    checkId: MAGNITUDE_ID,
+    status: "NEEDS_DATA",
+    inputs,
+    outputs: {},
+    formula: "new value / value on record < 10, and > 1/10 (absolute SI; gauge pressures also as gauge)",
+    formulaVersion: MAGNITUDE_VERSION,
+    arithmetic: suspects.map(
+      (s) => `${change.assetTag}.${s.field}: ${s.record.value} ${s.record.unit} on record → ${s.proposed.value} ${s.proposed.unit}, ${s.how} → check the unit`,
+    ),
+    estimate: false,
+    citations: [],
+    notes: ["Correct the value or its unit. If it is right, correct the plant register first, then re-run."],
+  };
+}
+
 function nothingChecked(change: Change, plant: Equipment[]): CheckResult {
   const known = plant.some((e) => e.tag === change.assetTag);
   const norm = (t: string) => t.trim().toUpperCase();
@@ -93,3 +122,12 @@ function nothingChecked(change: Change, plant: Equipment[]): CheckResult {
     notes,
   };
 }
+export {
+  type JointRun,
+  type JointVerdict,
+  JOINT_CHECKS,
+  JOINT_VERSION,
+  evaluateJoint,
+  pressurePath,
+  sameValue,
+} from "./joint.ts";

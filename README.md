@@ -4,7 +4,7 @@
 
 **The engineering check every plant change has to pass before Jira lets it through.**
 
-**Judging?** [JUDGES.md](JUDGES.md): install, the seven sample verdicts with
+**Judging?** [JUDGES.md](JUDGES.md): install, the eight sample verdicts with
 their numbers, where to look, how to remove the sample, and how to re-run
 every number.
 
@@ -29,7 +29,7 @@ exchanger is rated 16 barg, goes through.
    Confluence on the same site. Within a minute or two the app creates the
    **Plant Changes** project (key `MOC`, or `PMOC` if your site already has
    a `MOC` project, which Margin leaves alone), puts it on its MOC workflow with
-   Margin's checks on *Approve* and *Close*, and adds seven demo changes
+   Margin's checks on *Approve* and *Close*, and adds eight demo changes
    and the equipment records. Refresh the project.
 2. **The refusal.** Open *P-101: replace impeller 240 mm → 260 mm*, move it
    through Technical review and Hazard review, and choose *Approve*. Jira
@@ -84,11 +84,18 @@ Screenshots from the development site, 2026-12-05; the plant map, 2026-12-12 (ap
 - **Engine:** typed physical units (adding a pressure to a length is an
   error), a pure `evaluate(change, plant)` and checks C1 to C6. Every
   result carries its inputs, units, sources and each arithmetic step.
+- **Changes that only fail together (B7):** on *Approve*, C2, C3, C5 and C6
+  run again with every change already approved on the same pressure path in
+  force. Two sample changes on P-101 each pass alone, a 260 mm impeller on its
+  vendor curve (9.84 barg) and a higher suction pressure (9.82 barg); once one
+  is approved, Jira refuses the other: 10.24 barg against E-101's 10.00
+  ([basis](docs/ENGINEERING-BASIS.md#b7)). Not yet deployed to the
+  development site.
 - **Plant map:** above the gauges, the pressure path the change puts load on:
   the pump, its discharge line, the items it feeds and the relief valve that
   protects each, drawn from the engine's own trace and the register's
   topology. Each node carries its tag, its decision in words (EXCEEDED,
-  WITHIN, NOT CONFIRMED, NO DATA, BASIS INVALID) and its numbers, the same
+  WITHIN, NOT CONFIRMED, MOC REVIEW, NO DATA, BASIS INVALID) and its numbers, the same
   numbers "show the maths" shows; the failing chain is red and bold. One plain
   line says it ("P-101 at shutoff can reach 10.80 barg (estimate); E-101 is
   rated 10.00 barg."), and a button per node shows the inputs it rests on with
@@ -114,16 +121,16 @@ Screenshots from the development site, 2026-12-05; the plant map, 2026-12-12 (ap
   Approve refuses it, however it was written.
 - **Panel:** the verdict on every MOC work item, a gauge for each limit with a one-line
   explanation of barg, pump shutoff pressure and design pressure, what to do next, a form to
-  propose a change (pump, setpoints, or a line that can now be closed in; a value ten times off its design value gets "Check the unit" under it, and so does a suction or closed-in pressure a tenth of it; a value it cannot read as a number, such as `9,5` or `260 mm`, is named before it is saved), the verdict history, and "show the maths": for each check the arithmetic, the
+  propose a change (pump, setpoints, or a line or exchanger shell that can now be closed in; a value ten times off its design value gets "Check the unit" under it, as does a suction or closed-in pressure a tenth of it, and *Approve* refuses it until the value or the plant register is corrected; a value it cannot read as a number, such as `9,5` or `260 mm`, is named before it is saved), the verdict history, and "show the maths": for each check the arithmetic, the
   formula and its version, every input the check read with its unit, source and reference (old
   and new values, the expiry and evaluation time, the relief scenarios; g marked as a constant,
   not as entered), the results and what the formula rests on, enough to redo it by hand. The panel, its collapsed glance, the plant
   explorer and the register page use the same four status lozenges (BLOCK, NEEDS_DATA, NEEDS_MOC,
   PASS), and each says what failed and what to do next, with a retry where one helps, instead of a blank view.
-- **Playground, no install:** one static page (`apps/playground`, 84 KiB,
+- **Playground, no install:** one static page (`apps/playground`, 89 KiB,
   a single file) runs the same engine and the same check path as the Jira
   app on the demo plant, in the browser, with no server and no network calls.
-  Pick one of the seven demo changes, or edit a pump (impeller, speed, vendor
+  Pick one of the eight demo changes, or edit a pump (impeller, speed, vendor
   shutoff head), a vessel's setpoints or a line, and the verdict, the four
   status lozenges and every arithmetic step update as you type: P-101's
   impeller at 240 mm is PASS, 240.5 to 248.5 mm NEEDS_DATA, 249 mm and up
@@ -183,8 +190,8 @@ Screenshots from the development site, 2026-12-05; the plant map, 2026-12-12 (ap
   `check_line_change` for a line that can be closed in), `explain_verdict` and
   `draft_moc_package`. Every tool takes a work item key from the MOC project
   only, and refuses any other key (`HR-5`, `MOX-1`) before reading anything.
-  The checks also list any value ten times or more off the
-  record, as the form does beside the field, and refuse a value for a field
+  The checks refuse any value ten times or more off the
+  record (NEEDS_DATA, with the value named), and a value for a field
   the equipment does not have, as the form's save does, or an input whose name
   is a near miss of a field (`densityKgM3`, `density_max_kg_m3`) rather than checking without it, or a
   permanent change given only as a description, an end date with no change
@@ -201,9 +208,9 @@ Screenshots from the development site, 2026-12-05; the plant map, 2026-12-12 (ap
   assigned to it (once a site admin enables it for work items): it checks the
   item and drafts the verdict for the assigner to post. Checked on the
   development site: [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
-- **Tests:** 229 engine, 804 Forge app and 320 independent Python verifier
+- **Tests:** 279 engine, 849 Forge app and 364 independent Python verifier
   tests, plus shared vectors and a differential run between the two (`npm
-  test` also runs the playground's 24 and the benchmark's 11).
+  test` also runs the playground's 25 and the benchmark's 11).
 
 ```bash
 npm ci
@@ -223,16 +230,16 @@ differential tests call the engine through Node and are skipped without it.
 | | Check | Question it answers |
 |---|---|---|
 | C1 | Replacement in kind | Is this really like-for-like, or does it need change management? |
-| C2 | Pump shutoff pressure | Can the pump now push downstream equipment past its design pressure? |
+| C2 | Pump shutoff pressure | Can the pump now push downstream equipment past its design pressure, with no relief valve sized for it? |
 | C3 | Setpoint ordering | Do operating, alarm, trip, relief set and design pressure still sit in the right order? |
 | C4 | Temporary-change clock | Has a temporary change outlived its expiry? |
 | C5 | Relief basis | Does the change create an overpressure case the relief study never covered? |
-| C6 | Trapped-liquid thermal expansion | Can heated, blocked-in liquid overpressure a line? |
+| C6 | Trapped-liquid thermal expansion | Can heated, blocked-in liquid overpressure a line or exchanger shell? |
 
 The physics behind each check, with derivations, assumptions and limits:
 [docs/ENGINEERING-BASIS.md](docs/ENGINEERING-BASIS.md). How much of OSHA
 1910.119(l) and of the OSHA 3918 refinery findings the checks cover, and
-where it is partial (C3 skips setpoints on transmitters and pumps; C5 has no
+where it is partial (C3 asks for a transmitter's setpoint on the item it protects; C5 has no
 MAWP or set-pressure rule and covers a pump's blocked outlet only):
 [what the checks cover](docs/ENGINEERING-BASIS.md#coverage).
 
@@ -243,8 +250,10 @@ vectors in [`test-vectors/`](test-vectors/), and a differential test feeds both
 thousands of random changes. All six checks have their Python verifier. Both
 sides agree on every shared vector, and the differential runs agree on 3,000
 of 3,000 random changes per check (C1: the 2,744 the basis decides); the few
-known disagreements are pinned by tests.
-Questions remain open for the authors of C1, C2, C3 and C6, and neither side
+known disagreements are pinned by tests. B7's joint evaluation has a Python
+mirror on top of those verifiers; it agrees on 10 of 10 vectors and on 2,000 of
+2,000 random sets of open changes.
+Questions remain open for the authors of C1 and C2, and neither side
 applies C5's MAWP and 105% / 110% set-pressure rule yet; each is listed in
 [verification/](verification/).
 
@@ -257,8 +266,13 @@ it and fails if this page or that sentence drifts.
 
 Benchmark, 42 pre-registered cases (7 from public incident reports): false approvals 16 of 17 for a status-only gate, 14 for a checklist gate, 1 for Margin; Margin refused 1 of 17 safe changes.
 The expected verdicts were set by the process-safety owner and committed before
-any gate existed. Margin's miss (a temporary trailer inside its approved period)
-and its false refusal are in [benchmark/RESULTS.md](benchmark/RESULTS.md).
+any gate existed. The one safe change Margin refuses is CON-10, a larger
+impeller on a pump whose relief valve is sized for the old one: the expected
+answer is review, Margin asks for the new impeller's flow first, because the
+flow on record is the old curve's and a larger impeller only adds to it
+(C5-1.1.0). C2-1.3.0 was written after seeing that case. The expected verdicts
+have not changed. Margin's remaining miss (a temporary trailer inside its approved
+period) is in [benchmark/RESULTS.md](benchmark/RESULTS.md).
 
 ## How to check every number
 Each number on this page, what kind of number it is, and the command that
@@ -272,8 +286,8 @@ gives it again from a clone (after `npm ci` at the root).
 | Six checks, four verdicts | count | `ls packages/engine/src/checks`; the four statuses in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Seven demo changes and their verdicts | measured by test | `cd apps/forge && npx vitest run test/demo.test.ts` |
 | 40 requests: 16 refused (9 BLOCK, 7 NEEDS_DATA), 16 to MOC review, 8 pass | measured on invented data, not a real-world rate | `node --experimental-strip-types --no-warnings demo-plant/measure.ts --check` (fails if [docs/MEASURED.md](docs/MEASURED.md) or the sentence under "Measured" drifts) |
-| Benchmark: false approvals 16 / 14 / 1 of 17 (status-only, checklist, Margin); Margin 1 false refusal of 17 safe | measured on 42 pre-registered cases, 35 constructed and 7 rebuilt from public reports with assumed values marked; not a real-world rate | `npm run benchmark -- --check` (fails if [benchmark/RESULTS.md](benchmark/RESULTS.md) drifts); every case and miss is listed there |
-| Red team: 105 attacks across 7 categories, 2 got past (both values ten times off, an engine hand-off) | measured on an in-memory site against the real validators and tools | `npm run redteam` (fails if the line in [docs/MEASURED.md](docs/MEASURED.md#red-team) drifts) |
+| Benchmark: false approvals 16 / 14 / 1 of 17 (status-only, checklist, Margin); Margin 1 false refusal of 17 safe (CON-10: it asks for the new impeller's flow) | measured on 42 pre-registered cases, 35 constructed and 7 rebuilt from public reports with assumed values marked; not a real-world rate | `npm run benchmark -- --check` (fails if [benchmark/RESULTS.md](benchmark/RESULTS.md) drifts); every case and miss is listed there |
+| Red team: 117 attacks across 8 categories, 0 got past (2 before the input guard, 4 before the in-force ledger) | measured on an in-memory site against the real validators and tools | `npm run redteam` (fails if the line in [docs/MEASURED.md](docs/MEASURED.md#red-team) drifts) |
 | Test counts (engine, Forge app, Python verifiers) | measured | `npm test` prints the engine and Forge app counts; `pytest -q verification` the Python count. CI runs all three on every PR |
 | Shared vectors and differential agreement | measured | `pytest -q verification` (the `*_vectors` and `*_differential` tests; the differentials need Node and `npm ci`); vectors per file in [test-vectors/](test-vectors/) |
 | Newest 200 work items (plant explorer, daily clock) | a limit in the code | `MAX_ITEMS` in `apps/forge/backend/project.ts` |

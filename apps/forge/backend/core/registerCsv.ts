@@ -28,7 +28,7 @@
  */
 
 import type { DataSource, Equipment, EquipmentKind, Measured } from "@margin/engine";
-import { units } from "@margin/engine";
+import { magnitudeShift, units } from "@margin/engine";
 import { hashOf } from "./history.ts";
 
 export const REGISTER_COLUMNS = ["tag", "kind", "name", "field", "value", "unit", "source", "ref"] as const;
@@ -83,29 +83,29 @@ export const FIELD_KINDS: Readonly<Record<string, Kind | "yes/no">> = {
 
 /**
  * Fields a check reads only on one kind of item. The engine runs C2 and C5
- * only from a pump, C6 only on a line and takes a set pressure only from a
- * relief valve, so a value of theirs on another kind is never checked: P-101
+ * only from a pump, C6 only on a line or an exchanger, and takes a set
+ * pressure only from a relief valve, so a value of theirs on another kind is never checked: P-101
  * with its kind written "vessel" imported with all its pump data, and a 260 mm
  * impeller then passed on C1 alone (allowed) instead of C2's BLOCK.
  */
-const ONLY_ON: Readonly<Record<string, { kind: EquipmentKind; check: string }>> = {
-  impellerDiameter: { kind: "pump", check: "C2" },
-  impellerDiameterMaxForCasing: { kind: "pump", check: "C2" },
-  shutoffHead: { kind: "pump", check: "C2" },
-  speed: { kind: "pump", check: "C2" },
-  suctionPressureMax: { kind: "pump", check: "C2" },
-  densityMax: { kind: "pump", check: "C2" },
-  flowAtRelievingPressure: { kind: "pump", check: "C5" },
-  downstream: { kind: "pump", check: "C2" },
-  canBeBlockedIn: { kind: "line", check: "C6" },
-  blockedInPressure: { kind: "line", check: "C6" },
-  blockedInTemperature: { kind: "line", check: "C6" },
-  maxTemperature: { kind: "line", check: "C6" },
-  thermalExpansionCoeff: { kind: "line", check: "C6" },
-  compressibility: { kind: "line", check: "C6" },
-  bulkModulus: { kind: "line", check: "C6" },
-  setPressure: { kind: "psv", check: "C3" },
-  ratedCapacity: { kind: "psv", check: "C5" },
+const ONLY_ON: Readonly<Record<string, { kinds: readonly EquipmentKind[]; check: string }>> = {
+  impellerDiameter: { kinds: ["pump"], check: "C2" },
+  impellerDiameterMaxForCasing: { kinds: ["pump"], check: "C2" },
+  shutoffHead: { kinds: ["pump"], check: "C2" },
+  speed: { kinds: ["pump"], check: "C2" },
+  suctionPressureMax: { kinds: ["pump"], check: "C2" },
+  densityMax: { kinds: ["pump"], check: "C2" },
+  flowAtRelievingPressure: { kinds: ["pump"], check: "C5" },
+  downstream: { kinds: ["pump"], check: "C2" },
+  canBeBlockedIn: { kinds: ["line", "exchanger"], check: "C6" },
+  blockedInPressure: { kinds: ["line", "exchanger"], check: "C6" },
+  blockedInTemperature: { kinds: ["line", "exchanger"], check: "C6" },
+  maxTemperature: { kinds: ["line", "exchanger"], check: "C6" },
+  thermalExpansionCoeff: { kinds: ["line", "exchanger"], check: "C6" },
+  compressibility: { kinds: ["line", "exchanger"], check: "C6" },
+  bulkModulus: { kinds: ["line", "exchanger"], check: "C6" },
+  setPressure: { kinds: ["psv"], check: "C3" },
+  ratedCapacity: { kinds: ["psv"], check: "C5" },
 };
 
 export interface RegisterError {
@@ -274,9 +274,10 @@ export function readRegister(text: string): RegisterRead {
     if (seen.has(key)) return fail(line, `${tag}.${field} is given twice`);
     seen.add(key);
     const only = Object.hasOwn(ONLY_ON, field) ? ONLY_ON[field] : undefined;
-    if (only && item.kind !== only.kind) {
+    if (only && !only.kinds.includes(item.kind)) {
       const an = (k: string) => (/^[aeiou]/.test(k) ? `an ${k}` : `a ${k}`);
-      return fail(line, `${tag}: ${field} belongs on ${an(only.kind)}, but ${tag} is ${an(item.kind)}; ${only.check} reads it only on ${an(only.kind)}, so correct the kind or move the value`);
+      const on = only.kinds.map(an).join(" or ");
+      return fail(line, `${tag}: ${field} belongs on ${on}, but ${tag} is ${an(item.kind)}; ${only.check} reads it only on ${on}, so correct the kind or move the value`);
     }
 
     if (field === "downstream") {
@@ -435,30 +436,10 @@ export function diffRegister(current: Equipment[], next: Equipment[]): RegisterD
  * value restated in another unit (10 barg as 145.0 psig) is not flagged. The
  * register is the design basis every check reads: a density of 0.85 kg/m3
  * for 850, or a design pressure of 145 barg for 10, would quietly turn a
- * BLOCK into an allowed change. Shown before import, never enforced.
+ * BLOCK into an allowed change. Shown before import, never enforced. The rule
+ * is the engine's own (magnitudeShift), which refuses such a value in a change.
  */
 export const MAX_SUSPECTS = 20;
-
-const GAUGE_UNITS = new Set(["barg", "kPag", "psig"]);
-/** Gauge fields where a lower value lowers the pressure a check computes (C2 suction, C6 closed in). */
-const LOWER_IS_RISKIER = new Set(["suctionPressureMax", "blockedInPressure"]);
-
-/**
- * Two gauge values compared as gauge, where the absolute comparison hides a
- * unit slip: 1.5 barg → 0.15 barg (MPa typed as barg) is only 2.2 times in
- * absolute terms. Only from a record of at least 1 barg, upward for any field
- * (psi typed as barg) and downward only where lower is the riskier way.
- */
-function gaugeShift(field: string, a: Measured, b: Measured, qa: units.Quantity, qb: units.Quantity): string | undefined {
-  if (!GAUGE_UNITS.has(a.unit) || !GAUGE_UNITS.has(b.unit)) return undefined;
-  const ga = qa.si - units.ATM_PA;
-  const gb = qb.si - units.ATM_PA;
-  if (ga < 1e5 || gb <= 0) return undefined;
-  const g = gb / ga;
-  if (g >= 10) return `about ${Math.round(g)} times larger as gauge pressure`;
-  if (g <= 0.1 && LOWER_IS_RISKIER.has(field)) return `about ${Math.round(1 / g)} times smaller as gauge pressure`;
-  return undefined;
-}
 
 export function unitSuspects(current: Equipment[], next: Equipment[]): string[] {
   const out: string[] = [];
@@ -470,20 +451,7 @@ export function unitSuspects(current: Equipment[], next: Equipment[]): string[] 
       const a = before.design[field];
       const b = raw as Measured | undefined;
       if (!a || !b || typeof a !== "object" || typeof b !== "object") continue;
-      let qa: units.Quantity;
-      let qb: units.Quantity;
-      try {
-        qa = units.q(a.value, a.unit);
-        qb = units.q(b.value, b.unit);
-      } catch {
-        continue;
-      }
-      if (!units.sameDim(qa.dim, qb.dim) || qa.si <= 0 || qb.si <= 0) continue;
-      const ratio = qb.si / qa.si;
-      const how =
-        ratio >= 10 ? `about ${Math.round(ratio)} times larger`
-        : ratio <= 0.1 ? `about ${Math.round(1 / ratio)} times smaller`
-        : gaugeShift(field, a, b, qa, qb);
+      const how = magnitudeShift(field, a, b);
       if (!how) continue;
       out.push(`${e.tag}.${field}: ${a.value} ${a.unit} → ${b.value} ${b.unit}, ${how}`);
       if (out.length >= MAX_SUSPECTS) return out;

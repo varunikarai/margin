@@ -124,18 +124,18 @@
     "CON-10": {
       "checks": {
         "C1": "NEEDS_MOC",
-        "C2": "BLOCK",
-        "C5": "PASS"
+        "C2": "NEEDS_DATA",
+        "C5": "NEEDS_DATA"
       },
-      "overall": "BLOCK"
+      "overall": "NEEDS_DATA"
     },
     "CON-11": {
       "checks": {
-        "C1": "ERROR: UndefinedUnitError: 'm3' is not defined in the unit registry",
+        "C1": "NEEDS_MOC",
         "C2": "BLOCK",
         "C5": "BLOCK"
       },
-      "overall": "ERROR"
+      "overall": "BLOCK"
     },
     "CON-12": {
       "checks": {

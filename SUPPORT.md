@@ -2,9 +2,13 @@
 
 ## Contact
 
-- Email: [support email]. We aim to answer within two working days (IST).
-- Bugs and feature requests: [issue tracker URL].
-- Security issues: email [security contact email], not the issue tracker.
+- Questions, bugs and feature requests:
+  [GitHub issues](https://github.com/varunikarai/margin/issues). We aim to
+  answer within two working days (IST). Issues are public, so leave out
+  anything from your site you are not allowed to share.
+- Security problems: report them privately with
+  [Report a vulnerability](https://github.com/varunikarai/margin/security/advisories/new),
+  not in an issue.
 
 When you write, include:
 

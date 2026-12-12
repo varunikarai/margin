@@ -72,6 +72,7 @@ def random_case(rng: random.Random, i: int) -> dict:
     plant = copy.deepcopy(PLANT)
     targets = [e for e in plant if e["kind"] in ("vessel", "exchanger", "psv")]
     targets += [e for e in plant if e["kind"] == "line" and e.get("reliefBasis")]
+    targets += [e for e in plant if e["kind"] in ("transmitter", "pump")][:3]  # compared with nothing: NEEDS_DATA
     # Thin the record: values a real register may lack.
     for e in plant:
         d = e.get("design", {})
@@ -194,14 +195,14 @@ def _gap_case(cid: str, tag: str, key: str, value: float) -> dict:
 
 
 @needs_node
-def test_the_only_known_disagreements_are_the_open_gaps():
-    """G1 in c3.py. When the engine or the basis settles it, this fails: update both.
+def test_the_two_gaps_the_verifier_found_stay_closed():
+    """None left. G1 (C3 never ran on a transmitter or a pump) was settled in C3-1.3.0: NEEDS_DATA on both.
     G2 (a pressure below absolute zero accepted) was fixed in C3-1.2.0: both reject it."""
     g1 = [_gap_case("g1-transmitter", "PT-201", "alarmHigh", 12.5), _gap_case("g1-pump", "P-101", "designPressure", 5.0)]
     g2 = [_gap_case("g2-vacuum", "V-201", "operatingPressureMax", -3.0)]
     ts = engine(g1 + g2)
     for c in g1:
-        assert ts[c["id"]].get("missing") and verify(c) is not None
+        assert ts[c["id"]].get("status") == "NEEDS_DATA" and verify(c).status == "NEEDS_DATA"
     for c in g2:
         assert ts[c["id"]].get("rejected")
         with pytest.raises(Rejected):

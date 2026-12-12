@@ -193,10 +193,35 @@ describe("C5", () => {
     const r = C5.run(c, p, DEFAULT_CONFIG);
     expect(r.status).toBe("BLOCK");
     expect(r.limitHit).toMatchObject({ name: "PSV-101 rated capacity", limit: { value: 30, unit: "m3/h" } });
-    // Without the new flow, the design-record value is used and flagged.
+    // Without the new flow, the record's 22 m3/h is for the 240 mm impeller.
+    // The 260 mm one delivers more, so 22 is only a lower bound: it cannot
+    // show 30 m3/h is enough (C5-1.1.0).
     const r2 = C5.run(swap("P-101"), p, DEFAULT_CONFIG);
-    expect(r2.status).toBe("PASS");
-    expect(r2.notes.join(" ")).toContain("design-record value");
+    expect(r2.status).toBe("NEEDS_DATA");
+    expect(r2.notes.join(" ")).toContain("flow at relieving pressure for the new impeller or speed");
+  });
+
+  it("reads the flow on record as a lower bound when the change raises the curve, an upper bound when it does not (C5-1.1.0)", () => {
+    const covered = (flow: number, cap: number) =>
+      plant.map((e) => {
+        if (e.tag === "E-101") return { ...e, reliefBasis: { psvTag: "PSV-101", scenariosCovered: ["blocked outlet: P-101"] } };
+        if (e.tag === "PSV-101") return { ...e, design: { ...e.design, ratedCapacity: { value: cap, unit: "m3/h", source: "DATASHEET" as const } } };
+        if (e.tag === "P-101") return { ...e, design: { ...e.design, flowAtRelievingPressure: { value: flow, unit: "m3/h", source: "VENDOR" as const } } };
+        return e;
+      });
+    // Raised curve, record already above capacity: undersized whatever the new flow is.
+    expect(C5.run(swap("P-101"), covered(31, 30), DEFAULT_CONFIG).status).toBe("BLOCK");
+    // Raised curve, record below capacity: not enough to show it is large enough.
+    expect(C5.run(swap("P-101"), covered(22, 30), DEFAULT_CONFIG).status).toBe("NEEDS_DATA");
+    // A higher speed raises it too.
+    const faster: Change = { ...swap("P-101"), newSpec: { speed: { value: 3200, unit: "rpm", source: "USER" } } };
+    const pFast = covered(22, 30).map((e) =>
+      e.tag === "P-101" ? { ...e, design: { ...e.design, speed: { value: 2950, unit: "rpm", source: "VENDOR" as const }, shutoffHead: { value: 120, unit: "m", source: "VENDOR" as const } } } : e,
+    );
+    expect(C5.run(faster, pFast, DEFAULT_CONFIG).status).toBe("NEEDS_DATA");
+    // A slower speed does not: the record is an upper bound and decides.
+    const slower: Change = { ...faster, newSpec: { speed: { value: 2900, unit: "rpm", source: "USER" } } };
+    expect(C5.run(slower, pFast, DEFAULT_CONFIG).status).toBe("PASS");
   });
 
   it("refuses a negative flow or a capacity of zero or less where it compares them, as input (C5-1.0.1)", () => {
@@ -211,7 +236,10 @@ describe("C5", () => {
     expect(() => C5.run(swap("P-101"), covered(-22), DEFAULT_CONFIG)).toThrow(EngineInputError);
     expect(() => C5.run(swap("P-101"), covered(22, 0), DEFAULT_CONFIG)).toThrow(/PSV-101: rated capacity must be positive/);
     expect(() => evaluate(swap("P-101"), covered(-22))).toThrow(/flow at relieving pressure cannot be negative/);
-    expect(C5.run(swap("P-101"), covered(0), DEFAULT_CONFIG).status).toBe("PASS");
+    // Zero flow is real (shutoff below the relieving pressure) and stays valid, given for the new impeller.
+    const zero = swap("P-101");
+    zero.newSpec["flowAtRelievingPressure"] = { value: 0, unit: "m3/h", source: "VENDOR" };
+    expect(C5.run(zero, covered(22), DEFAULT_CONFIG).status).toBe("PASS");
     // P-102's swap stays below E-102's design pressure: C5 never reads the flow, so it is not refused.
     const p102 = plant.map((e) =>
       e.tag === "P-102" ? { ...e, design: { ...e.design, flowAtRelievingPressure: { value: -5, unit: "m3/h", source: "VENDOR" as const } } } : e,
