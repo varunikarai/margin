@@ -79,9 +79,13 @@ const INPUT_NAMES: readonly string[] = [
   BLOCKABLE_FIELD.key,
 ];
 
-/** Lower case, with no separators: set_pressure, set-pressure and "set pressure" → "setpressure". */
+/**
+ * Lower case letters and digits only: set_pressure, "set pressure, barg", "Density Max (kg/m3)" and a
+ * full-width Ｉ all reduce to the plain name. Only spaces, _ . - were taken out before, so a name with
+ * brackets, a comma or a slash was no near miss and was dropped while the rest was checked.
+ */
 function squash(name: string): string {
-  return name.toLowerCase().replace(/[\s_.-]+/g, "");
+  return name.normalize("NFKC").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
 /** A field name with its unit suffix and any "max" taken off, lower case: densityMaxKgM3 and densityKgM3 → "density". */
@@ -109,6 +113,29 @@ export function misnamedInputs(payload: Record<string, unknown>): { given: strin
   return out;
 }
 
+/** Words that name a design quantity or its unit; an input named with one is a value meant to be checked. */
+const QUANTITY_WORDS = [
+  "density", "gravity", "pressure", "head", "temperature", "impeller", "diameter", "shutoff", "speed", "rpm", "flow", "capacity",
+  "setpoint", "alarm", "relief", "barg", "bara", "psig", "psia", "kgm3", "degc", "degf", "blockedin", "closedin",
+];
+/** Whole names (squashed) too short to look for inside others. */
+const QUANTITY_NAMES = new Set(["sg", "trip", "psi", "kpa", "mpa", "temp"]);
+
+/**
+ * Inputs that are neither a field the tool reads nor a near miss of one, but whose name says they
+ * carry a design value (specificGravity, vendorHead, relief_set): dropped, the rest would be checked
+ * without them and the verdict read as covering them. The platform's own keys (context, cloudId)
+ * name no quantity and are left alone.
+ */
+export function unreadQuantityInputs(payload: Record<string, unknown>): string[] {
+  const near = new Set(misnamedInputs(payload).map((m) => m.given));
+  return Object.keys(payload).filter((given) => {
+    if (given === "context" || INPUT_NAMES.includes(given) || near.has(given) || blank(payload[given])) return false;
+    const s = squash(given);
+    return QUANTITY_NAMES.has(s) || QUANTITY_WORDS.some((w) => s.includes(w));
+  });
+}
+
 /**
  * Inputs given beside `issueKey`. With a key the check runs on the change
  * recorded on that work item, so a value given with it was dropped and the
@@ -119,7 +146,7 @@ export function misnamedInputs(payload: Record<string, unknown>): { given: strin
  */
 export function inputsBesideKey(payload: Record<string, unknown>): string[] {
   const given = INPUT_NAMES.filter((k) => k !== "issueKey" && !blank(payload[k]));
-  return [...given, ...misnamedInputs(payload).map((m) => m.given)];
+  return [...given, ...misnamedInputs(payload).map((m) => m.given), ...unreadQuantityInputs(payload)];
 }
 
 /** "yes" / "no" / true / false → boolean; blank → undefined; anything else is refused, not guessed. */
