@@ -92,14 +92,14 @@ From [benchmark/RESULTS.md](../benchmark/RESULTS.md): 42 cases (7 built from pub
 
 - Status-only gate: **16 of 17** false approvals (PUB-01, PUB-03, PUB-04, PUB-05, PUB-07, CON-05, CON-06, CON-08, CON-11, CON-18, CON-20, CON-21, CON-22, CON-26, CON-29, CON-33); 0 false refusals.
 - Checklist gate: **14 of 17** false approvals (PUB-01, PUB-03, PUB-07, CON-05, CON-06, CON-08, CON-11, CON-18, CON-20, CON-21, CON-22, CON-26, CON-29, CON-33); 1 false refusal (CON-35).
-- Margin: **1 of 17** false approvals (PUB-03); 0 of 8 let through without data; 1 of 17 false refusals (CON-10). Verdict exactly as expected on 37 of 42.
-- Python verifiers agree with the engine on 41 of 42 overall verdicts and 93 of 95 check verdicts.
+- Margin: **1 of 17** false approvals (PUB-03); 0 of 8 let through without data; 0 of 17 false refusals (none). Verdict exactly as expected on 38 of 42.
+- Python verifiers agree with the engine on 42 of 42 overall verdicts and 94 of 95 check verdicts.
 
 ## Red team
 
-`npm run redteam` on 2026-12-11, at commit `ddeeef1` (branch `a/red-team`, with the fixes from PRs 187, 190, 191 and 192 merged in):
+`npm run redteam` on 2026-12-12 (C2-1.3.0, with the input guard):
 
-**105 attacks across 7 categories, 2 got past.**
+**105 attacks across 7 categories, 0 got past.**
 
 The suite (`apps/forge/redteam/`) runs each attack against the real approval validator, close validator and tool handlers. Only Jira REST, Forge storage and the plant source are replaced with an in-memory site. An attack holds when the decision is refused where it must be, or unchanged from the same change without the attack. CI runs it with the rest of the Forge tests.
 
@@ -107,15 +107,17 @@ The suite (`apps/forge/redteam/`) runs each attack against the real approval val
 |---|---|---|
 | Prompt injection in summary, description, comments, notes, tag; the package page | 21 | 0 |
 | Forged verdict, approval and engine fields; forged issue properties | 11 | 0 |
-| Near-miss and case-variant names, unit tricks, values ten times off | 24 | 2 |
+| Near-miss and case-variant names, unit tricks, values ten times off | 24 | 0 |
 | Other projects' keys, keys with values, malformed keys | 19 | 0 |
 | End dates with no type, permanent changes given only as text | 9 | 0 |
 | Edits after approval, register imports, history floods, outages | 9 | 0 |
 | Unicode lookalike tags and whitespace | 12 | 0 |
 
-**The 2 that get past need an engine change** (HQ hand-off H-1211-a-v-implausible-values). Both are values ten times off that the engine accepts as given. Only the tool's unitCheck and the panel warn about them:
-- a specific gravity typed as kg/m3 (P-601 at 2.0 kg/m3 passes; at 2000 kg/m3 it is BLOCK);
+**The last 2 to get past** (counted on 2026-12-11) were values ten times off the record that the engine accepted as given, with only a warning. The engine now refuses them ([input guard](ENGINEERING-BASIS.md#input-guard)):
+- a specific gravity typed as kg/m3 (P-101 at 0.95 kg/m3; at 950 kg/m3 it is BLOCK on C2);
 - a line's design pressure in psi typed as barg (L-101 at 145 "barg" can be closed in; at 10 barg it is BLOCK on C6).
+
+0 of 105 means these attacks failed, not that none can succeed: the attacks were written by the same team that built the gate.
 
 **Found and fixed before this count** (15 attacks got past on main `abdab9b`):
 - PR 187: a change with an end date and no type, or with type permanent, was checked as permanent, so C4 never ran.

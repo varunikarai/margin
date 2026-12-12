@@ -100,4 +100,7 @@ We will post any change to this policy here, with a new effective date.
 
 ## Contact
 
-Questions about privacy or security: [contact email].
+Questions about privacy: open an issue at
+https://github.com/varunikarai/margin/issues (it is public, so leave out
+anything from your site). Report a security problem privately, with
+[Report a vulnerability](https://github.com/varunikarai/margin/security/advisories/new).

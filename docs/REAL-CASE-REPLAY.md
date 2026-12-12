@@ -66,7 +66,7 @@ not show that Margin would have found the hazard each review missed.
 |---|---|---|---|
 | R1 Williams | C6 | β (thermal expansion coefficient) at 187 °F | The CSB prints the liquid's density at 77 °F and 187 °F (30.89 and 20.22 lbm/ft³, App. B p.69), not β. A β from those two densities is an average along the saturation curve, not β at 187 °F, so it is not entered |
 | R1 Williams | C6 | κ (compressibility) or bulk modulus | Not printed. The CSB's own calculation (App. B p.71) uses one but does not give it |
-| S1 OSHA 3918 p.25 | C3 | Any alarm, trip, relief or design value | OSHA lists "changes to an alarm set point" with no MOC as a kind of citation, not a plant. C3 also skips setpoints changed on a transmitter today (C3 gap G1) |
+| S1 OSHA 3918 p.25 | C3 | Any alarm, trip, relief or design value | OSHA lists "changes to an alarm set point" with no MOC as a kind of citation, not a plant. A setpoint changed on a transmitter is NEEDS_DATA since C3-1.3.0: C3 asks for it on the item it protects |
 | S2 OSHA 3918 p.25 | C1 | Old and new material | Kind of citation only |
 | S3 OSHA 3918 p.25, p.27 | C4 | A change and its end date | Kind of finding only. C4's rule matches it (no end date → NEEDS_DATA, past it → BLOCK), but that is the rule, not a case |
 | S4 OSHA 3918 p.4, p.8 | C3, C5 | Set pressure, design pressure, relief basis | Findings about missing information, not about a change; C5 runs only after a pump change |
