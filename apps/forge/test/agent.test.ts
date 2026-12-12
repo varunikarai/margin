@@ -46,6 +46,8 @@ describe("Margin MOC reviewer agent", () => {
     for (const a of agent.actions) expect(actions.has(a)).toBe(true);
     expect(agent.prompt).toMatch(/MOC keys only/);
     expect(agent.prompt).toMatch(/never approve, transition or assign/i);
+    // Posting is opt-in: "check this item" checks, it does not comment.
+    expect(agent.prompt).toMatch(/post_verdict_comment only when the user asks in words/);
   });
 
   it("reads the work item it is open on from Rovo's context", () => {
