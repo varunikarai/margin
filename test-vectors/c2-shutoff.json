@@ -1,10 +1,10 @@
 {
   "check": "C2",
-  "formulaVersion": "C2-1.1.1",
+  "formulaVersion": "C2-1.2.0",
   "tolerance": {
     "relative": 1e-06
   },
-  "notes": "Expected values computed independently in Python with g = 9.81 m/s2. Every implementation must reproduce them within the tolerance.",
+  "notes": "Expected values computed independently in Python with g = 9.81 m/s2. Every implementation must reproduce them within the tolerance. exceedProbability (C2-1.2.0, display only) is a fraction from 0 to 1, computed with verification/c2.py from the basis formula; it is listed only where it is above 0, since the check is relative.",
   "vectors": [
     {
       "id": "c2-001",
@@ -125,6 +125,10 @@
           "shutoffDischargePressure": {
             "value": 9.421575,
             "unit": "barg"
+          },
+          "exceedProbability": {
+            "value": 0.134905306,
+            "unit": "1"
           }
         }
       }
@@ -248,6 +252,10 @@
           "shutoffDischargePressure": {
             "value": 10.796848,
             "unit": "barg"
+          },
+          "exceedProbability": {
+            "value": 0.928558367,
+            "unit": "1"
           }
         }
       }
@@ -479,6 +487,10 @@
           "shutoffDischargePressure": {
             "value": 10.755735,
             "unit": "barg"
+          },
+          "exceedProbability": {
+            "value": 0.908252289,
+            "unit": "1"
           }
         }
       }
@@ -586,6 +598,10 @@
           "shutoffDischargePressure": {
             "value": 10.796848,
             "unit": "barg"
+          },
+          "exceedProbability": {
+            "value": 0.121833373,
+            "unit": "1"
           }
         }
       }
@@ -710,6 +726,10 @@
           "shutoffDischargePressure": {
             "value": 11.296848,
             "unit": "barg"
+          },
+          "exceedProbability": {
+            "value": 1.0,
+            "unit": "1"
           }
         }
       }
@@ -936,6 +956,10 @@
           "shutoffDischargePressure": {
             "value": 10.755735,
             "unit": "barg"
+          },
+          "exceedProbability": {
+            "value": 0.908252289,
+            "unit": "1"
           }
         }
       }
@@ -1306,6 +1330,10 @@
           "shutoffDischargePressure": {
             "value": 9.67173,
             "unit": "barg"
+          },
+          "exceedProbability": {
+            "value": 0.299142899,
+            "unit": "1"
           }
         }
       }

@@ -10,7 +10,7 @@ import pytest
 from hypothesis import assume, given
 from hypothesis import strategies as st
 
-from c2 import Rejected, shutoff_head, shutoff_pressure, verify
+from c2 import SHUTOFF_HEAD_TOLERANCE, Rejected, exceed_probability, shutoff_head, shutoff_pressure, verify
 from quantities import from_si, to_si
 
 G = 9.81
@@ -277,3 +277,76 @@ def test_a_pump_whose_shutoff_pressure_cannot_be_computed_is_needs_data_not_reje
     v = with_suction(make_vector(), -5.0)
     del v["plant"][0]["design"]["shutoffHead"]
     assert verify(v).status == "NEEDS_DATA"
+
+
+# P(exceed), display only (C2-1.2.0) -----------------------------------------
+# True H0 uniform within +/-10% of the H0 used (API 610 shutoff-head test
+# tolerance, as reported in Chemical Processing, 2018).
+
+def test_p_exceed_on_the_baseline_by_hand():
+    """c2-001: p_max 9.421575 barg, rise 7.921575 bar, limit 10 barg.
+    e* = 0.578425 / 7.921575 = 0.073020; P = (0.10 - 0.073020) / 0.20 = 0.13490."""
+    r = verify(make_vector(d_new=240.0))
+    assert r.status == "PASS" and not r.estimate
+    assert abs(r.exceed_probability - (0.10 - 0.578425 / 7.921575) / 0.20) < 1e-6
+
+
+@given(p=st.floats(min_value=1e5, max_value=1e8), rise=st.floats(min_value=1e3, max_value=1e7))
+def test_p_exceed_is_one_half_at_the_limit_and_clamps_beyond_the_tolerance(p, rise):
+    assert abs(exceed_probability(p, rise, p) - 0.5) < 1e-12
+    tol = SHUTOFF_HEAD_TOLERANCE
+    assert exceed_probability(p, rise, p + 1.001 * tol * rise) == 0.0
+    assert exceed_probability(p, rise, p - 1.001 * tol * rise) == 1.0
+
+
+@given(d_new=diam, h0=head, rho=dens, ps=suction, lo=st.floats(min_value=0.5, max_value=300), k=st.floats(min_value=1.0, max_value=3.0))
+def test_p_exceed_never_rises_with_the_limit(d_new, h0, rho, ps, lo, k):
+    assume(d_new <= 240.0 * 1.3)
+    try:
+        a = verify(make_vector(d_new=d_new, h0=h0, rho=rho, ps=ps, design_p=lo))
+        b = verify(make_vector(d_new=d_new, h0=h0, rho=rho, ps=ps, design_p=lo * k))
+    except Rejected:
+        return
+    assert 0.0 <= b.exceed_probability <= a.exceed_probability <= 1.0
+
+
+@given(d_new=st.floats(min_value=180, max_value=300), h0=head, rho=dens, ps=st.floats(min_value=0, max_value=50),
+       design_p=st.floats(min_value=0.5, max_value=300))
+def test_an_estimate_that_passes_has_no_chance_of_exceeding_when_suction_is_not_a_vacuum(d_new, h0, rho, ps, design_p):
+    """Why a 10% band covers a 10% head tolerance: an estimate passes only below 90% of the gauge limit, and with
+    suction at or above 0 barg, a 10% rise in H0 raises gauge p_max by under 10%, so it stays below the limit."""
+    assume(abs(d_new - 240.0) > 1e-6)
+    r = verify(make_vector(d_new=d_new, h0=h0, rho=rho, ps=ps, design_p=design_p, d_max=400.0))
+    assert r.estimate
+    if r.status == "PASS":
+        assert r.exceed_probability == 0.0
+
+
+@given(d_new=diam, h0=head, rho=dens, ps=suction, design_p=st.floats(min_value=0.5, max_value=300))
+def test_the_verdict_does_not_read_p_exceed(d_new, h0, rho, ps, design_p):
+    """The verdict is the same whatever the tolerance: rerun with exceed_probability replaced by a constant."""
+    import c2
+    assume(d_new <= 240.0 * 1.3)
+    v = make_vector(d_new=d_new, h0=h0, rho=rho, ps=ps, design_p=design_p)
+    try:
+        before = verify(v)
+    except Rejected:
+        return
+    original = c2.exceed_probability
+    c2.exceed_probability = lambda *a, **k: 0.5
+    try:
+        after = c2.verify(v)
+    finally:
+        c2.exceed_probability = original
+    assert (after.status, after.estimate, after.shutoff_pressure_barg) == (before.status, before.estimate, before.shutoff_pressure_barg)
+
+
+@pytest.mark.parametrize("ps", [0.0, 0.5, 5.0])
+def test_an_estimate_just_inside_the_pass_side_of_the_band_has_p_exceed_zero(ps):
+    """The edge the random test above rarely reaches: gauge p_max at 89.99% of the gauge limit. A head tolerance
+    above 1/0.9 - 1 = 11.1% would give P > 0 here, so this pins the band and the tolerance together."""
+    rise_bar = 850.0 * G * shutoff_head(95.0, 240.0, 260.0) / 1e5
+    limit = (ps + rise_bar) / 0.8999
+    r = verify(make_vector(d_new=260.0, ps=ps, design_p=limit))
+    assert r.estimate and r.status == "PASS"
+    assert r.exceed_probability == 0.0

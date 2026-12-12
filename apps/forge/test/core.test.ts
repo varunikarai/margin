@@ -151,6 +151,14 @@ describe("refusalMessage", () => {
     }
   });
 
+  it("cuts a long trace before the engine version, never the version itself", () => {
+    const a = assess(parseChange("MOC-3", demo("change-1")), plant);
+    const long = { ...a, checks: a.checks.map((c) => ({ ...c, arithmetic: [...c.arithmetic, "y".repeat(3000)] })) };
+    const msg = refusalMessage(long);
+    expect(msg.length).toBe(MAX_MESSAGE_LENGTH);
+    expect(msg).toMatch(/…\nEngine \d+\.\d+\.\d+\. Open the Margin panel for the full trace\.$/);
+  });
+
   it("is capped at the maximum length", () => {
     const a = inputProblem("X", "P-101", new Error("x".repeat(5000)));
     const msg = refusalMessage(a);

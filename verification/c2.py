@@ -1,6 +1,6 @@
 """Independent verifier for check C2: pump shutoff pressure.
 
-Written from docs/ENGINEERING-BASIS.md (C2-1.1.1) and the shared vectors only,
+Written from docs/ENGINEERING-BASIS.md (C2-1.2.0) and the shared vectors only,
 without reading the TypeScript engine.
 
 At zero flow the velocity terms of the pump energy balance vanish, so
@@ -18,6 +18,11 @@ known limit it already exceeds still blocks.
 A maximum suction pressure below absolute zero (under -1.01325 barg) is
 rejected as input, once the shutoff pressure can be computed: it would lower
 p_max, and could turn a BLOCK into a PASS (C2-1.1.1).
+
+P(exceed), display only (C2-1.2.0): the chance the true shutoff pressure
+reaches the lowest known downstream design pressure if the true H0 is
+uniform within +/-10% of the H0 used (API 610 shutoff-head test tolerance,
+as reported in Chemical Processing, 2018). It never changes the verdict.
 """
 
 from __future__ import annotations
@@ -27,9 +32,10 @@ from typing import Any
 
 from quantities import P_ATM, from_si, si
 
-FORMULA_VERSION = "C2-1.1.1"
+FORMULA_VERSION = "C2-1.2.0"
 AT_LIMIT_REL = 1e-9  # within one part in 1e9 of the limit counts as at the limit
 VENDOR_HEAD_TOLERANCE = 0.25  # relative to the affinity estimate; exactly 25% is consistent
+SHUTOFF_HEAD_TOLERANCE = 0.10  # half-width of the uniform error on H0 behind P(exceed)
 
 
 class Rejected(ValueError):
@@ -45,6 +51,7 @@ class C2Result:
     limit_barg: float | None = None
     limit_tag: str | None = None
     vendor_head_unconfirmed: bool = False
+    exceed_probability: float | None = None  # display only, never read by the verdict
 
 
 def shutoff_head(h_ref: float, d_ref: float, d_new: float,
@@ -67,6 +74,22 @@ def vendor_head_differs(h_vendor: float, h_affinity: float) -> bool:
     if h_affinity == 0:
         return h_vendor != 0
     return abs(h_vendor - h_affinity) / h_affinity > VENDOR_HEAD_TOLERANCE
+
+
+def exceed_probability(p_abs: float, rise: float, limit_abs: float,
+                       tol: float = SHUTOFF_HEAD_TOLERANCE) -> float:
+    """Chance that p_s + rho*g*H0*(1 + e) reaches the limit, e uniform on [-tol, tol].
+
+    Pressures in Pa absolute, rise = rho*g*H0 in Pa. The true pressure reaches
+    the limit when e >= (limit - p) / rise, and a uniform e does that with
+    probability (tol - e*) / (2 tol), held between 0 and 1. With no rise the
+    pressure is exact: 1 at or above the limit, 0 below it.
+    """
+    margin = limit_abs - p_abs
+    if rise <= 0:
+        return 1.0 if margin <= 0 else 0.0
+    e_star = margin / rise
+    return min(1.0, max(0.0, (tol - e_star) / (2 * tol)))
 
 
 def _field(new_spec: dict, design: dict, name: str):
@@ -164,6 +187,7 @@ def verify(vector: dict[str, Any]) -> C2Result:
     limit_barg = from_si(limit_abs, "barg")
     limit_gauge = limit_abs - P_ATM
     p_gauge = p_abs - P_ATM
+    p_exceed = exceed_probability(p_abs, rho * g * h0, limit_abs)
 
     # A known limit exceeded blocks even if another item's data is missing or
     # the vendor head is unconfirmed; otherwise either means NEEDS_DATA, never
@@ -176,4 +200,4 @@ def verify(vector: dict[str, Any]) -> C2Result:
         status = "NEEDS_DATA"
     else:
         status = "PASS"
-    return C2Result(status, estimate, h0, p_barg, limit_barg, limit_tag, unconfirmed)
+    return C2Result(status, estimate, h0, p_barg, limit_barg, limit_tag, unconfirmed, p_exceed)
