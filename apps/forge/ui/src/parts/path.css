@@ -1,0 +1,143 @@
+/* PathDrawing. Strokes are ink; colour only where the map says something is wrong. */
+.path {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+}
+.path-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.symbol {
+  fill: var(--sheet);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.node-failing .symbol {
+  stroke: var(--red);
+  stroke-width: 2.2;
+}
+.node-NEEDS_DATA .symbol {
+  stroke: var(--teal);
+}
+.node-NEEDS_MOC .symbol {
+  stroke: var(--amber-ink);
+}
+.node-tag {
+  font: 600 11px var(--font-mono);
+  fill: var(--ink);
+  text-anchor: middle;
+}
+.node-word {
+  font: 600 9.5px var(--font-cond);
+  letter-spacing: 0.06em;
+  fill: var(--muted);
+  text-anchor: middle;
+}
+.node-failing .node-word {
+  fill: var(--red);
+}
+.node-NEEDS_DATA .node-word {
+  fill: var(--teal);
+}
+.node-NEEDS_MOC .node-word {
+  fill: var(--amber-ink);
+}
+.edge path {
+  stroke: var(--ink);
+}
+.edge-flow path:first-child {
+  stroke-width: 1.6;
+}
+.edge-relief path:first-child {
+  stroke-width: 1;
+}
+.edge-failing path:first-child,
+.edge .front {
+  stroke: var(--red);
+  stroke-width: 2.4;
+}
+.edge .arrow {
+  fill: var(--ink);
+  stroke: none;
+}
+.edge-failing .arrow {
+  fill: var(--red);
+}
+.cloud {
+  fill: none;
+  stroke: var(--red);
+  stroke-width: 1.4;
+}
+.callout path {
+  stroke: var(--dim);
+  stroke-width: 1;
+}
+.callout rect {
+  fill: var(--sheet);
+  stroke: var(--dim);
+  stroke-width: 1;
+}
+.callout-text {
+  font: 600 11px var(--font-mono);
+  fill: var(--dim);
+}
+.path-more {
+  font: 600 11px var(--font-cond);
+  letter-spacing: 0.06em;
+  fill: var(--muted);
+  text-anchor: middle;
+}
+.path-node-btn {
+  position: absolute;
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  padding: 0;
+}
+.path-node-btn:hover {
+  background: color-mix(in srgb, var(--dim) 8%, transparent);
+}
+
+/* Motion (spec): inks in 0–0.8 s, the red front travels 0.6–1.6 s, the cloud and callout 1.6–2.0 s. */
+.ink {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: path-ink 0.8s ease-out forwards;
+}
+.edge .front {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: path-ink 1s ease-in-out 0.6s forwards;
+}
+.cloud-in,
+.callout-in {
+  opacity: 0;
+  animation: path-fade 0.4s ease-out 1.6s forwards;
+}
+@keyframes path-ink {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes path-fade {
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ink,
+  .edge .front {
+    stroke-dashoffset: 0;
+    animation: none;
+  }
+  .cloud-in,
+  .callout-in {
+    opacity: 1;
+    animation: none;
+  }
+}
