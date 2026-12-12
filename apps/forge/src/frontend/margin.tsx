@@ -38,8 +38,10 @@ import { gauge } from "./gauge";
 import { type HistoryGroup, groupBy, groupRuns, groupSpan, groupSurfaces, splitReason } from "./historyGroups";
 import { magnitudeWarning } from "./magnitude";
 import { NEEDED_TEXT, editAction, isIncidentItem, neededFields, savedNote, shutoffHeadHelper } from "./next";
-import { SOURCE_LOOK, approvalText, clockNotice, plainError, utc, type Source, type Status } from "./look";
-import { Failure, Loading, NumberHelp, StatusLozenge } from "./parts";
+import { approvalText, clockNotice, plainError, utc, type Source, type Status } from "./look";
+import { Failure, InputRow, Loading, NumberHelp, StatusLozenge } from "./parts";
+import { PlantMapView } from "./plantMap";
+import type { PlantMap } from "./plantMapSvg";
 
 interface Assessment {
   status: Status;
@@ -139,6 +141,7 @@ interface PanelData {
   equipment?: EquipmentOption[];
   proposal?: Proposal | null;
   assessment?: Assessment | null;
+  map?: PlantMap | null;
   next?: string;
   notice?: Notice;
   approvedAt?: string;
@@ -439,12 +442,7 @@ const MathsDetail = ({ m, version }: { m: Maths; version: string }) => (
           <Strong>Inputs</Strong>
         </Text>
         {m.inputs.map((v) => (
-          <Inline key={v.name} space="space.100" alignBlock="center" shouldWrap>
-            <Code>{v.name}</Code>
-            <Text>{valueText(v)}</Text>
-            {v.source ? <Lozenge appearance={SOURCE_LOOK[v.source].appearance}>{SOURCE_LOOK[v.source].text}</Lozenge> : null}
-            {v.ref ? <Text>{v.ref}</Text> : null}
-          </Inline>
+          <InputRow key={v.name} v={v} />
         ))}
       </Stack>
     ) : null}
@@ -642,6 +640,7 @@ const Verdict = ({
           <Text>{data.notice.text}</Text>
         </SectionMessage>
       ) : null}
+      {data.map ? <PlantMapView map={data.map} compact={mode === "context"} /> : null}
       {a.limits.length > 0 ? (
         <Stack space="space.150">
           {a.limits.map((l) => (
