@@ -74,12 +74,17 @@ export function SampleData() {
   }, []);
 
   const remove = async () => {
+    let removed = false;
     setBusy("remove");
     setSaid(undefined);
     try {
       const r = (await invoke("removeSample", { confirm: "remove" })) as Removed;
       if (r.error) setSaid({ appearance: "error", text: r.error });
-      else
+      else {
+        // Jira can serve the project properties from before the removal for a moment, so the
+        // list is set from what the removal did rather than read again at once.
+        removed = true;
+        setStatus((s) => (s ? { ...s, items: r.kept, removedAt: new Date().toISOString() } : s));
         setSaid({
           appearance: r.kept.length ? "warning" : "success",
           text:
@@ -88,12 +93,13 @@ export function SampleData() {
             ". The project, its workflow and the datasheet pages in Confluence stay.",
           kept: r.kept.map((k) => `${k.key} kept: ${k.reason}`),
         });
+      }
     } catch (err) {
       setSaid({ appearance: "error", text: `Removal did not finish: ${plainError(err)}. Refresh to see what is left.` });
     } finally {
       setBusy(undefined);
       setConfirming(false);
-      await refresh();
+      if (!removed) await refresh();
     }
   };
 
