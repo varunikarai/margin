@@ -18,6 +18,9 @@
  *    the project still has the template workflow it was created with.
  * With MARGIN_PLANT_SOURCE=sql, first creates and seeds the Forge SQL
  * equipment register (see plantSource.ts).
+ * 2c. Runs the daily C4 clock once (clock.ts), which also writes each open
+ *    item's searchable verdict (issue property `margin`), so JQL on the verdict
+ *    works from the first minute, before anyone opens an item.
  * 3. In a development install with MARGIN_SELFTEST=on, tries the approval on
  *    both demo items as the app and logs what Jira answered: the gate check.
  *
@@ -38,6 +41,7 @@ import { DEMO_CHANGES } from "./core/demo.ts";
 import { APPROVAL_PATH, MOC_WORKFLOW_NAME, gateTransitions } from "./core/mocWorkflow.ts";
 import { type ForgeRule, type Placement, type StatusRead, type WfRead, findOurRule, withValidator, withValidators } from "./core/workflow.ts";
 import { JiraError, jiraJson, writeChangeProperty } from "./jira.ts";
+import { runClock } from "./clock.ts";
 import { DEMO_PROPERTY, type SetupMarker, markSample, readSetupMarker, saveSetupStatus, writeSetupMarker } from "./marker.ts";
 import { assignMocWorkflow, ensureMocWorkflow } from "./mocSetup.ts";
 import { plantSource, seedPlantIfEmpty } from "./plantSource.ts";
@@ -492,6 +496,13 @@ export async function runSetup(ev: LifecycleEvent, limits: SetupLimits = CONSUME
       failed.push("workflow scheme");
       console.error(`setup: moving ${project.key} onto the MOC workflow failed: ${e instanceof Error ? e.message : String(e)}`);
     }
+  }
+
+  // Only the search index: a failure is logged and the next daily run fills it, so it never retries setup.
+  try {
+    await runClock();
+  } catch (e) {
+    console.error(`setup: the first C4 clock run (and search property) failed: ${e instanceof Error ? e.message : String(e)}`);
   }
 
   if (process.env["MARGIN_SELFTEST"] === "on" && Date.now() - started > limits.selfTestLatestStartMs) {

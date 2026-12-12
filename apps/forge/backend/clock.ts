@@ -9,15 +9,25 @@
  * it needs no new permission. It is not a verdict record: the run never
  * enters the verdict history and never counts as an approval.
  *
+ * The same run refreshes the searchable verdict (issue property `margin`, see
+ * search.ts) of every open item that has a change, as the engine computes it
+ * now: an overdue temporary change then reads BLOCK with overdue = yes in JQL,
+ * an end date extended since clears it, and an approval checked against plant
+ * data that has changed since reads approvalHolds = no. This writes no verdict
+ * record either.
+ *
  * The app is installed in Jira and in Confluence, and each installation runs
  * its own scheduled trigger, so the clock can run twice a day. Both write the
  * same property from the same project, so the second run only refreshes it.
  */
 
+import type { Equipment } from "@margin/engine";
 import { getJson, putJson } from "./appStore.ts";
+import { assessRaw } from "./check.ts";
 import { type ClockRun, clockRun } from "./core/clock.ts";
 import { getPlant } from "./plantSource.ts";
-import { mocProjectKey, projectItems } from "./project.ts";
+import { type ProjectItem, inBatches, mocProjectKey, projectItems } from "./project.ts";
+import { indexVerdict } from "./search.ts";
 
 export const CLOCK_KEY = "margin.clock";
 
@@ -28,14 +38,37 @@ export async function runClock(now: Date = new Date()): Promise<ClockRun> {
   const { items, truncated } = await projectItems(project, { as: "app", openOnly: true });
   const run = clockRun(project, items, plant, now, truncated);
   await putJson(CLOCK_KEY, run);
+  const search = await refreshSearch(items, plant, now);
   console.log(
     `c4-clock ${project}: ${run.checked} open temporary change${run.checked === 1 ? "" : "s"}, ` +
       `overdue ${run.overdue.map((o) => o.key).join(", ") || "none"}` +
       (run.noEnd.length ? `, no end date ${run.noEnd.map((o) => o.key).join(", ")}` : "") +
       (run.unreadable.length ? `, unreadable ${run.unreadable.map((o) => o.key).join(", ")}` : "") +
-      (truncated ? " (project cut short)" : ""),
+      (truncated ? " (project cut short)" : "") +
+      `; search property refreshed on ${search.written}` +
+      (search.failed.length ? `, not on ${search.failed.join(", ")}` : ""),
   );
   return run;
+}
+
+/**
+ * Write the searchable verdict of every open item with a change, computed at
+ * `now`. One item that fails (the engine throws on it, or Jira refuses the
+ * write) is listed and the rest still run.
+ */
+export async function refreshSearch(items: ProjectItem[], plant: Equipment[], now: Date): Promise<{ written: number; failed: string[] }> {
+  const open = items.filter((i) => i.raw !== undefined && i.issue.statusCategory !== "done");
+  const results = await inBatches(open, async ({ issue, raw }) => {
+    try {
+      const assessment = assessRaw(issue.key, raw, plant, now);
+      return (await indexVerdict({ issueKey: issue.key, raw, plant, assessment, source: "c4-clock" })) ? issue.key : undefined;
+    } catch (err) {
+      console.error(`c4-clock ${issue.key}: the search property was not refreshed: ${err instanceof Error ? err.message : String(err)}`);
+      return issue.key;
+    }
+  });
+  const failed = results.filter((k): k is string => Boolean(k));
+  return { written: open.length - failed.length, failed };
 }
 
 /** The last run, or undefined before the first one. */

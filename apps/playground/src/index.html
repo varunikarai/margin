@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>Margin playground: the plant-change engine in your browser</title>
+<style>/*__CSS__*/</style>
+</head>
+<body>
+<a class="skip" href="#verdict">Skip to the verdict</a>
+<header class="top">
+  <div class="top-row">
+    <div>
+      <h1>Margin playground</h1>
+      <p class="lede">Propose a change to an invented process plant and see whether it stays inside its design limits, with every step of the arithmetic.</p>
+    </div>
+    <label class="theme">Theme
+      <select id="theme">
+        <option value="auto">Match system</option>
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+      </select>
+    </label>
+  </div>
+  <p class="same-engine" role="note"><strong>This runs the same engine the Jira app runs; in Jira the same verdict refuses the Approve transition.</strong>
+    Nothing leaves this page: no server, no network calls. The plant and the changes are invented.</p>
+</header>
+<main class="layout">
+  <section class="pane change-pane" aria-labelledby="change-h">
+    <h2 id="change-h">The change</h2>
+    <fieldset class="modes">
+      <legend>What to try</legend>
+      <label><input type="radio" name="mode" value="demo"> Demo changes</label>
+      <label><input type="radio" name="mode" value="pump"> Pump</label>
+      <label><input type="radio" name="mode" value="setpoint"> Setpoints</label>
+      <label><input type="radio" name="mode" value="line"> Line</label>
+    </fieldset>
+    <div id="editor"></div>
+    <details class="json">
+      <summary>As stored on the Jira work item (<code>margin.change</code>)</summary>
+      <pre id="change-json"></pre>
+    </details>
+    <p class="link-row"><a id="permalink" href="#">Link to this change</a></p>
+  </section>
+  <section class="pane result-pane" id="verdict" aria-labelledby="verdict-h" tabindex="-1">
+    <h2 id="verdict-h">The verdict</h2>
+    <p id="announce" class="visually-hidden" aria-live="polite" aria-atomic="true"></p>
+    <div id="result"></div>
+    <h2 class="maths-h">Show the maths</h2>
+    <div id="checks"></div>
+    <p id="footer" class="muted"></p>
+  </section>
+</main>
+<footer class="bottom">
+  <p>The demo plant (50 items, six areas) and its seven seeded changes are the ones the Jira app installs. Change the numbers and the verdict is recomputed as you type, by the engine's own <code>evaluate()</code> through the app's own <code>checkRaw()</code>.</p>
+</footer>
+<script>//__JS__</script>
+</body>
+</html>

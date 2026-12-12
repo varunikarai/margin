@@ -356,6 +356,7 @@ const SURFACES: Record<string, string> = {
   "panel-view": "Checked when the panel first saw this change",
   check_change: "Rovo / MCP check",
   explain_verdict: "Rovo / MCP explain",
+  "verdict-comment": "Rovo verdict comment",
   "moc-package": "MOC package",
 };
 

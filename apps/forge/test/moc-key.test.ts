@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Every read and write the three tools could make is mocked, so a refusal can be shown to make none of them.
 vi.mock("../backend/jira.ts", () => ({ readChangeProperty: vi.fn() }));
+// The searchable copy of the verdict (issue property `margin`) has its own tests in search-property.test.ts.
+vi.mock("../backend/search.ts", () => ({ historyForIndex: vi.fn(async () => []), indexVerdict: vi.fn(async () => undefined) }));
 vi.mock("../backend/store.ts", () => ({ saveRecord: vi.fn() }));
 vi.mock("../backend/package.ts", () => ({ writePackage: vi.fn() }));
 const store = vi.hoisted(() => new Map<string, unknown>());

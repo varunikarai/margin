@@ -1,0 +1,310 @@
+{
+  "about": "Python verifier statuses per benchmark case, written by benchmark/verify_cases.py. Do not edit by hand.",
+  "cases": {
+    "PUB-01": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C6": "BLOCK"
+      },
+      "overall": "BLOCK"
+    },
+    "PUB-02": {
+      "checks": {
+        "C1": "NEEDS_MOC"
+      },
+      "overall": "NEEDS_MOC"
+    },
+    "PUB-03": {
+      "checks": {
+        "C4": "PASS"
+      },
+      "overall": "PASS"
+    },
+    "PUB-04": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C4": "NEEDS_DATA"
+      },
+      "overall": "NEEDS_DATA"
+    },
+    "PUB-05": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C4": "NEEDS_DATA"
+      },
+      "overall": "NEEDS_DATA"
+    },
+    "PUB-06": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C4": "NEEDS_DATA"
+      },
+      "overall": "NEEDS_DATA"
+    },
+    "PUB-07": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C3": "BLOCK",
+        "C4": "PASS"
+      },
+      "overall": "BLOCK"
+    },
+    "CON-01": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C2": "PASS",
+        "C5": "PASS"
+      },
+      "overall": "NEEDS_MOC"
+    },
+    "CON-02": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C2": "PASS",
+        "C5": "PASS"
+      },
+      "overall": "NEEDS_MOC"
+    },
+    "CON-03": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C2": "NEEDS_DATA",
+        "C5": "PASS"
+      },
+      "overall": "NEEDS_DATA"
+    },
+    "CON-04": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C2": "PASS",
+        "C5": "PASS"
+      },
+      "overall": "NEEDS_MOC"
+    },
+    "CON-05": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C2": "BLOCK",
+        "C5": "BLOCK"
+      },
+      "overall": "BLOCK"
+    },
+    "CON-06": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C2": "BLOCK",
+        "C5": "BLOCK"
+      },
+      "overall": "BLOCK"
+    },
+    "CON-07": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C2": "NEEDS_DATA",
+        "C5": "PASS"
+      },
+      "overall": "NEEDS_DATA"
+    },
+    "CON-08": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C2": "BLOCK",
+        "C5": "BLOCK"
+      },
+      "overall": "BLOCK"
+    },
+    "CON-09": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C2": "NEEDS_DATA",
+        "C5": "NEEDS_DATA"
+      },
+      "overall": "NEEDS_DATA"
+    },
+    "CON-10": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C2": "BLOCK",
+        "C5": "PASS"
+      },
+      "overall": "BLOCK"
+    },
+    "CON-11": {
+      "checks": {
+        "C1": "ERROR: UndefinedUnitError: 'm3' is not defined in the unit registry",
+        "C2": "BLOCK",
+        "C5": "BLOCK"
+      },
+      "overall": "ERROR"
+    },
+    "CON-12": {
+      "checks": {
+        "C1": "PASS",
+        "C2": "PASS",
+        "C5": "PASS"
+      },
+      "overall": "PASS"
+    },
+    "CON-13": {
+      "checks": {
+        "C1": "PASS"
+      },
+      "overall": "PASS"
+    },
+    "CON-14": {
+      "checks": {
+        "C1": "NEEDS_MOC"
+      },
+      "overall": "NEEDS_MOC"
+    },
+    "CON-15": {
+      "checks": {
+        "C1": "NEEDS_DATA"
+      },
+      "overall": "NEEDS_DATA"
+    },
+    "CON-16": {
+      "checks": {
+        "C1": "NEEDS_DATA",
+        "C2": "NEEDS_DATA",
+        "C5": "PASS"
+      },
+      "overall": "NEEDS_DATA"
+    },
+    "CON-17": {
+      "checks": {
+        "C1": "PASS"
+      },
+      "overall": "PASS"
+    },
+    "CON-18": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C3": "BLOCK"
+      },
+      "overall": "BLOCK"
+    },
+    "CON-19": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C3": "PASS"
+      },
+      "overall": "NEEDS_MOC"
+    },
+    "CON-20": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C3": "BLOCK"
+      },
+      "overall": "BLOCK"
+    },
+    "CON-21": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C3": "BLOCK"
+      },
+      "overall": "BLOCK"
+    },
+    "CON-22": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C3": "BLOCK"
+      },
+      "overall": "BLOCK"
+    },
+    "CON-23": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C3": "NEEDS_DATA"
+      },
+      "overall": "NEEDS_DATA"
+    },
+    "CON-24": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C3": "PASS"
+      },
+      "overall": "NEEDS_MOC"
+    },
+    "CON-25": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C4": "PASS"
+      },
+      "overall": "NEEDS_MOC"
+    },
+    "CON-26": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C4": "BLOCK"
+      },
+      "overall": "BLOCK"
+    },
+    "CON-27": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C4": "NEEDS_DATA"
+      },
+      "overall": "NEEDS_DATA"
+    },
+    "CON-28": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C4": "PASS"
+      },
+      "overall": "NEEDS_MOC"
+    },
+    "CON-29": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C6": "BLOCK"
+      },
+      "overall": "BLOCK"
+    },
+    "CON-30": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C6": "PASS"
+      },
+      "overall": "NEEDS_MOC"
+    },
+    "CON-31": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C6": "NEEDS_DATA"
+      },
+      "overall": "NEEDS_DATA"
+    },
+    "CON-32": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C6": "PASS"
+      },
+      "overall": "NEEDS_MOC"
+    },
+    "CON-33": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C2": "BLOCK",
+        "C5": "BLOCK"
+      },
+      "overall": "BLOCK"
+    },
+    "CON-34": {
+      "checks": {
+        "C1": "NEEDS_MOC",
+        "C2": "PASS",
+        "C5": "PASS"
+      },
+      "overall": "NEEDS_MOC"
+    },
+    "CON-35": {
+      "checks": {
+        "C1": "PASS",
+        "C2": "PASS",
+        "C5": "PASS"
+      },
+      "overall": "PASS"
+    }
+  }
+}
