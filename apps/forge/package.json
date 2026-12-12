@@ -11,7 +11,8 @@
     "deploy": "npm run build && forge deploy --non-interactive -e development",
     "check:manifest": "node scripts/check-manifest.mjs",
     "deploy:listing": "node scripts/deploy-listing.mjs",
-    "register:export": "node --experimental-strip-types --no-warnings scripts/export-register.ts"
+    "register:export": "node --experimental-strip-types --no-warnings scripts/export-register.ts",
+    "redteam": "vitest run redteam"
   },
   "dependencies": {
     "@forge/api": "^8.5.1",
