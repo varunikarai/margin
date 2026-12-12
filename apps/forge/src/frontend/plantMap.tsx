@@ -16,9 +16,9 @@ const FROM: Record<string, string> = {
   register: "from the equipment register: no check read this item for this change",
 };
 
-export const PlantMapView = ({ map }: { map: PlantMap }) => {
+export const PlantMapView = ({ map, compact }: { map: PlantMap; compact: boolean }) => {
   const [open, setOpen] = useState<string | null>(null);
-  const pic = plantMapSvg(map);
+  const pic = plantMapSvg(map, { compact });
   const node = map.nodes.find((n) => n.tag === open);
   return (
     <Stack space="space.100">

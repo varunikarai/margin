@@ -640,7 +640,7 @@ const Verdict = ({
           <Text>{data.notice.text}</Text>
         </SectionMessage>
       ) : null}
-      {data.map ? <PlantMapView map={data.map} /> : null}
+      {data.map ? <PlantMapView map={data.map} compact={mode === "context"} /> : null}
       {a.limits.length > 0 ? (
         <Stack space="space.150">
           {a.limits.map((l) => (
