@@ -178,12 +178,14 @@ function keyNumber(key: string): number {
 }
 
 /**
- * The page's order: work items that carry a change first, worst verdict first (BLOCK, NEEDS_DATA,
- * NEEDS_MOC, PASS), then the items with no change recorded. Inside each group, by work item number.
- * Found on dev 2026-12-09: in search order the table opened on three incidents with no change, and
- * the changes a reader came for started on row 4.
+ * The page's order: open changes first, then closed ones, then the items with no change recorded.
+ * The changes go worst verdict first (BLOCK, NEEDS_DATA, NEEDS_MOC, PASS) inside their group, and
+ * every group by work item number. A closed change waits for no approval, so a closed BLOCK must not
+ * top a page whose headline counts the open ones. Found on dev 2026-12-09: in search order the table
+ * opened on three incidents with no change, and the changes a reader came for started on row 4.
  */
 export function sortRows(rows: readonly ExplorerRow[]): ExplorerRow[] {
-  const rank = (r: ExplorerRow) => (r.verdict ? (VERDICT_RANK[r.verdict.status] ?? 4) : 5);
-  return [...rows].sort((a, b) => rank(a) - rank(b) || keyNumber(a.key) - keyNumber(b.key) || a.key.localeCompare(b.key));
+  const group = (r: ExplorerRow) => (r.verdict ? (r.open ? 0 : 1) : 2);
+  const rank = (r: ExplorerRow) => (r.verdict ? (VERDICT_RANK[r.verdict.status] ?? 4) : 0);
+  return [...rows].sort((a, b) => group(a) - group(b) || rank(a) - rank(b) || keyNumber(a.key) - keyNumber(b.key) || a.key.localeCompare(b.key));
 }

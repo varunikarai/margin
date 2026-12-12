@@ -18,14 +18,14 @@ import { view } from "@forge/bridge";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { type Route, routeFor } from "./route";
-import { ExplorerMinimal } from "./screens/ExplorerMinimal";
+import { Explorer } from "./screens/Explorer";
 import { useTheme } from "./useTheme";
 
 function Screen({ route }: { route: Route }) {
   useTheme();
   switch (route) {
     case "explorer":
-      return <ExplorerMinimal />;
+      return <Explorer />;
     case "panel":
     case "context":
     case "register":
