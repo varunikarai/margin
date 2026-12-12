@@ -116,6 +116,13 @@ change, and shows **10.24 vs 10.00 barg**. In the other order, the impeller is
 the one refused. B7 has no formula of its own: it builds the combined state
 and runs the existing checks on it ([basis](docs/ENGINEERING-BASIS.md#b7)).
 
+<table>
+<tr>
+<td width="50%" valign="top"><b>The panel</b> on the suction change, with the 260 mm impeller approved<br><img src="docs/img/panel-b7.png" alt="Margin panel on 'P-101: raise suction pressure 1.5 → 1.9 barg': BLOCK, approval refused. P-101 together with the approved impeller change: C2 10.24 barg ≥ E-101 design pressure 10.00 barg. Next: do not approve; alone it holds, with the other change approved it does not. Pressure path: P-101 PASS alone, shutoff 9.82 barg. Gauge 'Together with approved changes vs E-101 design pressure (B7)' EXCEEDED: 10.24 barg of 10.00 barg (102.4% of limit), over by 0.24 barg."></td>
+<td width="50%" valign="top"><b>Jira refuses <i>Approve</i></b>, naming the approved change<br><img src="docs/img/approve-refused-together.png" alt="Jira 'Transition failed' message: Refused by Margin: P-101's change passes alone, but together with the approved impeller change it exceeds E-101 design pressure, 10.24 barg against 10.00 barg. Do not approve both. Followed by the B7 trace: C2 on P-101, each change PASS alone, BLOCK together; H0 100.000 m from the vendor curve for 260 mm."></td>
+</tr>
+</table>
+
 ## Try it in 3 minutes
 
 Once Margin is installed (install from [apps/forge/INSTALL.md](apps/forge/INSTALL.md):
