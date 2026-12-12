@@ -51,6 +51,16 @@ numbers a first-time reader meets:
 
 <img src="docs/img/panel-block.png" alt="Margin panel on MOC-13: BLOCK, approval refused, C2 10.80 barg against E-101's 10.00 barg design pressure, with plain-language help for barg, shutoff pressure and design pressure" width="560">
 
+The plant map on the same change: the pressure path from P-101 at shutoff,
+red where it fails (E-101 and the relief valve whose basis does not cover a
+blocked outlet), with E-101's input and source opened:
+
+<img src="docs/img/plant-map-block.png" alt="Margin plant map on P-101 260 mm: P-101 BLOCK, shutoff 10.80 barg (estimate), to E-101 EXCEEDED, design 10.00 barg, to PSV-101 BASIS INVALID, set 10.00 barg, all red; under it 'P-101 at shutoff can reach 10.80 barg (estimate); E-101 is rated 10.00 barg' and E-101.designPressure 10 barg, datasheet, nameplate" width="560">
+
+The same map for P-102 (all clear, its relief valve read only from the
+register) and for P-101 at 245 mm (too close to confirm on an estimate):
+[P-102](docs/img/plant-map-pass.png), [NEEDS_DATA](docs/img/plant-map-needs-data.png).
+
 "Show the maths": every step of the arithmetic, the estimate flagged, and the
 check it hands on to (C5, relief basis):
 
@@ -61,7 +71,7 @@ its approval state and the overdue temporary ones, as flagged by the daily C4 cl
 
 <img src="docs/img/plant-explorer.png" alt="Margin plant explorer filtered to approval refused: MOC-18 NEEDS_DATA, MOC-17 BLOCK, overdue and flagged by the daily C4 clock, edited after approval, MOC-13 BLOCK" width="700">
 
-Screenshots from the development site, 2026-12-05.
+Screenshots from the development site, 2026-12-05; the plant map, 2026-12-12 (app 9.7.0).
 
 ## What works today
 - **Engine:** typed physical units (adding a pressure to a length is an
