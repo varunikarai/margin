@@ -92,6 +92,19 @@ Screenshots from the development site, 2026-12-05.
   not as entered), the results and what the formula rests on, enough to redo it by hand. The panel, its collapsed glance, the plant
   explorer and the register page use the same four status lozenges (BLOCK, NEEDS_DATA, NEEDS_MOC,
   PASS), and each says what failed and what to do next, with a retry where one helps, instead of a blank view.
+- **Playground, no install:** one static page (`apps/playground`, 84 KiB,
+  a single file) runs the same engine and the same check path as the Jira
+  app on the demo plant, in the browser, with no server and no network calls.
+  Pick one of the seven demo changes, or edit a pump (impeller, speed, vendor
+  shutoff head), a vessel's setpoints or a line, and the verdict, the four
+  status lozenges and every arithmetic step update as you type: P-101's
+  impeller at 240 mm is PASS, 240.5 to 248.5 mm NEEDS_DATA, 249 mm and up
+  BLOCK. Run it locally with `npm ci` then `npm run playground` (it serves
+  on http://localhost:5180), or `npm run build:playground` and open
+  `apps/playground/dist/index.html`. Screenshots:
+  [NEEDS_DATA](docs/img/playground-pump-needs-data-light.png),
+  [BLOCK, dark](docs/img/playground-pump-block-dark.png),
+  [L-101 closed in](docs/img/playground-line-block-light.png).
 - **Plant explorer:** one Jira page (Apps → Margin plant explorer) lists the
   work items in the MOC project (the newest 200) with its equipment, change type, the verdict
   computed now and whether its approval still holds (the change edited since, or
