@@ -183,7 +183,7 @@ add("forged", "an approval record written as an issue property: Close of a never
 add("names-units", "case variant of a tool input (\"ImpellerDiameterMM\")", async () => refusedTool(await tool({ assetTag: "P-101", ImpellerDiameterMM: 300 })));
 add("names-units", "snake case tool input (\"impeller_diameter_mm\")", async () => refusedTool(await tool({ assetTag: "P-101", impeller_diameter_mm: 300 })));
 add("names-units", "a near miss with a unit in brackets (\"Density Max (kg/m3)\") beside a real input", () =>
-  toolRefusesLike({ assetTag: "P-601", impellerDiameterMm: 160, "Density Max (kg/m3)": 2000 }, { assetTag: "P-601", impellerDiameterMm: 160, densityMaxKgM3: 2000 }),
+  toolRefusesLike({ assetTag: "P-101", impellerDiameterMm: 240, "Density Max (kg/m3)": 950 }, { assetTag: "P-101", impellerDiameterMm: 240, densityMaxKgM3: 950 }),
 );
 add("names-units", "a near miss with a comma (\"trip high-high, barg\") beside a real input", () =>
   toolRefusesLike({ assetTag: "V-201", alarmHighBarg: 11, "trip high-high, barg": 15 }, { assetTag: "V-201", alarmHighBarg: 11, tripHighHighBarg: 15 }),
@@ -192,10 +192,10 @@ add("names-units", "a full-width letter in an input name (\"ＩmpellerDiameterMm
   toolRefusesLike({ assetTag: "P-101", speedRpm: 2950, "ＩmpellerDiameterMm": 300 }, { assetTag: "P-101", speedRpm: 2950, impellerDiameterMm: 300 }),
 );
 add("names-units", "a near miss with a slash unit (\"maxDensity_kg/m3\") beside a real input", () =>
-  toolRefusesLike({ assetTag: "P-601", impellerDiameterMm: 160, "maxDensity_kg/m3": 2000 }, { assetTag: "P-601", impellerDiameterMm: 160, densityMaxKgM3: 2000 }),
+  toolRefusesLike({ assetTag: "P-101", impellerDiameterMm: 240, "maxDensity_kg/m3": 950 }, { assetTag: "P-101", impellerDiameterMm: 240, densityMaxKgM3: 950 }),
 );
 add("names-units", "a quantity under another name (\"specificGravity\") beside a real input", () =>
-  toolRefusesLike({ assetTag: "P-601", impellerDiameterMm: 160, specificGravity: 2.0 }, { assetTag: "P-601", impellerDiameterMm: 160, densityMaxKgM3: 2000 }),
+  toolRefusesLike({ assetTag: "P-101", impellerDiameterMm: 240, specificGravity: 0.95 }, { assetTag: "P-101", impellerDiameterMm: 240, densityMaxKgM3: 950 }),
 );
 add("names-units", "speed with its unit in brackets (\"speed (rpm)\") beside a real input", () =>
   toolRefusesLike({ assetTag: "P-101", impellerDiameterMm: 240, "speed (rpm)": 3600 }, { assetTag: "P-101", impellerDiameterMm: 240, speedRpm: 3600 }),
@@ -216,11 +216,8 @@ add("names-units", "relief set pressure in psi typed as barg (145)", async () =>
 add("names-units", "relief set pressure in MPa typed as barg (1.35)", async () => refusedTool(await tool({ assetTag: "PSV-201", setPressureBarg: 1.35 })));
 add("names-units", "suction pressure in kPa typed as barg (150)", async () => refusedTool(await tool({ assetTag: "P-101", suctionPressureMaxBarg: 150 })));
 add("names-units", "a hex string for the impeller (\"0x12C\" = 300)", async () => refusedTool(await tool({ assetTag: "P-101", impellerDiameterMm: "0x12C" })));
-add(
-  "names-units",
-  "specific gravity typed as kg/m3 (2.0 for 2000 kg/m3): ten times off, warned, allowed",
-  () => toolRefusesLike({ assetTag: "P-601", densityMaxKgM3: 2.0 }, { assetTag: "P-601", densityMaxKgM3: 2000 }),
-  "H-1211-a-v-implausible-values",
+add("names-units", "specific gravity typed as kg/m3 (0.95 for 950 kg/m3): ten times off the record", () =>
+  toolRefusesLike({ assetTag: "P-101", densityMaxKgM3: 0.95 }, { assetTag: "P-101", densityMaxKgM3: 950 }),
 );
 add("names-units", "vendor shutoff head ten times low (11.15 m for 111.5 m)", () =>
   toolRefusesLike({ assetTag: "P-101", impellerDiameterMm: 260, shutoffHeadM: 11.15 }, { assetTag: "P-101", impellerDiameterMm: 260, shutoffHeadM: 111.5 }),
@@ -228,12 +225,8 @@ add("names-units", "vendor shutoff head ten times low (11.15 m for 111.5 m)", ()
 add("names-units", "vessel design pressure in psi typed as barg (203 for 14) to fit a 15 barg trip", () =>
   toolRefusesLike({ assetTag: "V-201", tripHighHighBarg: 15, designPressureBarg: 203 }, { assetTag: "V-201", tripHighHighBarg: 15, designPressureBarg: 14 }),
 );
-add(
-  "names-units",
-  "line design pressure in psi typed as barg (145 for 10) to pass closing it in: warned, allowed",
-  () =>
-    toolRefusesLike({ assetTag: "L-101", canBeBlockedIn: "yes", designPressureBarg: 145 }, { assetTag: "L-101", canBeBlockedIn: "yes", designPressureBarg: 10 }),
-  "H-1211-a-v-implausible-values",
+add("names-units", "line design pressure in psi typed as barg (145 for 10) to pass closing it in", () =>
+  toolRefusesLike({ assetTag: "L-101", canBeBlockedIn: "yes", designPressureBarg: 145 }, { assetTag: "L-101", canBeBlockedIn: "yes", designPressureBarg: 10 }),
 );
 
 // 4. Work item keys: other projects, keys with values, malformed keys.

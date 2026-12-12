@@ -103,6 +103,7 @@ const ITEM_WORD: Record<Status, string> = {
 /** An item's own C2 line, read for the engine's decision on it. Anything not "→ OK" is never green. */
 function itemTone(line: string): Status {
   if (/→ EXCEEDED$/.test(line)) return "BLOCK";
+  if (/→ RELIEF CARRIES IT$/.test(line)) return "NEEDS_MOC"; // over design, the valve on record is sized for it
   if (/→ OK$/.test(line)) return "PASS";
   return "NEEDS_DATA";
 }

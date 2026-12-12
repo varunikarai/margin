@@ -4,13 +4,13 @@ import { parseChange } from "../backend/core/change.ts";
 import { loadPlant } from "../backend/core/plant.ts";
 import { buildChange, equipmentOptions } from "../backend/core/proposal.ts";
 import { checkRaw } from "../backend/core/run.ts";
-import { assess } from "../backend/core/verdict.ts";
+import { assess, nextStep, refusalLead } from "../backend/core/verdict.ts";
 import { magnitudeWarning, numberWarning } from "../src/frontend/magnitude.ts";
 
 const now = new Date("2026-12-04T00:00:00Z");
 const p101 = () => equipmentOptions(loadPlant()).find((e) => e.tag === "P-101")!;
 
-describe("why the form warns: a density typo turns the headline BLOCK into an allowed change", () => {
+describe("why the form warns: a density typo takes the headline change from C2 BLOCK to C2 PASS", () => {
   const run = (density: number) =>
     assess(
       parseChange("X", {
@@ -26,18 +26,22 @@ describe("why the form warns: a density typo turns the headline BLOCK into an al
       now,
     );
 
-  it("850 kg/m3 (the record) blocks; 0.85 kg/m3 (a specific gravity typed) does not", () => {
+  it("850 kg/m3 (the record) blocks; 0.85 kg/m3 (a specific gravity typed) passes C2, and only the engine's ten-times guard refuses it", () => {
     expect(run(850).status).toBe("BLOCK");
     const typo = run(0.85);
-    expect(typo.status).toBe("NEEDS_MOC");
+    expect(typo.status).toBe("NEEDS_DATA");
+    expect(typo.allowed).toBe(false);
+    expect(typo.checks.filter((c) => c.status === "NEEDS_DATA").map((c) => c.checkId)).toEqual(["UNITS"]);
+    expect(refusalLead(typo)).toMatch(/^Refused by Margin: P-101's change sets a value ten times or more off the plant record/);
+    expect(nextStep(typo)).toContain("correct the plant register first");
     const c2 = typo.limits.find((l) => l.checkId === "C2")!;
     expect(c2.value).toBeCloseTo(1.5093, 3);
     expect(c2.exceeded).toBe(false);
   });
 });
 
-describe("why the form warns on gauge pressures: E-101's design pressure typed in psi is allowed", () => {
-  it("10 → 145 barg passes C3; only C6 asks a question, and not about the unit", () => {
+describe("why the form warns on gauge pressures: E-101's design pressure typed in psi passes C3", () => {
+  it("10 → 145 barg passes C3; the ten-times guard is what names the unit", () => {
     const a = assess(
       parseChange("X", {
         assetTag: "E-101",
@@ -49,11 +53,11 @@ describe("why the form warns on gauge pressures: E-101's design pressure typed i
       now,
     );
     // C6-1.3.0 covers an exchanger shell, and E-101's record does not say
-    // whether the shell can be closed in, so C6 asks for that. Nothing in the
-    // checks notices that 145 is a psi value, which is why the form warns.
+    // whether the shell can be closed in, so C6 asks for that.
     expect(a.status).toBe("NEEDS_DATA");
     expect(a.checks.find((c) => c.checkId === "C3")?.status).toBe("PASS");
     expect(a.checks.find((c) => c.checkId === "C6")?.status).toBe("NEEDS_DATA");
+    expect(a.checks.find((c) => c.checkId === "UNITS")?.arithmetic).toEqual(["E-101.designPressure: 10 barg on record → 145 barg, about 13 times larger → check the unit"]);
   });
 });
 

@@ -17,6 +17,7 @@ export const CHECK_NAMES: Record<string, string> = {
   C5: "Relief basis",
   C6: "Trapped-liquid thermal expansion",
   INPUT: "Input",
+  UNITS: "Units against the record",
 };
 
 export interface GaugeLimit {
@@ -26,6 +27,8 @@ export interface GaugeLimit {
   limit: number;
   unit: string;
   exceeded: boolean;
+  /** Over the limit, but this relief valve is set and sized for it: amber, not red. */
+  carriedBy?: string;
 }
 
 /** What the check that drew this line said: its status and whether it rests on an estimate. */
@@ -44,7 +47,7 @@ export interface Gauge {
   fill: number;
   /** Where the limit tick sits on the track, 0 to 1: at the end when within, short of the end when over. */
   limitAt: number;
-  /** Bar colour: red when over, grey when the engine could not confirm the estimate, green when within. */
+  /** Bar colour: red when over, grey when the engine could not confirm the estimate or relief carries it, green when within. */
   color: "danger" | "neutral" | "success";
   /** Lozenge text and appearance. */
   state: { text: string; appearance: "success" | "removed" | "moved" };
@@ -79,9 +82,13 @@ export function gauge(l: GaugeLimit, check?: GaugeCheck): Gauge {
       ? f2(Math.max(over, 0)) === "0.00"
         ? "at the limit"
         : `over by ${f2(over)} ${l.unit}`
-      : `${f2(Math.max(l.limit - l.value, 0))} ${l.unit} headroom`) + (estimate ? " on an estimate" : "");
+      : `${f2(Math.max(l.limit - l.value, 0))} ${l.unit} headroom`) +
+    (estimate ? " on an estimate" : "") +
+    (l.carriedBy ? `, ${l.carriedBy} sized to relieve it` : "");
   const state: Gauge["state"] = l.exceeded
-    ? { text: "EXCEEDED", appearance: "removed" }
+    ? l.carriedBy
+      ? { text: "RELIEF CARRIES IT", appearance: "moved" }
+      : { text: "EXCEEDED", appearance: "removed" }
     : unconfirmed
       ? { text: "NOT CONFIRMED", appearance: "moved" }
       : { text: estimate ? "WITHIN · ESTIMATE" : "WITHIN", appearance: "success" };
@@ -90,7 +97,7 @@ export function gauge(l: GaugeLimit, check?: GaugeCheck): Gauge {
     title: name ? `${name} vs ${l.name} (${l.checkId})` : `${l.checkId} · ${l.name}`,
     fill,
     limitAt,
-    color: l.exceeded ? "danger" : unconfirmed ? "neutral" : "success",
+    color: l.carriedBy ? "neutral" : l.exceeded ? "danger" : unconfirmed ? "neutral" : "success",
     state,
     reading,
     margin,

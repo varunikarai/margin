@@ -47,7 +47,7 @@ interface Assessment {
   status: Status;
   allowed: boolean;
   headline: string;
-  limits: { checkId: string; name: string; value: number; limit: number; unit: string; exceeded: boolean }[];
+  limits: { checkId: string; name: string; value: number; limit: number; unit: string; exceeded: boolean; carriedBy?: string }[];
   checks: { checkId: string; status: Status; arithmetic: string[]; notes: string[]; estimate: boolean; formulaVersion: string; maths?: Maths }[];
   engineVersion: string;
   computedAt: string;
@@ -85,6 +85,7 @@ interface LimitLine {
   limit: number;
   unit: string;
   exceeded: boolean;
+  carriedBy?: string;
 }
 
 interface HistoryRow {
@@ -169,13 +170,16 @@ const CHECK_NAMES: Record<string, string> = {
   C5: "Relief basis",
   C6: "Trapped-liquid thermal expansion",
   INPUT: "Input",
+  UNITS: "Units against the record",
 };
 
 /** "Replacement in kind (C1)": the name first, the code in brackets for the auditor, as the gauge titles have it. */
-const checkTitle = (id: string) => (CHECK_NAMES[id] && id !== "INPUT" ? `${CHECK_NAMES[id]} (${id})` : (CHECK_NAMES[id] ?? id));
+const checkTitle = (id: string) => (CHECK_NAMES[id] && id !== "INPUT" && id !== "UNITS" ? `${CHECK_NAMES[id]} (${id})` : (CHECK_NAMES[id] ?? id));
 
 // Mirrors PROPOSAL_FIELDS in backend/core/proposal.ts (the frontend bundle does not import the backend).
 const PROTECTED_KINDS = ["vessel", "exchanger", "line"];
+// Mirrors CLOSABLE in backend/core/proposal.ts: C6 runs on a line section or an exchanger shell.
+const CLOSABLE_KINDS = ["line", "exchanger"];
 const FIELDS: { key: string; label: string; kinds: string[] }[] = [
   { key: "impellerDiameterMm", label: "Impeller diameter (mm)", kinds: ["pump"] },
   { key: "speedRpm", label: "Speed (rpm)", kinds: ["pump"] },
@@ -187,8 +191,8 @@ const FIELDS: { key: string; label: string; kinds: string[] }[] = [
   { key: "tripHighHighBarg", label: "High-high trip, PAHH (barg)", kinds: PROTECTED_KINDS },
   { key: "designPressureBarg", label: "Design pressure (barg)", kinds: PROTECTED_KINDS },
   { key: "setPressureBarg", label: "Relief valve set pressure (barg)", kinds: ["psv"] },
-  { key: "blockedInPressureBarg", label: "Pressure when closed in (barg)", kinds: ["line"] },
-  { key: "maxTemperatureC", label: "Highest liquid temperature (°C)", kinds: ["line"] },
+  { key: "blockedInPressureBarg", label: "Pressure when closed in (barg)", kinds: CLOSABLE_KINDS },
+  { key: "maxTemperatureC", label: "Highest liquid temperature (°C)", kinds: CLOSABLE_KINDS },
 ];
 
 const TYPE_OPTIONS = [
@@ -196,7 +200,7 @@ const TYPE_OPTIONS = [
   { name: "type", value: "temporary", label: "Temporary (needs an end date)" },
 ];
 
-// Mirrors BLOCKABLE_FIELD in backend/core/proposal.ts: the C6 yes/no question for a line.
+// Mirrors BLOCKABLE_FIELD in backend/core/proposal.ts: the C6 yes/no question for a line or an exchanger shell.
 const BLOCKABLE_OPTIONS = [
   { label: "Unchanged", value: "" },
   { label: "Yes: it can now be closed in at both ends", value: "yes" },
@@ -212,7 +216,7 @@ const forEquipment = (prev: Proposal, tag: string | undefined, equipment: Equipm
   const kind = equipment.find((e) => e.tag === tag)?.kind ?? "";
   const next: Proposal = { ...prev, assetTag: tag };
   for (const f of FIELDS) if (!f.kinds.includes(kind)) delete next[f.key];
-  if (kind !== "line") delete next["canBeBlockedIn"];
+  if (!CLOSABLE_KINDS.includes(kind)) delete next["canBeBlockedIn"];
   return next;
 };
 
@@ -309,7 +313,7 @@ const ChangeForm = ({
           })()}
         </Box>
       ))}
-      {eq?.kind === "line" ? (
+      {eq && CLOSABLE_KINDS.includes(eq.kind) ? (
         <Box>
           <Label labelFor="margin-canBeBlockedIn">Can be closed in at both ends while full of liquid</Label>
           <Select
@@ -364,7 +368,7 @@ const SURFACES: Record<string, string> = {
 };
 
 const limitText = (l: LimitLine) =>
-  `${l.checkId}: ${l.value.toFixed(2)} ${l.unit} vs ${l.name} ${l.limit.toFixed(2)} ${l.unit}${l.exceeded ? " (exceeded)" : ""}`;
+  `${l.checkId}: ${l.value.toFixed(2)} ${l.unit} vs ${l.name} ${l.limit.toFixed(2)} ${l.unit}${l.carriedBy ? ` (over, ${l.carriedBy} sized to relieve it)` : l.exceeded ? " (exceeded)" : ""}`;
 
 const BAR_COLOR = {
   danger: "color.background.danger.bold",

@@ -34,7 +34,8 @@ export interface ProposalInput {
 
 const PUMP = ["pump"] as const;
 const PROTECTED = ["vessel", "exchanger", "line"] as const;
-const LINE = ["line"] as const;
+/** C6 runs on a line section and, since C6-1.3.0, an exchanger shell. */
+const CLOSABLE = ["line", "exchanger"] as const;
 
 /**
  * Form field → engine field, unit, the source a value typed here has, and the
@@ -51,12 +52,12 @@ export const PROPOSAL_FIELDS = [
   { key: "tripHighHighBarg", field: "tripHighHigh", unit: "barg", source: "USER", label: "High-high trip, PAHH (barg)", kinds: PROTECTED },
   { key: "designPressureBarg", field: "designPressure", unit: "barg", source: "USER", label: "Design pressure (barg)", kinds: PROTECTED },
   { key: "setPressureBarg", field: "setPressure", unit: "barg", source: "USER", label: "Relief valve set pressure (barg)", kinds: ["psv"] as const },
-  { key: "blockedInPressureBarg", field: "blockedInPressure", unit: "barg", source: "USER", label: "Pressure when closed in (barg)", kinds: LINE },
-  { key: "maxTemperatureC", field: "maxTemperature", unit: "degC", source: "USER", label: "Highest liquid temperature (°C)", kinds: LINE },
+  { key: "blockedInPressureBarg", field: "blockedInPressure", unit: "barg", source: "USER", label: "Pressure when closed in (barg)", kinds: CLOSABLE },
+  { key: "maxTemperatureC", field: "maxTemperature", unit: "degC", source: "USER", label: "Highest liquid temperature (°C)", kinds: CLOSABLE },
 ] as const;
 
-/** The one yes/no field (C6): whether a line section can now be closed in at both ends while liquid-full. */
-export const BLOCKABLE_FIELD = { key: "canBeBlockedIn", field: "canBeBlockedIn", label: "Can be closed in at both ends", kinds: LINE } as const;
+/** The one yes/no field (C6): whether a line section or exchanger shell can now be closed in at both ends while liquid-full. */
+export const BLOCKABLE_FIELD = { key: "canBeBlockedIn", field: "canBeBlockedIn", label: "Can be closed in at both ends", kinds: CLOSABLE } as const;
 
 /**
  * Fields given in a proposal that do not belong to this kind of equipment

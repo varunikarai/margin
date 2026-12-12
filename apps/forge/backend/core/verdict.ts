@@ -38,6 +38,8 @@ export interface LimitLine {
   limit: number;
   unit: string;
   exceeded: boolean;
+  /** The relief valve the engine found set and sized for it (C2-1.3.0): over design, for MOC review, not refused. */
+  carriedBy?: string;
 }
 
 export interface Assessment {
@@ -102,7 +104,8 @@ function limitLine(r: CheckResult): LimitLine | undefined {
     if (!best || m.value < best.limit) {
       // Same rule as the engine: within one part in 10^9 of the limit counts as at it.
       const exceeded = p.value >= m.value * (1 - 1e-9);
-      best = { checkId: r.checkId, name: `${tag} design pressure`, value: p.value, limit: m.value, unit: p.unit, exceeded };
+      const psv = r.textInputs?.[`${tag}.carriedBy`]?.value;
+      best = { checkId: r.checkId, name: `${tag} design pressure`, value: p.value, limit: m.value, unit: p.unit, exceeded, ...(exceeded && psv ? { carriedBy: psv } : {}) };
     }
   }
   return best;
@@ -129,7 +132,9 @@ function headlineFor(change: Change, v: Verdict, limits: LimitLine[]): string {
     if (words.length) return `${change.assetTag}: ${words.join("; ")}.`;
   }
   const first = limits[0];
-  const cmp = first ? ` ${first.checkId} ${round(first.value)} ${first.unit} < ${first.name} ${round(first.limit)} ${first.unit}.` : "";
+  const cmp = first
+    ? ` ${first.checkId} ${round(first.value)} ${first.unit} ${first.exceeded ? "≥" : "<"} ${first.name} ${round(first.limit)} ${first.unit}${first.carriedBy ? `, which ${first.carriedBy} is sized to relieve` : ""}.`
+    : "";
   return `${change.assetTag}: ${STATUS_WORDS[v.status]}.${cmp}`;
 }
 
@@ -195,6 +200,9 @@ export function refusalLead(a: Assessment): string {
     return "Refused by Margin: the change on this work item cannot be read. Correct it in the Margin panel, then try again.";
   }
   const who = a.assetTag && a.assetTag !== "?" ? `${a.assetTag}'s change` : "This change";
+  if (a.status === "NEEDS_DATA" && a.checks.some((c) => c.checkId === "UNITS")) {
+    return `Refused by Margin: ${who} sets a value ten times or more off the plant record, so its unit may be wrong. Correct it in the Margin panel, then try again.`;
+  }
   if (a.status === "NEEDS_DATA") {
     return `Refused by Margin: ${who} cannot be confirmed with the data on record. Add the missing data in the Margin panel, then try again.`;
   }
@@ -245,9 +253,17 @@ export function nextStep(a: Assessment): string {
       return "Do not approve. Change the proposal so it stays below the limit, or take the limit itself through a design review, then save it again in the Margin panel.";
     case "NEEDS_DATA":
       if (ids.has("INPUT")) return "Record or correct the change in the Margin panel (Edit change); it is checked again when saved.";
+      if (ids.has("UNITS")) {
+        return "Check the unit of the value named above and correct it in the Margin panel (Edit change). If it is right, correct the plant register first; the change is checked again when saved.";
+      }
       return "Add the missing data in the Margin panel (for example the vendor shutoff head), then save; it is checked again when saved.";
-    case "NEEDS_MOC":
+    case "NEEDS_MOC": {
+      const carried = a.limits.find((l) => l.carriedBy);
+      if (carried) {
+        return `Approval may proceed only as an MOC review that confirms ${carried.carriedBy}'s relief basis: this change goes past the ${carried.name} and relies on that valve. The result stays in the history.`;
+      }
       return "Approval may proceed: this work item is the MOC review for a change that is not like for like. The result stays in the history.";
+    }
     case "PASS":
       return "Approval may proceed: every limit checked holds.";
   }

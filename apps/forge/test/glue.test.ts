@@ -221,8 +221,8 @@ describe("check_change action / MCP tool", () => {
 
   it("tells an agent when a value is ten times or more off the record (the form shows this beside the field)", async () => {
     const out = (await checkChange({ assetTag: "P-101", impellerDiameterMm: 260, densityMaxKgM3: 0.85 })) as Record<string, unknown>;
-    // The verdict is the engine's, computed with the value as given: 0.85 kg/m3 lets the headline change through.
-    expect(out).toMatchObject({ verdict: "NEEDS_MOC", allowedOnApproval: true });
+    // Before the engine's ten-times guard, 0.85 kg/m3 let the headline change through as an allowed NEEDS_MOC.
+    expect(out).toMatchObject({ verdict: "NEEDS_DATA", allowedOnApproval: false });
     expect(out["unitCheck"]).toEqual({
       values: ["P-101.densityMax: 850 kg/m3 → 0.85 kg/m3, about 1000 times smaller"],
       instructions: expect.stringContaining("may be in the wrong unit"),
@@ -232,9 +232,10 @@ describe("check_change action / MCP tool", () => {
     expect(psi.unitCheck?.values[0]).toMatch(/^E-101\.designPressure: 10 barg → 145 barg, about 13 times larger$/);
   });
 
-  it("lists a suction typed in MPa, which turns P-101's 260 mm BLOCK into an allowed NEEDS_MOC", async () => {
+  it("lists and refuses a suction typed in MPa, which takes C2 at 260 mm from BLOCK to PASS", async () => {
     const out = (await checkChange({ assetTag: "P-101", impellerDiameterMm: 260, shutoffHeadM: 111.5, suctionPressureMaxBarg: 0.15 })) as Record<string, unknown>;
-    expect(out).toMatchObject({ verdict: "NEEDS_MOC", allowedOnApproval: true });
+    expect(out).toMatchObject({ verdict: "NEEDS_DATA", allowedOnApproval: false });
+    expect((out["checks"] as { check: string; status: string }[]).find((c) => c.check === "C2")!.status).toBe("PASS");
     expect((out["unitCheck"] as { values: string[] }).values).toEqual(["P-101.suctionPressureMax: 1.5 barg → 0.15 barg, about 10 times smaller as gauge pressure"]);
   });
 
@@ -275,8 +276,13 @@ describe("check_change action / MCP tool", () => {
   });
 
   it("refuses near misses with brackets, commas, slashes or full-width letters, and names that carry a value no input reads", async () => {
-    // Each was dropped and the rest checked: P-601 at its own impeller passed, though 2000 kg/m3 is BLOCK (C2 8.05 barg against V-601's 8).
-    expect(await checkChange({ assetTag: "P-601", impellerDiameterMm: 160, densityMaxKgM3: 2000 })).toMatchObject({ verdict: "BLOCK" });
+    // Each was dropped and the rest checked: P-601 at its own impeller passed, though 2000 kg/m3 goes past V-601's
+    // design pressure (8.05 barg against 8.00), which only PSV-601 carries, so it needs an MOC review.
+    const dense = await checkChange({ assetTag: "P-601", impellerDiameterMm: 160, densityMaxKgM3: 2000 });
+    expect(dense).toMatchObject({
+      verdict: "NEEDS_MOC",
+      headline: "P-601: not a replacement in kind; MOC review required. C2 8.05 barg ≥ V-601 design pressure 8.00 barg, which PSV-601 is sized to relieve.",
+    });
     for (const [given, meant] of [["Density Max (kg/m3)", "densityMaxKgM3"], ["maxDensity_kg/m3", "densityMaxKgM3"], ["speed (rpm)", "speedRpm"], ["trip high-high, barg", "tripHighHighBarg"], ["ＩmpellerDiameterMm", "impellerDiameterMm"]]) {
       const out = (await checkChange({ assetTag: "P-601", impellerDiameterMm: 160, [given!]: 2000 } as never)) as { verdict: string; error?: string };
       expect(out.verdict).toBe("ERROR");

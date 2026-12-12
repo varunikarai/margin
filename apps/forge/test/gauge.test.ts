@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { parseChange } from "../backend/core/change.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { loadPlant } from "../backend/core/plant.ts";
-import { assess } from "../backend/core/verdict.ts";
-import { CHECK_NAMES as EXPLAIN_NAMES } from "../backend/core/explain.ts";
+import { plantMap } from "../backend/core/plantMap.ts";
+import { assess, nextStep } from "../backend/core/verdict.ts";
+import { CHECK_NAMES as EXPLAIN_NAMES, explain } from "../backend/core/explain.ts";
 import { CHECK_NAMES, gauge } from "../src/frontend/gauge.ts";
 
 const now = new Date("2026-12-04T00:00:00Z");
@@ -27,6 +28,22 @@ describe("panel gauge on the demo changes", () => {
       reading: "10.80 barg of 10.00 barg (108.0% of limit)",
       margin: "over by 0.80 barg",
     });
+  });
+
+  // C2-1.3.0: over design, with a relief valve set and sized for it. Allowed for MOC review, so amber, never a red EXCEEDED or a green WITHIN.
+  it("P-601 at 2000 kg/m3: over V-601's design by 0.05 barg, carried by PSV-601", () => {
+    const a = assess(parseChange("X", { assetTag: "P-601", type: "permanent", newSpec: { densityMax: { value: 2000, unit: "kg/m3", source: "USER" } } }), loadPlant(), now);
+    expect(a).toMatchObject({ status: "NEEDS_MOC", allowed: true });
+    expect(a.headline).toBe("P-601: not a replacement in kind; MOC review required. C2 8.05 barg ≥ V-601 design pressure 8.00 barg, which PSV-601 is sized to relieve.");
+    expect(gauge(a.limits[0]!, a.checks.find((c) => c.checkId === "C2"))).toMatchObject({
+      color: "neutral",
+      state: { text: "RELIEF CARRIES IT", appearance: "moved" },
+      margin: "over by 0.05 barg, PSV-601 sized to relieve it",
+    });
+    expect(explain(a).join("\n")).toContain("relies on a relief valve on record");
+    expect(explain(a).join("\n")).not.toContain("No design limit checked is exceeded");
+    expect(nextStep(a)).toContain("confirms PSV-601's relief basis");
+    expect(plantMap(a, loadPlant())!.nodes.find((n) => n.tag === "V-601")).toMatchObject({ tone: "NEEDS_MOC", word: "MOC REVIEW" });
   });
 
   it("P-102 at 260 mm: the same 10.80 barg is 67.5% of a 16 barg exchanger", () => {

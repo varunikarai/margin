@@ -86,7 +86,7 @@ describe("readRegister", () => {
       csv("P-1,vessel,,impellerDiameter,240,mm,VENDOR,"),
       /P-1: impellerDiameter belongs on a pump, but P-1 is a vessel; C2 reads it only on a pump, so correct the kind or move the value/,
     ],
-    ["a line's C6 field on an exchanger", csv("E-1,exchanger,,canBeBlockedIn,yes,,,"), /E-1: canBeBlockedIn belongs on a line, but E-1 is an exchanger; C6/],
+    ["a C6 field on a vessel (C6 reads it only on a line or an exchanger)", csv("V-1,vessel,,canBeBlockedIn,true,,,"), /V-1: canBeBlockedIn belongs on a line or an exchanger, but V-1 is a vessel; C6/],
     [
       "two tags that differ only in letter case (one item's values split, and \"given twice\" never fires)",
       csv("e-1,vessel,,designPressure,5,barg,DATASHEET,", "E-1,vessel,,designPressure,50,barg,DATASHEET,"),
@@ -116,7 +116,7 @@ describe("readRegister", () => {
     ["a check's field with a letter swapped", csv("P-1,pump,,densityMux,850,kg/m3,DATASHEET,"), /looks like "densityMax"/],
     ["a suction pressure in bar, gauge or absolute unsaid (read as absolute, 1.01 bar low if meant gauge)", csv("P-1,pump,,suctionPressureMax,1.5,bar,DATASHEET,"), /P-1\.suctionPressureMax: "bar" does not say gauge or absolute; write barg or bara/],
     ["a design pressure in psi, gauge or absolute unsaid", csv("E-1,exchanger,,designPressure,145,psi,DATASHEET,"), /write psig or psia/],
-    ["a temperature in °C as a plant export writes it (names the units to use)", csv("L-1,line,,maxTemperature,30,°C,USER,"), /L-1\.maxTemperature: Unknown unit "°C" \(use K, degC\)/],
+    ["a temperature in °C as a plant export writes it (names the units to use)", csv("L-1,line,,maxTemperature,30,°C,USER,"), /L-1\.maxTemperature: Unknown unit "°C" \(use K, degC, degF\)/],
     ["a unit named like a JavaScript built-in (once crashed the import)", csv("P-1,pump,,speed,2950,toString,DATASHEET,"), /P-1\.speed: Unknown unit "toString"/],
     ["a gauge pressure written bar(g)", csv("P-1,pump,,suctionPressureMax,1.5,bar(g),DATASHEET,"), /Unknown unit "bar\(g\)" \(use Pa, kPa, MPa, bara, psia, barg, kPag, psig\)/],
   ];

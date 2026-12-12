@@ -315,9 +315,9 @@ pressure on a pump), an input whose name is a near miss of a field
 description, an end date (`expiry`) with no `changeType` (it would be checked
 as permanent and C4 skipped), or a line's highest liquid temperature below the one it is
 closed in at on record (C6 would read no warming; the panel save refuses it
-too). It still gives the verdict when a value is ten times or more off
-the record, and adds `unitCheck` listing those values, so the client can ask
-whether the unit is right. The three check tools run the same function and
+too). A value ten times or more off the record gives NEEDS_DATA, whatever the
+checks said of it, and `unitCheck` lists those values, so the client can ask
+whether the unit is right. If it is, correct the plant register first. The three check tools run the same function and
 read any field a client sends; each declares the inputs for its kind of change
 (`check_change` four pump fields, with density read but not declared, `check_pressure_change` the operating limit,
 alarm, trip, design and set pressure, `check_line_change` the closed-in
