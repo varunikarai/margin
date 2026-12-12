@@ -14,5 +14,5 @@
     "jsx": "react-jsx",
     "types": ["node"]
   },
-  "include": ["backend", "src/frontend", "test", "scripts"]
+  "include": ["backend", "src/frontend", "test", "redteam", "scripts"]
 }

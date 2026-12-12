@@ -90,6 +90,18 @@ export function parseChange(id: string, raw: unknown): Change {
       "the change sets no design value; newSpec.notes is recorded, never checked. Set the new value in its own newSpec field",
     );
   }
+  // An end date read as a permanent change is never checked: C4 runs only on a temporary one.
+  // P-102 at 250 mm with an expiry of 2020-01-01 and no type came back NEEDS_MOC, allowed, where
+  // as temporary it is BLOCK (past its end). buildChange refuses this for the panel and the tools;
+  // this covers a change written over REST, and an end date on a change that says it is permanent.
+  const expiry = raw["expiry"];
+  if (expiry !== undefined && expiry !== null && expiry !== "" && t !== "temporary") {
+    throw new ChangeDataError(
+      type === undefined || type === null
+        ? 'the change has an end date (expiry) but no type. Set type "temporary" to check it against that end date, or remove the expiry'
+        : 'a permanent change has an end date (expiry). Set type "temporary" to check it against that end date, or remove the expiry',
+    );
+  }
   const change: Change = {
     id,
     assetTag: assetTag.trim(),
