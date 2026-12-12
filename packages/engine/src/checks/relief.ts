@@ -37,15 +37,48 @@ export interface ItemResult {
   line: string;
   note?: string;
   limitHit?: CheckResult["limitHit"];
+  /** Covered and set right, but the only flow is the record's, a lower bound under the new curve. */
+  staleFlow?: true;
 }
 
-function flowInput(change: Change, pump: Equipment): { m?: Measured; fromRecord: boolean } {
+/** The fields whose increase moves the pump curve up: more flow at any given pressure. */
+export const HYDRAULIC_FIELDS = ["impellerDiameter", "speed", "shutoffHead"] as const;
+
+/**
+ * Whether the change can raise the pump's flow at a given pressure: a larger
+ * impeller, a higher speed or a higher vendor shutoff head than on record. A
+ * value that cannot be compared with the record counts as raising it.
+ */
+export function raisesCurve(change: Change, pump: Equipment): boolean {
+  return HYDRAULIC_FIELDS.some((k) => {
+    if (!(k in change.newSpec)) return false;
+    const next = change.newSpec[k] as Measured | undefined;
+    const rec = pump.design[k];
+    try {
+      if (!next || !rec || typeof next.value !== "number") return true;
+      const a = toQ(rec);
+      const b = toQ(next);
+      return !sameDim(a.dim, b.dim) || b.si > a.si;
+    } catch {
+      return true;
+    }
+  });
+}
+
+/**
+ * The pump's flow at the relieving pressure. The change's own value when it
+ * gives one. Otherwise the value on record, which is an upper bound while the
+ * change does not raise the curve (a trim, a lower speed, no hydraulic change)
+ * and only a lower bound when it does (C5-1.1.0). A lower bound can still show
+ * the valve undersized, never that it is large enough.
+ */
+function flowInput(change: Change, pump: Equipment): { m?: Measured; lowerBound: boolean } {
   const fresh = change.newSpec["flowAtRelievingPressure"] as Measured | undefined;
   if (fresh && typeof fresh === "object" && typeof fresh.value === "number" && typeof fresh.unit === "string") {
-    return { m: { ...fresh, source: fresh.source ?? "USER" }, fromRecord: false };
+    return { m: { ...fresh, source: fresh.source ?? "USER" }, lowerBound: false };
   }
   const rec = pump.design["flowAtRelievingPressure"];
-  return rec ? { m: rec, fromRecord: true } : { fromRecord: false };
+  return rec ? { m: rec, lowerBound: raisesCurve(change, pump) } : { lowerBound: false };
 }
 
 /**
@@ -61,7 +94,6 @@ export function blockedOutletRelief(
 ): ItemResult {
   const { change, plant, pump, eq, designPressure: pd, head } = ctx;
   const tag = eq.tag;
-  const changesHydraulics = "impellerDiameter" in change.newSpec || "speed" in change.newSpec || "shutoffHead" in change.newSpec;
   const basis = eq.reliefBasis;
   if (!basis || !basis.psvTag) {
     textInputs[`${tag}.reliefBasis`] = { value: "no relief device on record" };
@@ -132,10 +164,6 @@ export function blockedOutletRelief(
   if (qCap.si <= 0) {
     throw new EngineInputError(`${psv.tag}: rated capacity must be positive (${fmt(qCap, "m3/h", 2)})`);
   }
-  const recordNote =
-    flow.fromRecord && changesHydraulics
-      ? `${pump.tag} flow at relieving pressure is the design-record value; confirm it from the vendor curve for the new impeller or speed.`
-      : undefined;
   if (above(qFlow, qCap)) {
     return {
       status: "BLOCK",
@@ -145,12 +173,18 @@ export function blockedOutletRelief(
         limit: { value: to(qCap, "m3/h"), unit: "m3/h" },
         value: { value: to(qFlow, "m3/h"), unit: "m3/h" },
       },
-      ...(recordNote ? { note: recordNote } : {}),
+    };
+  }
+  if (flow.lowerBound) {
+    return {
+      status: "NEEDS_DATA",
+      line: `${head} Scenario covered by ${psv.tag}, but Q_pump ${fmt(qFlow, "m3/h", 2)} on record is for the old curve; the change raises it, so it is only a lower bound against rated ${fmt(qCap, "m3/h", 2)}.`,
+      note: `Add ${pump.tag} flow at relieving pressure for the new impeller or speed (vendor curve) to compare it with ${psv.tag}'s capacity.`,
+      staleFlow: true,
     };
   }
   return {
     status: "PASS",
     line: `${head} Scenario covered by ${psv.tag}: Q_pump ${fmt(qFlow, "m3/h", 2)} ≤ rated ${fmt(qCap, "m3/h", 2)} → OK.`,
-    ...(recordNote ? { note: recordNote } : {}),
   };
 }

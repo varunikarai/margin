@@ -92,7 +92,7 @@ From [benchmark/RESULTS.md](../benchmark/RESULTS.md): 42 cases (7 built from pub
 
 - Status-only gate: **16 of 17** false approvals (PUB-01, PUB-03, PUB-04, PUB-05, PUB-07, CON-05, CON-06, CON-08, CON-11, CON-18, CON-20, CON-21, CON-22, CON-26, CON-29, CON-33); 0 false refusals.
 - Checklist gate: **14 of 17** false approvals (PUB-01, PUB-03, PUB-07, CON-05, CON-06, CON-08, CON-11, CON-18, CON-20, CON-21, CON-22, CON-26, CON-29, CON-33); 1 false refusal (CON-35).
-- Margin: **1 of 17** false approvals (PUB-03); 0 of 8 let through without data; 0 of 17 false refusals (none). Verdict exactly as expected on 38 of 42.
+- Margin: **1 of 17** false approvals (PUB-03); 0 of 8 let through without data; 1 of 17 false refusals (CON-10). Verdict exactly as expected on 37 of 42.
 - Python verifiers agree with the engine on 42 of 42 overall verdicts and 94 of 95 check verdicts.
 
 ## Red team

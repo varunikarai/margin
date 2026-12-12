@@ -26,6 +26,40 @@ def _flow_si(field: dict) -> float | None:
     return ureg.Quantity(float(field["value"]), unit).to("m**3/s").magnitude
 
 
+HYDRAULIC_FIELDS = ("impellerDiameter", "speed", "shutoffHead")
+
+
+def raises_curve(new_spec: dict, pump_design: dict) -> bool:
+    """A larger impeller, higher speed or higher vendor head than on record; anything not comparable counts."""
+    for k in HYDRAULIC_FIELDS:
+        if k not in new_spec:
+            continue
+        rec = pump_design.get(k)
+        try:
+            if rec is None or si(new_spec[k]) > si(rec):
+                return True
+        except Exception:
+            return True
+    return False
+
+
+def pump_flow(new_spec: dict, pump_design: dict) -> tuple[dict | None, bool]:
+    """The pump flow at relieving pressure, and whether it is only a lower bound.
+
+    The change's own value wins. The value on record is an upper bound unless
+    the change raises the pump curve; then it is a lower bound, which can show
+    the valve undersized but never large enough (C5-1.1.0, C2-1.3.1).
+    """
+    fresh = new_spec.get("flowAtRelievingPressure")
+    if fresh:
+        return fresh, False
+    rec = pump_design.get("flowAtRelievingPressure")
+    return rec, bool(rec) and raises_curve(new_spec, pump_design)
+
+
+LOWER_BOUND = "flow on record is a lower bound under the new curve"
+
+
 class Rejected(ValueError):
     """A flow or capacity that cannot be real."""
 
@@ -54,7 +88,7 @@ def _above(value_abs: float, limit_abs: float) -> bool:
     return value_abs - P_ATM > (limit_abs - P_ATM) * (1 + AT_LIMIT_REL)
 
 
-def blocked_outlet_relief(plant: dict, item: dict, pump_tag: str, d_abs: float, flow: dict | None) -> ItemResult:
+def blocked_outlet_relief(plant: dict, item: dict, pump_tag: str, d_abs: float, flow: dict | None, lower_bound: bool = False) -> ItemResult:
     """PASS only when a valve set at or below design is sized for this pump's blocked outlet."""
     tag = item["tag"]
     basis = item.get("reliefBasis")
@@ -80,4 +114,6 @@ def blocked_outlet_relief(plant: dict, item: dict, pump_tag: str, d_abs: float, 
         raise Rejected(f"{basis['psvTag']}: rated capacity is not positive")
     if q_flow > q_cap * (1 + AT_LIMIT_REL):
         return ItemResult(tag, "BLOCK", "undersized")
+    if lower_bound:
+        return ItemResult(tag, "NEEDS_DATA", LOWER_BOUND)
     return ItemResult(tag, "PASS", "capacity sufficient")

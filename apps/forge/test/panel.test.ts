@@ -99,7 +99,7 @@ describe("panel history", () => {
     expect(first.history[0]!.change).toBe("P-101 permanent: Impeller diameter 260 mm");
     // Each entry carries its own arithmetic, so an old verdict can be read after the change is edited.
     expect(first.history[0]!.checks.find((c) => c.checkId === "C2")!.arithmetic).toContain("p_max = 1.5000 barg + 9.2968 bar = 10.7968 barg");
-    expect(first.history[0]!.formulas).toBe("C1-1.1.0, C2-1.3.0, C5-1.0.1");
+    expect(first.history[0]!.formulas).toBe("C1-1.1.0, C2-1.3.1, C5-1.1.0");
     expect(first.next).toMatch(/^Do not approve/);
     await getPanel("MOC-13", ctx);
     expect(records).toHaveLength(1);
