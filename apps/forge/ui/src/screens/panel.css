@@ -41,14 +41,17 @@
   font-weight: 600;
 }
 .sheet-foot {
+  /* Side by side when there is room; in a narrow panel the stamp wraps above the workings
+     (wrap-reverse), and flex-end is the top edge under wrap-reverse. */
   display: flex;
+  flex-wrap: wrap-reverse;
   gap: 12px;
-  align-items: flex-start;
+  align-items: flex-end;
   justify-content: space-between;
 }
 .sheet-workings {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 260px;
 }
 .node-detail {
   display: grid;

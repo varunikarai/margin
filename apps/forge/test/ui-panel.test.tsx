@@ -2,7 +2,7 @@
 /** The Custom UI issue panel, read side: one render test per verdict, the error and empty states, and motion. */
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CLOCK, MOC23, MOC33, NO_MAP, PASS } from "./ui-panel-fixtures";
+import { CLOCK, MOC23, MOC26, MOC33, NO_MAP, PASS } from "./ui-panel-fixtures";
 
 const bridge = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -61,6 +61,16 @@ describe("Panel: verdicts", () => {
     expect(container.querySelector(".stackup .chip")!.textContent).toBe("MOC-26");
     expect(container.querySelector(".stackup")!.textContent).toContain(`${joint.value.toFixed(2)} ${joint.unit}`);
     expect(joint.value.toFixed(2)).toBe("10.24");
+  });
+
+  it("MOC-26: the stamp names the check that set the status (C1), not the governing limit's (C2)", async () => {
+    const d = MOC26();
+    expect(d.assessment!.status).toBe("NEEDS_MOC");
+    answer(d);
+    const { container } = render(<Panel mode="panel" />);
+    await screen.findByText(d.assessment!.headline);
+    expect(container.querySelector(".stamp")!.textContent).toBe("MOC REVIEWREPLACEMENT IN KIND");
+    expect(container.textContent).toContain("0.16 barg headroom");
   });
 
   it("PASS: nothing lit, no stamp", async () => {

@@ -1,7 +1,7 @@
 /**
  * The governing value against its limit, as a drawing dimension: a scale bar, witness lines at
  * the value and at the limit, and a dimension line between them carrying gauge()'s own words
- * ("over by 0.80 barg", "0.58 barg headroom"). Every position and word comes from gauge(): the
+ * ("over by 0.80 barg", "0.58 barg headroom"), written above the drawing as text that wraps. Every position and word comes from gauge(): the
  * scale runs 0 to the limit, or 0 to the value when it is over. Red and hatched only for a red
  * overshoot; an overshoot a relief valve carries is amber with no hatch.
  */
@@ -23,7 +23,6 @@ export function DimensionStrip({ line, check, animate }: { line: LimitLine; chec
   const lx = at(g.limitAt);
   const lo = Math.min(vx, lx);
   const hi = Math.max(vx, lx);
-  const textX = Math.min(Math.max((lo + hi) / 2, 70), W - 70);
   const over = g.fill > g.limitAt;
   return (
     <figure className={`dim dim-${tone}${animate ? " dim-animate" : ""}`}>
@@ -31,6 +30,7 @@ export function DimensionStrip({ line, check, animate }: { line: LimitLine; chec
         <span className="label dim-state">{g.state.text}</span>
         <span className="dim-title">{g.title}</span>
       </figcaption>
+      <p className="dim-margin">{g.margin}</p>
       <svg viewBox={`0 0 ${W} 78`} role="img" aria-label={g.ariaLabel} className="dim-svg">
         <defs>
           <pattern id={hatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
@@ -42,9 +42,6 @@ export function DimensionStrip({ line, check, animate }: { line: LimitLine; chec
         <line x1={lo} y1={16} x2={hi} y2={16} className="dim-line" />
         <path d={`M${lo + 6} 12 L${lo} 16 L${lo + 6} 20`} className="dim-arrow" />
         <path d={`M${hi - 6} 12 L${hi} 16 L${hi - 6} 20`} className="dim-arrow" />
-        <text x={textX} y={10} className="dim-margin">
-          {g.margin}
-        </text>
         {/* scale bar */}
         <rect x={X0} y={34} width={SPAN} height={12} className="dim-track" />
         <rect x={X0} y={34} width={Math.min(vx, lx) - X0} height={12} className="dim-fill" />

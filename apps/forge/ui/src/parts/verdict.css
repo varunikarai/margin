@@ -34,9 +34,9 @@
   stroke-width: 2;
 }
 .dim-margin {
-  font: 600 11.5px var(--font-mono);
-  fill: var(--dim);
-  text-anchor: middle;
+  margin: 0;
+  font: 600 12px/1.4 var(--font-mono);
+  color: var(--dim);
 }
 .dim-value,
 .dim-limit {

@@ -70,6 +70,12 @@ describe("DimensionStrip", () => {
     expect(container.querySelector(".hatch")).not.toBeNull();
   });
 
+  it("writes the margin as wrapping text, not SVG text that a narrow panel clips", () => {
+    const { container } = render(<DimensionStrip line={line(10.8, 10)} check={{ status: "BLOCK", estimate: true }} animate={false} />);
+    expect(container.querySelector("svg")!.textContent).not.toContain("over by");
+    expect(container.querySelector(".dim-margin")!.tagName).toBe("P");
+  });
+
   it("dimensions headroom with no hatch", () => {
     const { container } = render(<DimensionStrip line={line(9.42, 10)} animate={false} />);
     expect(container.textContent).toContain("0.58 barg headroom");

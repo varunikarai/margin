@@ -49,6 +49,8 @@ function panelOf(key: string, raw: { assetTag: string }, approved: { id: string;
 export const MOC23 = () => panelOf("MOC-23", demo("change-1"));
 /** MOC-33: P-101 suction 1.5 → 1.9 barg, refused together with MOC-26 (the 260 mm impeller on its vendor curve), already approved. */
 export const MOC33 = () => panelOf("MOC-33", demo("change-8"), [{ id: "MOC-26", change: demo("change-4") }]);
+/** MOC-26: the 260 mm impeller on its vendor curve: within the C2 limit, NEEDS_MOC from C1 (not a replacement in kind). */
+export const MOC26 = () => panelOf("MOC-26", demo("change-4"));
 /** MOC-25: the same 240 mm impeller from a new supplier, PASS. */
 export const PASS = () => panelOf("MOC-25", demo("change-3"));
 /** An item not in the register: NEEDS_DATA with no map and no limits. */

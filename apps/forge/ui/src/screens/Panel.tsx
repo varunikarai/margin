@@ -226,6 +226,9 @@ export function Panel({ mode }: { mode: Mode }) {
 
   const gov = governing(a);
   const decided = gov ? a.checks.find((c) => c.checkId === gov.checkId) : (a.checks.find((c) => c.status === a.status) ?? a.checks[0]);
+  // The stamp names the check that set the verdict: the governing one when it did, else the first that did
+  // (MOC-26 needs review because of C1, while its governing limit is C2's, within).
+  const stamped = (decided?.status === a.status ? decided : a.checks.find((c) => c.status === a.status)) ?? decided;
   const stackUp = gov?.checkId === "B7";
   const govTag = gov && data.map ? data.map.nodes.find((n) => gov.name.startsWith(`${n.tag} `))?.tag : undefined;
   const clock = data.clock ? clockNotice(data.clock, data.proposal?.expiry) : undefined;
@@ -315,7 +318,7 @@ export function Panel({ mode }: { mode: Mode }) {
           )}
           <div className="sheet-foot">
             <div className="sheet-workings">{!stackUp && (mode === "panel" || showMaths) ? workings : null}</div>
-            {decided ? <Stamp status={a.status} checkId={decided.checkId} animate={animate} /> : null}
+            {stamped ? <Stamp status={a.status} checkId={stamped.checkId} animate={animate} /> : null}
           </div>
           <Button kind="secondary" onClick={() => setShowMaths(!showMaths)} aria-expanded={showMaths}>
             {showMaths ? "Hide the maths" : "Show the maths"}
