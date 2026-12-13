@@ -127,6 +127,21 @@ describe("the register page", () => {
     expect(container.querySelector(".valuediff tbody tr td:nth-child(3)")!.textContent).toBe("none");
   });
 
+  it("shows the unit a value was in when it changed unit, and no ratio", async () => {
+    const { container } = page(BUNDLED, {
+      registerCheck: () => ({
+        ...CLEAN,
+        diff: { added: [], removed: [], changed: ["L-101"], unchanged: 49 },
+        valueDiff: [{ tag: "L-101", field: "bulkModulus", was: 2200, now: 2.2, unit: "GPa", wasUnit: "MPa" }],
+      }),
+    });
+    await screen.findByText("Demo plant in use");
+    paste("csv");
+    await click("Check");
+    const cells = [...container.querySelectorAll(".valuediff tbody tr td, .valuediff tbody tr th")].map((c) => c.textContent);
+    expect(cells).toEqual(["L-101", "bulkModulus", "2200 MPa", "2.2", "GPa", ""]);
+  });
+
   it("leaves out the values of items wholly added or removed: the tag lists already name them", async () => {
     // Found on dev: a one-item CSV listed 159 rows, 158 of them the values of the 49 removed items.
     const { container } = page(BUNDLED, {
@@ -134,7 +149,7 @@ describe("the register page", () => {
         ...CLEAN,
         diff: { added: ["V-200"], removed: ["P-101"], changed: ["E-101"], unchanged: 48 },
         valueDiff: [
-          { tag: "E-101", field: "reliefBasis.psvTag", was: "PSV-101", now: null, unit: "" },
+          { tag: "E-101", field: "alarmHigh", was: 9, now: null, unit: "barg" },
           { tag: "P-101", field: "impellerDiameter", was: 240, now: null, unit: "mm" },
           { tag: "V-200", field: "designPressure", was: null, now: 8, unit: "barg" },
         ],
@@ -181,6 +196,67 @@ describe("the register page", () => {
     expect(rows[0]!.textContent).toContain("Imported");
     expect(rows[0]!.textContent).toContain("#aaaaaaaaaaaa → #bbbbbbbbbbbb");
     expect(rows[1]!.textContent).toContain("Failed");
+    // Only the newest imports are listed, so a count from the bottom of the list would not be the import's number.
+    expect([...container.querySelectorAll(".imports thead th")].map((h) => h.textContent)).not.toContain("Rev");
+  });
+});
+
+describe("import on an install that keeps its own register", () => {
+  const SQL: RegisterStatus = { source: "sql", count: 50, state: { status: "ready", count: 50, at: "2026-12-12T10:00:00Z", how: "seed" }, imports: [] };
+  const OK: RegisterCheck = { ...CLEAN, canImport: true };
+
+  it("imports only the text that was checked", async () => {
+    page(SQL, { registerCheck: () => OK, registerImport: () => ({ errors: [], state: { ...SQL.state!, how: "import", count: 50 } }) });
+    await screen.findByText("Equipment register in use");
+    paste("checked text");
+    await click("Check");
+    const imp = () => screen.getByRole("button", { name: "Import" }) as HTMLButtonElement;
+    expect(imp().disabled).toBe(false);
+    paste("checked text, then edited");
+    expect(imp().disabled).toBe(true);
+    paste("checked text");
+    await click("Import");
+    expect(bridge.invoke).toHaveBeenCalledWith("registerImport", { csv: "checked text" });
+    expect(screen.getByText(/^Imported 50 items\. Every check from now on runs against this register\./)).toBeTruthy();
+  });
+
+  // Review of PR 215: Check pressed during an import cleared the busy state and enabled Import again.
+  it("keeps every button off while a call is running", async () => {
+    let finish!: (v: unknown) => void;
+    page(SQL, { registerCheck: () => OK, registerImport: () => new Promise((r) => (finish = r)) });
+    await screen.findByText("Equipment register in use");
+    paste("csv");
+    await click("Check");
+    await click("Import");
+    for (const b of screen.getAllByRole("button").filter((b) => b.closest(".reg-actions") && !b.closest(".sample"))) {
+      if (b.closest("section")?.querySelector("#register-csv")) expect((b as HTMLButtonElement).disabled, b.textContent!).toBe(true);
+    }
+    await act(async () => finish({ errors: [] }));
+  });
+
+  it("names each problem and the history failure when an import is refused", async () => {
+    page(SQL, {
+      registerCheck: () => OK,
+      registerImport: () => ({ errors: [{ line: 4, message: "unknown kind" }], historyError: "the import history could not be written" }),
+    });
+    await screen.findByText("Equipment register in use");
+    paste("csv");
+    await click("Check");
+    await click("Import");
+    const box = screen.getByText("Not imported").closest(".banner") as HTMLElement;
+    expect(within(box).getByText("Line 4: unknown kind")).toBeTruthy();
+    expect(within(box).getByText("the import history could not be written")).toBeTruthy();
+  });
+
+  it("says so when the register in use cannot be shown, and when the history cannot be read", async () => {
+    bridge.invoke.mockImplementation((key: string) =>
+      key === "registerStatus" ? Promise.reject(new Error("not an administrator")) : Promise.resolve(SAMPLE),
+    );
+    render(<Register />);
+    expect(await screen.findByText("The register could not be shown")).toBeTruthy();
+    cleanup();
+    page({ ...SQL, imports: undefined, importsError: "storage refused" });
+    expect(await screen.findByText("The import history could not be read")).toBeTruthy();
   });
 });
 

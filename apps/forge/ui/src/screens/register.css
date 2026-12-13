@@ -118,10 +118,6 @@
 .valuediff tbody th {
   font-weight: 600;
 }
-.imports .rev-no {
-  font-weight: 600;
-  width: 3em;
-}
 .import-failed td:first-child {
   border-left: 3px solid var(--red);
 }

@@ -242,6 +242,8 @@ export interface ValueChange {
   was: number | string | null;
   now: number | string | null;
   unit: string;
+  /** The unit `was` is in, only when the import restates the value in another unit. */
+  wasUnit?: string;
 }
 export interface RegisterCheck {
   errors: RegisterError[];

@@ -53,6 +53,7 @@ export function moved(
     typeof d.now === "number" &&
     d.was > 0 &&
     d.now > 0 &&
+    !d.wasUnit &&
     !OFFSET_UNITS.has(d.unit)
       ? `×${Number((d.now / d.was).toPrecision(3))}`
       : "";
@@ -150,15 +151,11 @@ function History({ s, onRetry }: { s: RegisterStatus; onRetry: () => void }) {
       </p>
     );
   }
-  const n = s.imports.length;
   return (
     <div className="table-wrap">
       <table className="imports">
         <thead>
           <tr>
-            <th scope="col" className="label">
-              Rev
-            </th>
             <th scope="col" className="label">
               Import
             </th>
@@ -171,12 +168,11 @@ function History({ s, onRetry }: { s: RegisterStatus; onRetry: () => void }) {
           </tr>
         </thead>
         <tbody>
-          {s.imports.map((r, i) => (
+          {s.imports.map((r) => (
             <tr
               key={r.id}
               className={r.outcome === "imported" ? undefined : "import-failed"}
             >
-              <td className="num rev-no">{n - i}</td>
               <td>
                 <p className="import-outcome">
                   <strong>
@@ -248,7 +244,11 @@ function ValueDiff({
                 </th>
                 <td className="num">{d.field}</td>
                 <td className="num">
-                  {d.was === null ? "none" : String(d.was)}
+                  {d.was === null
+                    ? "none"
+                    : d.wasUnit
+                      ? `${d.was} ${d.wasUnit}`
+                      : String(d.was)}
                 </td>
                 <td className="num">
                   {d.now === null ? "none" : String(d.now)}
@@ -416,18 +416,28 @@ export function Register() {
           }}
         />
         <div className="reg-actions">
-          <Button kind="primary" busy={busy === "check"} onClick={check}>
+          <Button
+            kind="primary"
+            busy={busy === "check"}
+            disabled={busy !== undefined}
+            onClick={check}
+          >
             Check
           </Button>
           <Button
             kind="secondary"
             busy={busy === "import"}
-            disabled={!ready || !result?.canImport}
+            disabled={busy !== undefined || !ready || !result?.canImport}
             onClick={doImport}
           >
             Import
           </Button>
-          <Button kind="secondary" busy={busy === "export"} onClick={doExport}>
+          <Button
+            kind="secondary"
+            busy={busy === "export"}
+            disabled={busy !== undefined}
+            onClick={doExport}
+          >
             Show the register in use as CSV
           </Button>
         </div>
