@@ -32,6 +32,23 @@ export interface RegisterStatus {
   imports?: ImportRecord[];
   /** Why the import history could not be read. */
   importsError?: string;
+  /** The register in use: items, values (anything with a value and a unit) and items of each kind. Absent when it could not be read. */
+  counts?: RegisterCounts;
+}
+
+export interface RegisterCounts {
+  items: number;
+  values: number;
+  byKind: Record<string, number>;
+}
+
+/** One value an import would change: `was` null when it adds the value, `now` null when it drops it. */
+export interface ValueChange {
+  tag: string;
+  field: string;
+  was: number | string | null;
+  now: number | string | null;
+  unit: string;
 }
 
 export interface RegisterCheck {
@@ -44,6 +61,8 @@ export interface RegisterCheck {
   outOfRange?: string[];
   /** Values on record that the import would drop from an item it keeps (a limit, the relief valve, a downstream item). */
   dropped?: string[];
+  /** Every value that differs between the register in use and the CSV, sorted by tag then field. */
+  valueDiff?: ValueChange[];
   currentError?: string;
   canImport: boolean;
 }
@@ -83,6 +102,50 @@ async function current(): Promise<{ items: Equipment[]; error?: string }> {
   }
 }
 
+type Measured = { value: number | string; unit: string };
+const isMeasured = (v: unknown): v is Measured => typeof v === "object" && v !== null && "value" in v && "unit" in v;
+
+/** Every value of an item by field: anything with a value and a unit, at any depth; "design." is left off the name. */
+function valuesOf(item: Equipment): Map<string, Measured> {
+  const out = new Map<string, Measured>();
+  const walk = (v: unknown, path: string[]) => {
+    if (isMeasured(v)) out.set(path.join(".").replace(/^design\./, ""), v);
+    else if (Array.isArray(v)) v.forEach((x, i) => walk(x, [...path, String(i)]));
+    else if (typeof v === "object" && v !== null) for (const [k, x] of Object.entries(v)) walk(x, [...path, k]);
+  };
+  walk(item, []);
+  return out;
+}
+
+export function registerCounts(items: Equipment[]): RegisterCounts {
+  const byKind: Record<string, number> = {};
+  let values = 0;
+  for (const e of items) {
+    byKind[e.kind] = (byKind[e.kind] ?? 0) + 1;
+    values += valuesOf(e).size;
+  }
+  return { items: items.length, values, byKind };
+}
+
+/** The values that differ between two registers, item by item and field by field, sorted by tag then field. */
+export function valueDiff(was: Equipment[], now: Equipment[]): ValueChange[] {
+  const before = new Map(was.map((e) => [e.tag, valuesOf(e)]));
+  const after = new Map(now.map((e) => [e.tag, valuesOf(e)]));
+  const out: ValueChange[] = [];
+  for (const tag of new Set([...before.keys(), ...after.keys()])) {
+    const a = before.get(tag) ?? new Map<string, Measured>();
+    const b = after.get(tag) ?? new Map<string, Measured>();
+    for (const field of new Set([...a.keys(), ...b.keys()])) {
+      const x = a.get(field);
+      const y = b.get(field);
+      if (x && y && x.value === y.value && x.unit === y.unit) continue;
+      out.push({ tag, field, was: x?.value ?? null, now: y?.value ?? null, unit: (y ?? x)!.unit });
+    }
+  }
+  const order = (s: string, t: string) => (s < t ? -1 : s > t ? 1 : 0);
+  return out.sort((p, q) => order(p.tag, q.tag) || order(p.field, q.field));
+}
+
 export async function checkRegister(csv: unknown): Promise<RegisterCheck & { items: Equipment[]; currentHash?: string }> {
   const text = typeof csv === "string" ? csv : "";
   const canImport = plantSource() === "sql";
@@ -97,6 +160,7 @@ export async function checkRegister(csv: unknown): Promise<RegisterCheck & { ite
     suspect: now.error ? [] : unitSuspects(now.items, r.items),
     outOfRange: liquidRangeSuspects(now.error ? [] : now.items, r.items),
     dropped: now.error ? [] : droppedValues(now.items, r.items),
+    valueDiff: now.error ? undefined : valueDiff(now.items, r.items),
     currentError: now.error,
     canImport,
     items: r.items,
@@ -147,11 +211,16 @@ export async function importRegister(csv: unknown, by: string | undefined, now =
 
 const resolver = new Resolver();
 
-resolver.define("registerStatus", async ({ context }): Promise<RegisterStatus> => {
-  await onlyAdminsFromAdminPage(context);
+/** What the register page shows on opening: where the register comes from, its numbers, its state and its imports. */
+export async function registerStatus(): Promise<RegisterStatus> {
   const source = plantSource();
   const now = await current();
-  const status: RegisterStatus = { source, count: now.error ? undefined : now.items.length, error: now.error };
+  const status: RegisterStatus = {
+    source,
+    count: now.error ? undefined : now.items.length,
+    error: now.error,
+    ...(now.error ? {} : { counts: registerCounts(now.items) }),
+  };
   if (source === "sql") {
     status.state = await registerState();
     try {
@@ -161,6 +230,11 @@ resolver.define("registerStatus", async ({ context }): Promise<RegisterStatus> =
     }
   }
   return status;
+}
+
+resolver.define("registerStatus", async ({ context }): Promise<RegisterStatus> => {
+  await onlyAdminsFromAdminPage(context);
+  return registerStatus();
 });
 
 resolver.define("registerCheck", async ({ payload, context }): Promise<RegisterCheck> => {
