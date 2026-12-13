@@ -6,6 +6,7 @@
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { loadPlant } from "../backend/core/plant.ts";
 import { plantMapOrNull } from "../backend/core/plantMap.ts";
+import { equipmentOptions } from "../backend/core/proposal.ts";
 import { checkRaw } from "../backend/core/run.ts";
 import { withApproved } from "../backend/core/together.ts";
 import { nextStep } from "../backend/core/verdict.ts";
@@ -35,7 +36,7 @@ function panelOf(key: string, raw: { assetTag: string }, approved: { id: string;
     },
   ];
   return {
-    equipment: [],
+    equipment: equipmentOptions(plant) as PanelData["equipment"],
     proposal: { assetTag: raw.assetTag, changeType: "permanent" },
     assessment: a as unknown as PanelData["assessment"],
     map: plantMapOrNull(a, plant) as PanelData["map"],

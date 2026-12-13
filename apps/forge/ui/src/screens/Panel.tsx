@@ -9,7 +9,7 @@ import { events, requestJira, view } from "@forge/bridge";
 import { useCallback, useEffect, useState } from "react";
 import { CHECK_NAMES } from "../../../src/frontend/gauge";
 import { approvalText, clockNotice, plainError } from "../../../src/frontend/look";
-import { editAction, isIncidentItem, savedNote } from "../../../src/frontend/next";
+import { editAction, isIncidentItem, neededFields, savedNote } from "../../../src/frontend/next";
 import { api } from "../data";
 import { Annunciator } from "../parts/Annunciator";
 import { Banner } from "../parts/Banner";
@@ -24,8 +24,10 @@ import { Stamp } from "../parts/Stamp";
 import { Workings } from "../parts/Workings";
 import type { PanelData } from "../types";
 import { useVerdictMotion } from "../useVerdictMotion";
+import { ChangeForm } from "./ChangeForm";
 import { EquipmentHistory } from "./EquipmentHistory";
 import { Arithmetic, InputRow, NumberHelp } from "./Maths";
+import { MocPackage } from "./MocPackage";
 import { Revisions } from "./Revisions";
 import "./panel.css";
 
@@ -185,7 +187,13 @@ export function Panel({ mode }: { mode: Mode }) {
   if (editing) {
     return (
       <main className={`screen panel panel-${mode}`}>
-        <ChangeFormSlot data={data} onSaved={onSaved} onCancel={() => setEditing(false)} />
+        <ChangeForm
+          equipment={equipment}
+          initial={data.proposal ?? {}}
+          needed={neededFields(data.assessment)}
+          onSaved={onSaved}
+          onCancel={() => setEditing(false)}
+        />
       </main>
     );
   }
@@ -347,22 +355,10 @@ export function Panel({ mode }: { mode: Mode }) {
           Re-check
         </Button>
       </div>
-      <MocPackageSlot data={data} onWritten={() => void load()} />
+      <MocPackage known={data.mocPackage} onWritten={() => void load()} />
 
       <Revisions rows={history} mode={mode} />
       <EquipmentHistory tag={data.proposal?.assetTag} collapsed={mode === "context"} />
     </main>
   );
-}
-
-/** Task 8 fills these in (ChangeForm, MocPackage). */
-function ChangeFormSlot({ onCancel }: { data: PanelData; onSaved: (d: PanelData) => void; onCancel: () => void }) {
-  return (
-    <Button kind="secondary" onClick={onCancel}>
-      Cancel
-    </Button>
-  );
-}
-function MocPackageSlot(_: { data: PanelData; onWritten: () => void }) {
-  return null;
 }

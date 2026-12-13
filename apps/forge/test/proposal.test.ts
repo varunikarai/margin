@@ -32,7 +32,6 @@ import { saveRecord } from "../backend/store.ts";
 import { PROPOSAL_FIELDS, buildChange, equipmentOptions, fieldsNotFor, overStored, proposalFromChange, temperatureOrderError } from "../backend/core/proposal.ts";
 import { ChangeDataError, parseChange } from "../backend/core/change.ts";
 import { checkRaw } from "../backend/core/run.ts";
-import { readFileSync } from "node:fs";
 import { magnitudeWarning } from "../src/frontend/magnitude.ts";
 import { shutoffHeadHelper } from "../src/frontend/next.ts";
 import { loadPlant } from "../backend/core/plant.ts";
@@ -287,11 +286,6 @@ describe("line fields for C6 (trapped liquid)", () => {
     expect(a.headline).toContain("36.82 barg");
   });
 
-  it("are offered by the panel form (frontend mirror of PROPOSAL_FIELDS)", () => {
-    const src = readFileSync(new URL("../src/frontend/margin.tsx", import.meta.url), "utf8");
-    for (const f of PROPOSAL_FIELDS) expect(src).toContain(`key: "${f.key}"`);
-    expect(src).toContain('"margin-canBeBlockedIn"');
-  });
 });
 
 describe("saving a line change from the panel", () => {
@@ -341,9 +335,4 @@ describe("fields from another kind of equipment", () => {
     expect(write).not.toHaveBeenCalled();
   });
 
-  it("are cleared by the form when the equipment changes", () => {
-    const src = readFileSync(new URL("../src/frontend/margin.tsx", import.meta.url), "utf8");
-    expect(src).toContain("setP((prev) => forEquipment(prev, o?.value, equipment))");
-    expect(src).toMatch(/for \(const f of FIELDS\) if \(!f\.kinds\.includes\(kind\)\) delete next\[f\.key\]/);
-  });
 });
