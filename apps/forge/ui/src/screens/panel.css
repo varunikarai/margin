@@ -40,6 +40,10 @@
 .sheet-stack > .btn {
   justify-self: start;
 }
+.path-line {
+  font-size: 13px;
+  color: var(--ink);
+}
 .sheet-main {
   font-weight: 600;
 }

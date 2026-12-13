@@ -288,11 +288,13 @@ export function Panel({ mode }: { mode: Mode }) {
             <PathDrawing
               map={data.map}
               governingTag={govTag}
-              value={gov && govTag ? `${gov.value.toFixed(2)} ${gov.unit}` : undefined}
+              value={gov && govTag && !stackUp ? `${gov.value.toFixed(2)} ${gov.unit}` : undefined}
               animate={animate}
               onNode={(t) => setNode(node === t ? null : t)}
             />
           ) : null}
+          {/* The drawing's own sentence: on a joint (B7) refusal it is the only place that says why a path of passing items is refused. */}
+          {data.map?.line ? <p className="path-line">{data.map.line}</p> : null}
           {picked ? (
             <div className="node-detail">
               <p className="node-detail-title num">{[picked.tag, picked.word, ...picked.lines].filter(Boolean).join(" · ")}</p>

@@ -33,7 +33,7 @@ export function DimensionStrip({ line, check, animate }: { line: LimitLine; chec
         <span className="dim-title">{g.title}</span>
       </figcaption>
       <p className="dim-margin">{g.margin}</p>
-      <svg viewBox={`0 0 ${W} 78`} role="img" aria-label={g.ariaLabel} className="dim-svg">
+      <svg viewBox={`0 0 ${W} 84`} role="img" aria-label={g.ariaLabel} className="dim-svg">
         <defs>
           <pattern id={hatchId} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <rect width="6" height="6" className="dim-hatch-ground" />
@@ -59,7 +59,7 @@ export function DimensionStrip({ line, check, animate }: { line: LimitLine; chec
         <text x={vx} y={66} className="dim-value" textAnchor={anchor(vx)}>
           {`${line.value.toFixed(2)} ${line.unit}`}
         </text>
-        <text x={lx} y={76} className="dim-limit" textAnchor={anchor(lx)}>
+        <text x={lx} y={80} className="dim-limit" textAnchor={anchor(lx)}>
           {`limit ${line.limit.toFixed(2)} ${line.unit}`}
         </text>
       </svg>
