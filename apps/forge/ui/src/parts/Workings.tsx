@@ -7,8 +7,11 @@ import "./verdict.css";
 const STEP = 0.14;
 
 export function Workings({ lines, refused, animate }: { lines: string[]; refused: boolean; animate: boolean }) {
-  // The line that decides: the last one, unless the engine marked lines after it as display only.
-  const decides = lines.map((l) => !l.includes("[display only")).lastIndexOf(true);
+  // The line that decides: the last one whose outcome ("→ …") is not a pass, leaving out lines the
+  // engine marks display only; with no such outcome, the last line that is not display only.
+  const counted = lines.map((l) => !l.includes("[display only"));
+  const refusing = lines.map((l, i) => counted[i] && /→ (?!OK\b|consistent\b)/.test(l)).lastIndexOf(true);
+  const decides = refusing >= 0 ? refusing : counted.lastIndexOf(true);
   const step = lines.length > 1 ? Math.min(STEP, 1.2 / lines.length) : 0;
   return (
     <ol className={animate ? "workings workings-animate" : "workings"}>

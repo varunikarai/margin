@@ -105,6 +105,19 @@ describe("Workings", () => {
     expect([...container.querySelectorAll("li")].map((li) => li.classList.contains("refused"))).toEqual([false, true, false]);
   });
 
+  it("marks the line with the refusing outcome when OK lines follow it", () => {
+    const red = (lines: string[]) => {
+      const { container } = render(<Workings lines={lines} refused animate={false} />);
+      const marks = [...container.querySelectorAll("li")].map((li) => li.classList.contains("refused"));
+      cleanup();
+      return marks;
+    };
+    // Two downstream items in register order: E-101 over, E-105 within.
+    expect(red(["p_max = 10.80 barg", "E-101 design pressure 10.00 barg: 10.80 barg ≥ limit → EXCEEDED", "E-105 design pressure 16.00 barg: 10.80 barg < limit → OK"])).toEqual([false, true, false]);
+    // The vendor head check decides; a within line follows.
+    expect(red(["vendor head: differs by 12% > 10% → vendor value unconfirmed", "E-101 design pressure 10.00 barg: 9.40 barg < limit → OK"])).toEqual([true, false]);
+  });
+
   it("marks nothing when not refused", () => {
     const { container } = render(<Workings lines={["a", "b"]} refused={false} animate={false} />);
     expect(container.querySelector(".refused")).toBeNull();
