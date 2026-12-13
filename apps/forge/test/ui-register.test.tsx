@@ -73,8 +73,10 @@ describe("the register page", () => {
     expect((screen.getByRole("button", { name: "Import" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("shows each value moved, with was, now and how far, and warns on a tenfold move", async () => {
-    const moved = "E-101.designPressure: 10 barg → 145 barg, about 14.5 times larger";
+  it("shows each value moved, with the engine's own words on a tenfold move", async () => {
+    // Found on dev: the engine compares absolute pressure ("about 13 times larger") while 145 / 10 on the
+    // gauge numbers reads 14.5. The flagged row says what the engine says.
+    const moved = "E-101.designPressure: 10 barg → 145 barg, about 13 times larger";
     const { container } = page(BUNDLED, {
       registerCheck: () => ({ ...CLEAN, suspect: [moved], valueDiff: [{ tag: "E-101", field: "designPressure", was: 10, now: 145, unit: "barg" }] }),
     });
@@ -82,17 +84,38 @@ describe("the register page", () => {
     paste("csv");
     await click("Check");
     const row = container.querySelector(".valuediff tbody tr")!;
-    expect([...row.querySelectorAll("td,th")].map((c) => c.textContent)).toEqual(["E-101", "designPressure", "10", "145", "barg", "×14.5"]);
+    expect([...row.querySelectorAll("td,th")].map((c) => c.textContent)).toEqual(["E-101", "designPressure", "10", "145", "barg", "about 13 times larger"]);
+    expect(row.classList.contains("moved-flag")).toBe(true);
+    expect(container.textContent).not.toContain("×14.5");
     expect(screen.getByText(/^1 value moved ten times or more: check the unit before importing/)).toBeTruthy();
     expect(screen.getByText(moved)).toBeTruthy();
+  });
+
+  it("shows a ratio only on a scale that starts at zero, in one unit", async () => {
+    const { container } = page(BUNDLED, {
+      registerCheck: () => ({
+        ...CLEAN,
+        diff: { added: [], removed: [], changed: ["P-101", "L-101", "E-101"], unchanged: 47 },
+        valueDiff: [
+          { tag: "P-101", field: "impellerDiameter", was: 240, now: 260, unit: "mm" },
+          { tag: "L-101", field: "maxTemperature", was: 40, now: 60, unit: "degC" },
+          { tag: "E-101", field: "designPressure", was: 10, now: 12, unit: "barg" },
+        ],
+      }),
+    });
+    await screen.findByText("Demo plant in use");
+    paste("csv");
+    await click("Check");
+    expect([...container.querySelectorAll(".valuediff tbody tr")].map((r) => r.lastElementChild!.textContent)).toEqual(["×1.08", "", ""]);
   });
 
   it("shows no ratio for an added value or a text value", async () => {
     const { container } = page(BUNDLED, {
       registerCheck: () => ({
         ...CLEAN,
+        diff: { added: [], removed: [], changed: ["L-101", "P-101"], unchanged: 48 },
         valueDiff: [
-          { tag: "L-101", field: "maxTemperature", was: null, now: 60, unit: "degC" },
+          { tag: "L-101", field: "compressibility", was: null, now: 4.6e-10, unit: "1/Pa" },
           { tag: "P-101", field: "service", was: "water", now: "glycol", unit: "-" },
         ],
       }),
@@ -102,6 +125,27 @@ describe("the register page", () => {
     await click("Check");
     for (const r of container.querySelectorAll(".valuediff tbody tr")) expect(r.lastElementChild!.textContent).toBe("");
     expect(container.querySelector(".valuediff tbody tr td:nth-child(3)")!.textContent).toBe("none");
+  });
+
+  it("leaves out the values of items wholly added or removed: the tag lists already name them", async () => {
+    // Found on dev: a one-item CSV listed 159 rows, 158 of them the values of the 49 removed items.
+    const { container } = page(BUNDLED, {
+      registerCheck: () => ({
+        ...CLEAN,
+        diff: { added: ["V-200"], removed: ["P-101"], changed: ["E-101"], unchanged: 48 },
+        valueDiff: [
+          { tag: "E-101", field: "reliefBasis.psvTag", was: "PSV-101", now: null, unit: "" },
+          { tag: "P-101", field: "impellerDiameter", was: 240, now: null, unit: "mm" },
+          { tag: "V-200", field: "designPressure", was: null, now: 8, unit: "barg" },
+        ],
+      }),
+    });
+    await screen.findByText("Demo plant in use");
+    paste("csv");
+    await click("Check");
+    const rows = [...container.querySelectorAll(".valuediff tbody tr")];
+    expect(rows.map((r) => r.firstElementChild!.textContent)).toEqual(["E-101"]);
+    expect(container.querySelector(".valuediff caption")!.textContent).toBe("Values that change on changed items (1)");
   });
 
   it("names out-of-range and dropped values in today's words, and the split-value hint under the problems", async () => {

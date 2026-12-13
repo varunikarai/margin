@@ -128,3 +128,10 @@
 .import-failed strong {
   color: var(--red);
 }
+.valuediff .moved-flag th {
+  border-left: 3px solid var(--amber);
+}
+.valuediff .moved-flag td:last-child {
+  color: var(--amber-ink);
+  font-weight: 600;
+}
