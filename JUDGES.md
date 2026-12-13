@@ -33,7 +33,7 @@ Work item keys depend on your site, so the items are named by summary.
 | P-101: replace impeller 240 mm → 260 mm | **BLOCK**, Approve refused | C2: 10.80 barg at shutoff ≥ E-101 design pressure 10.00 barg (estimate). C5: relief basis does not cover blocked outlet from P-101 |
 | P-102: replace impeller 240 mm → 260 mm | NEEDS_MOC, Approve allowed | C2: 10.80 barg < E-102 design pressure 16.00 barg |
 | P-101: replacement impeller from a new supplier (240 mm, same spec) | PASS, Approve allowed | C2: 9.42 barg < 10.00 barg; supplier change is administrative |
-| P-101: 260 mm impeller, vendor curve attached (shutoff head 100 m) | NEEDS_MOC, Approve allowed | C2: 9.84 barg < 10.00 barg, from the vendor curve |
+| P-101: 260 mm impeller, vendor curve attached (shutoff head 100 m) | NEEDS_MOC, Approve allowed | C2: 9.84 barg < 10.00 barg, from the vendor curve; within 10%, so the review confirms the head |
 | E-101: temporary hose bypass (approved until 2026-12-01) | **BLOCK**, Approve refused | C4: past its approved end (10 days overdue on 2026-12-11) |
 | P-101: replace impeller 240 mm → 245 mm | **NEEDS_DATA**, Approve refused | C2: 9.76 barg, below 10.00 barg but within 10% on an estimate, so a vendor curve is needed |
 | L-101: isolation valves added at both ends | **BLOCK**, Approve refused | C6: closed-in water reaches 36.82 barg ≥ line design pressure 10.00 barg |
@@ -107,7 +107,7 @@ Leave the date off to evaluate C4 against today.
 ```bash
 npm test
 ```
-About 5 s. Expected, among the lines: `Tests  403 passed (403)` (engine)
+About 5 s. Expected, among the lines: `Tests  410 passed (410)` (engine)
 and `Tests  977 passed (977)` (Forge app, which pins all eight verdicts in
 `apps/forge/test/demo.test.ts`).
 
@@ -116,5 +116,5 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install -r verification/requirements.txt
 pytest -q verification
 ```
-About 20 s. Expected: `369 passed`. An independent Python version of each
+About 20 s. Expected: `371 passed`. An independent Python version of each
 check, compared with the engine on shared vectors.

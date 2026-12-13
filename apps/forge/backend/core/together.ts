@@ -59,7 +59,9 @@ function lineOf(j: JointVerdict): { line: CheckLine; limits: LimitLine[]; headli
     notes:
       j.status === "PASS"
         ? []
-        : [`${names} ${j.contributing.length > 1 ? "are" : "is"} approved and not yet closed. Change this proposal so both hold, or take ${names} out of force first.`],
+        : j.status === "NEEDS_MOC"
+          ? [`${names} ${j.contributing.length > 1 ? "are" : "is"} approved and not yet closed. The MOC review must cover the combined state above.`, ...(decided?.result.notes ?? [])]
+          : [`${names} ${j.contributing.length > 1 ? "are" : "is"} approved and not yet closed. Change this proposal so both hold, or take ${names} out of force first.`],
     estimate: decided?.result.estimate ?? false,
     formulaVersion: j.formulaVersion,
     maths: decided ? mathsOf(decided.result) : { ...NO_MATHS, formula: "the pressure checks (C2, C3, C5, C6) on every approved change of this pressure path at once" },

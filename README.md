@@ -92,7 +92,8 @@ Three rules keep it honest:
   vendor curve is attached.
 - **Real data replaces the estimate.** With the vendor's shutoff head for the
   260 mm impeller (100 m), p_max = 1.5 + 850 × 9.81 × 100 / 10⁵ =
-  **9.84 barg**: below the limit, so it goes on to MOC review.
+  **9.84 barg**: below the limit but within 10% of it, so it goes to MOC
+  review, which must confirm that head.
 - **Missing data is never guessed.** No design pressure on record, an item not
   in the plant model, a value ten times off the record: NEEDS_DATA, with the
   missing value named.
@@ -339,7 +340,7 @@ The plant and the requests are made up for the demo, so this shows what the
 engine decides on a realistic mix, not a real-world rate. Every change and
 its verdict: [docs/MEASURED.md](docs/MEASURED.md).
 
-**Tests.** 403 engine, 977 Forge app and 369 independent Python verifier
+**Tests.** 410 engine, 977 Forge app and 371 independent Python verifier
 tests, plus the playground's 25 and the benchmark's 11. Every check has a
 second implementation in Python, written from the engineering basis; both run the
 shared vectors in [`test-vectors/`](test-vectors/), and a differential test

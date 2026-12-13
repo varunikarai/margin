@@ -1,6 +1,6 @@
 /**
  * B7: compounding. The joint evaluation of every open change on one pressure
- * path, so two changes that each pass alone cannot both be approved when
+ * path, so two changes that are each allowed alone cannot both be approved when
  * together they exceed a limit.
  *
  * It is a wrapper, not a new check: it builds the combined state (the plant as

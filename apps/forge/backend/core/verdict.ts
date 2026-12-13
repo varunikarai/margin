@@ -227,7 +227,9 @@ export function refusalLead(a: Assessment): string {
 /** The text Jira shows when it refuses the transition: the plain first line, a blank line, then the trace. */
 export function refusalMessage(a: Assessment): string {
   const lines = [refusalLead(a), "", `Margin: ${a.status}. ${a.headline}`];
-  for (const c of a.checks) {
+  // The checks that decided come first, so a long trace is never cut before the reason.
+  const decided = a.checks.filter((c) => c.status === a.status);
+  for (const c of [...decided, ...a.checks.filter((c) => c.status !== a.status)]) {
     if (c.status === "PASS") continue;
     lines.push(`${c.checkId} ${c.status}${c.estimate ? " (estimate)" : ""}:`);
     for (const step of c.arithmetic) lines.push(`  ${step}`);
@@ -279,6 +281,9 @@ export function nextStep(a: Assessment): string {
       const carried = a.limits.find((l) => l.carriedBy);
       if (carried) {
         return `Approval may proceed only as an MOC review that confirms ${carried.carriedBy}'s relief basis: this change goes past the ${carried.name} and relies on that valve. The result stays in the history.`;
+      }
+      if (ids.has("C2")) {
+        return "Approval may proceed only as an MOC review that confirms the pump's shutoff head: this change leaves the pressure close to a design pressure (see C2). The result stays in the history.";
       }
       return "Approval may proceed: this work item is the MOC review for a change that is not like for like. The result stays in the history.";
     }

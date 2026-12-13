@@ -11,7 +11,7 @@ its verifier before it is merged.
 | File | Check | Vectors |
 |---|---|---|
 | `c1-rik.json` | C1 replacement in kind | 13 |
-| `c2-shutoff.json` | C2 pump shutoff pressure | 14 |
+| `c2-shutoff.json` | C2 pump shutoff pressure | 16 |
 | `c3-setpoints.json` | C3 setpoint ordering | 14 |
 | `c4-clock.json` | C4 temporary-change clock | 13 |
 | `c5-relief.json` | C5 relief basis | 15 |

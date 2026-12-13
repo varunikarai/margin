@@ -33,7 +33,8 @@ describe("a change checked together with the approved ones", () => {
     expect(m.split("\n")[0]).toBe(
       "Refused by Margin: P-101's change passes alone, but together with MOC-4, already approved, it exceeds E-101 design pressure, 10.24 barg against 10.00 barg. Do not approve both.",
     );
-    expect(m).toContain("C2 on P-101: MOC-4 PASS, MOC-8 PASS alone, BLOCK together.");
+    expect(m).toContain("C2 on P-101: MOC-4 NEEDS_MOC, MOC-8 NEEDS_MOC alone, BLOCK together.");
+    expect(m.split("\n").find((l) => /^[A-Z]+\d? [A-Z_]+( \(estimate\))?:$/.test(l))).toBe("B7 BLOCK:"); // the reason leads, so it is never what a long message loses
     expect(nextStep(a)).toContain("with MOC-4 already approved it does not");
     expect(plantMap(a, plant)!.line).toContain("Together with MOC-4, already approved: 10.24 barg");
   });
@@ -45,10 +46,14 @@ describe("a change checked together with the approved ones", () => {
     }
   });
 
-  it("adds a passing line when both hold together", () => {
+  it("adds a review line when both hold together but close to the limit, with what the review must cover", () => {
     const { assessment: a } = run("MOC-8", demo("change-8"), [{ id: "MOC-3", change: demo("change-3") }]);
     expect(a).toMatchObject({ status: "NEEDS_MOC", allowed: true, together: ["MOC-3"] });
-    expect(a.checks.at(-1)).toMatchObject({ checkId: "B7", status: "PASS" });
+    expect(a.checks.at(-1)).toMatchObject({
+      checkId: "B7",
+      status: "NEEDS_MOC",
+      notes: ["MOC-3 is approved and not yet closed. The MOC review must cover the combined state above.", expect.stringContaining("within 10% of the design pressure of E-101")],
+    });
     expect(a.headline).toBe(checkRaw("MOC-8", demo("change-8"), plant, now).headline);
   });
 
@@ -94,8 +99,10 @@ describe("a change checked together with the approved ones", () => {
   });
 
   it("a passing line adds no limit, is no estimate, and says what ran", () => {
-    const own = checkRaw("MOC-8", demo("change-8"), plant, now);
-    const { assessment: a } = run("MOC-8", demo("change-8"), [{ id: "MOC-3", change: demo("change-3") }]);
+    const mild = { assetTag: "P-102", newSpec: { suctionPressureMax: { value: 1.6, unit: "barg" } } };
+    const own = checkRaw("MOC-9", mild, plant, now);
+    const { assessment: a } = run("MOC-9", mild, [{ id: "MOC-2", change: demo("change-2") }]);
+    expect(a.checks.at(-1)).toMatchObject({ checkId: "B7", status: "PASS" });
     expect(a.limits).toEqual(own.limits);
     expect(a.checks.at(-1)).toMatchObject({ estimate: false, notes: [], maths: { formula: expect.stringContaining("at once") } });
     expect(a.checks.at(-1)!.arithmetic).toEqual(expect.not.arrayContaining([expect.stringContaining("Combined state")]));

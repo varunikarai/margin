@@ -295,7 +295,7 @@ describe("C2 vendor shutoff head cross-check", () => {
   });
 
   it("a vendor head close to the estimate gives a firm verdict", () => {
-    const r = C2.run(vendor(245, 98), plantWithLimit(10), cfg);
+    const r = C2.run(vendor(245, 98), plantWithLimit(11), cfg);
     expect(r.status).toBe("PASS");
     expect(r.estimate).toBe(false);
     expect(r.arithmetic.join(" ")).toContain("within 25% → consistent");
@@ -321,6 +321,74 @@ describe("C2 refuses a suction pressure below absolute zero", () => {
     expect(() => C2.run(swap(260, vacuum), plantWithLimit(10), cfg)).toThrow(EngineInputError);
     expect(() => C2.run(swap(260, { suctionPressureMax: { value: -100, unit: "kPag", source: "USER" } }), plantWithLimit(10), cfg)).not.toThrow();
     expect(() => C2.run(swap(260, { suctionPressureMax: { value: -110, unit: "kPag", source: "USER" } }), plantWithLimit(10), cfg)).toThrow(/below absolute zero/);
+  });
+});
+
+describe("C2 firm pressure close to the limit (C2-1.4.0)", () => {
+  const vendor = (mm: number, h0: number) => swap(mm, { shutoffHead: { value: h0, unit: "m", source: "VENDOR" } });
+  const set = (newSpec: Change["newSpec"]): Change => ({ ...swap(240), newSpec });
+  const m = (value: number, unit: string) => ({ value, unit, source: "USER" as const });
+
+  it("goes to MOC review inside the band, and says what the review must confirm", () => {
+    const r = C2.run(vendor(245, 98), plantWithLimit(10), cfg);
+    expect(r).toMatchObject({ status: "NEEDS_MOC", estimate: false });
+    expect(r.limitHit).toBeUndefined();
+    expect(r.arithmetic).toContain("E-1 design pressure 10.0000 barg: 9.6717 barg is below the limit but within 10% → MOC REVIEW");
+    expect(r.notes).toEqual([
+      "This change leaves 9.6717 barg within 10% of the design pressure of E-1. The MOC review must confirm the shutoff head of 98.000 m, for example with the pump's shop test.",
+    ]);
+  });
+
+  it("the edge counts as inside, just under it passes, and the site band moves it", () => {
+    // Density 850, g 9.81: a head of (9 - 1.5) bar / (rho g) puts p_max at 9.00 of 10.00 barg.
+    const edge = 7.5e5 / (850 * 9.81);
+    expect(C2.run(vendor(240, edge * 1.000001), plantWithLimit(10), cfg).status).toBe("NEEDS_MOC");
+    expect(C2.run(vendor(240, edge * 0.999999), plantWithLimit(10), cfg).status).toBe("PASS");
+    expect(C2.run(vendor(245, 98), plantWithLimit(10), { ...cfg, estimateBand: 0.02 }).status).toBe("PASS");
+  });
+
+  it("a pump left as it is on record passes, in whatever unit the values are written", () => {
+    for (const spec of [
+      { impellerDiameter: m(240, "mm") },
+      { impellerDiameter: m(0.24, "m"), suctionPressureMax: m(150, "kPag"), densityMax: m(850, "kg/m3"), shutoffHead: m(95, "m") },
+    ]) {
+      const r = C2.run(set(spec), plantWithLimit(10), cfg);
+      expect(r.status, JSON.stringify(spec)).toBe("PASS");
+      expect(r.notes).toEqual([]);
+    }
+  });
+
+  it("each pump value that moves off the record counts, up or down", () => {
+    for (const spec of [
+      { suctionPressureMax: m(1.6, "barg") },
+      { suctionPressureMax: m(1.4, "barg") },
+      { densityMax: m(860, "kg/m3") },
+      { shutoffHead: m(96, "m") },
+      { impellerDiameter: m(241, "mm"), shutoffHead: m(95, "m") },
+    ]) {
+      expect(C2.run(set(spec), plantWithLimit(10), cfg).status, JSON.stringify(spec)).toBe("NEEDS_MOC");
+    }
+    // A new speed with none on record is not the pump on record, even at the same head.
+    expect(C2.run(set({ speed: m(2950, "rpm"), shutoffHead: m(95, "m") }), plantWithLimit(10), cfg).status).toBe("NEEDS_MOC");
+  });
+
+  it("never softens the stricter answers: an estimate, an unconfirmed head or a missing limit stays NEEDS_DATA", () => {
+    expect(C2.run(swap(245), plantWithLimit(10), cfg).status).toBe("NEEDS_DATA");
+    const doubtful = C2.run(vendor(270, 89.95), plantWithLimit(10), cfg); // 26% under the 120.2 m estimate, 9.0004 barg
+    expect(doubtful.status).toBe("NEEDS_DATA");
+    expect(doubtful.notes.join()).not.toContain("The MOC review must confirm");
+    const plant = plantWithLimit(10);
+    plant[0]!.downstream = ["E-1", "E-2"];
+    expect(C2.run(vendor(245, 98), plant, cfg).status).toBe("NEEDS_DATA");
+  });
+
+  it("a firm change that passes has P(exceed) = 0 when suction is not a vacuum, unless the pump is unchanged", () => {
+    fc.assert(
+      fc.property(fc.double({ min: 75, max: 115, noNaN: true }), fc.double({ min: 5, max: 20, noNaN: true }), (h0, limit) => {
+        const r = C2.run(vendor(245, h0), plantWithLimit(limit), cfg);
+        return r.status !== "PASS" || r.outputs["exceedProbability"]!.value === 0;
+      }),
+    );
   });
 });
 
@@ -391,9 +459,9 @@ describe("C2 P(exceed), display only (C2-1.2.0)", () => {
     const plant = plantWithLimit(10);
     delete plant[1]!.design["designPressure"];
     expect(C2.run(swap(260), plant, cfg).outputs["exceedProbability"]).toBeUndefined();
-    // Display only: a firm PASS with a real chance of exceeding stays a PASS (vendor 98 m at 245 mm: 29.9%).
-    const firm = C2.run(swap(245, { shutoffHead: { value: 98, unit: "m", source: "VENDOR" } }), plantWithLimit(10), cfg);
-    expect(firm.status).toBe("PASS");
-    expect(pOf(firm)).toBeGreaterThan(0.29);
+    // Display only: the pump as it is on record has a real chance of exceeding (13.5%) and stays a PASS.
+    const same = C2.run(swap(240), plantWithLimit(10), cfg);
+    expect(same.status).toBe("PASS");
+    expect(pOf(same)).toBeGreaterThan(0.13);
   });
 });

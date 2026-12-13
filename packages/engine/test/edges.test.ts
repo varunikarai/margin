@@ -168,8 +168,8 @@ describe("joint check details", () => {
   it("names what compounds, in order, and nothing when nothing does", () => {
     const r = joint(on("a", "P-1", { suctionPressureMax: m(1.8, "barg") }), on("b", "P-1", { densityMax: m(890, "kg/m3") }));
     expect(r.status).toBe("BLOCK");
-    expect(r.arithmetic.slice(-2)).toEqual(["C2 on P-1: a PASS, b PASS alone, BLOCK together.", "C5 on P-1: a PASS, b PASS alone, BLOCK together."]);
-    expect(r.runs[0]!.result.arithmetic.slice(0, 2)).toEqual(["Combined state of P-1: a + b.", "Alone: a PASS, b PASS. Together: BLOCK."]);
+    expect(r.arithmetic.slice(-2)).toEqual(["C2 on P-1: a NEEDS_MOC, b NEEDS_MOC alone, BLOCK together.", "C5 on P-1: a PASS, b PASS alone, BLOCK together."]);
+    expect(r.runs[0]!.result.arithmetic.slice(0, 2)).toEqual(["Combined state of P-1: a + b.", "Alone: a NEEDS_MOC, b NEEDS_MOC. Together: BLOCK."]);
     const none = joint(on("a", "P-1", { suctionPressureMax: m(1.5, "barg") }), on("b", "P-1", { densityMax: m(850, "kg/m3") }));
     expect(none.status).toBe("PASS");
     expect(none.arithmetic.join()).not.toContain("together.");
@@ -179,7 +179,7 @@ describe("joint check details", () => {
   it("a pump change and a derated exchanger compound, though each item carries one change", () => {
     const r = joint(on("a", "P-1", { suctionPressureMax: m(1.8, "barg") }), on("b", "E-1", { designPressure: m(9.5, "barg"), material: "SS316" }));
     expect(r.status).toBe("BLOCK");
-    expect(r.arithmetic).toContain("C2 on P-1: a PASS alone, BLOCK together.");
+    expect(r.arithmetic).toContain("C2 on P-1: a NEEDS_MOC alone, BLOCK together.");
     expect(r.runs.find((x) => x.result.checkId === "C2")!.result.arithmetic[0]).toBe("Combined state of P-1: a, with E-1.designPressure = 9.5 barg (b).");
   });
 

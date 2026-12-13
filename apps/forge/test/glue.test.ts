@@ -271,10 +271,10 @@ describe("check_change action / MCP tool", () => {
     expect(psi.unitCheck?.values[0]).toMatch(/^E-101\.designPressure: 10 barg → 145 barg, about 13 times larger$/);
   });
 
-  it("lists and refuses a suction typed in MPa, which takes C2 at 260 mm from BLOCK to PASS", async () => {
+  it("lists and refuses a suction typed in MPa, which takes C2 at 260 mm from BLOCK to a review", async () => {
     const out = (await checkChange({ assetTag: "P-101", impellerDiameterMm: 260, shutoffHeadM: 111.5, suctionPressureMaxBarg: 0.15 })) as Record<string, unknown>;
     expect(out).toMatchObject({ verdict: "NEEDS_DATA", allowedOnApproval: false });
-    expect((out["checks"] as { check: string; status: string }[]).find((c) => c.check === "C2")!.status).toBe("PASS");
+    expect((out["checks"] as { check: string; status: string }[]).find((c) => c.check === "C2")!.status).toBe("NEEDS_MOC");
     expect((out["unitCheck"] as { values: string[] }).values).toEqual(["P-101.suctionPressureMax: 1.5 barg → 0.15 barg, about 10 times smaller as gauge pressure"]);
   });
 

@@ -34,7 +34,7 @@ The approval gate refuses 16 of 40 (BLOCK and NEEDS_DATA); 6 rest on an estimate
 | Check | Ran on | BLOCK | NEEDS_DATA | NEEDS_MOC | PASS |
 |---|---|---|---|---|---|
 | C1 | 39 | 0 | 3 | 28 | 8 |
-| C2 | 15 | 3 | 2 | 0 | 10 |
+| C2 | 15 | 3 | 2 | 2 | 8 |
 | C3 | 11 | 3 | 0 | 0 | 8 |
 | C4 | 5 | 1 | 1 | 0 | 3 |
 | C5 | 15 | 2 | 1 | 0 | 12 |
@@ -60,8 +60,8 @@ The approval gate refuses 16 of 40 (BLOCK and NEEDS_DATA); 6 rest on an estimate
 | M-13 | P-501B variable-speed drive, 1475 → 1600 rpm | NEEDS_MOC | C1 NEEDS_MOC, C2 PASS, C5 PASS | P-501B: not a replacement in kind; MOC review required. C2 5.49 barg < E-501 design pressure 7.00 barg. |
 | M-14 | P-101 variable-speed drive, 2950 → 3100 rpm | BLOCK | C1 NEEDS_MOC, C2 BLOCK, C5 BLOCK | P-101: C2 10.25 barg ≥ E-101 design pressure 10.00 barg. |
 | M-15 | P-601 impeller 160 → 175 mm, no vendor curve yet | NEEDS_DATA | C1 NEEDS_MOC, C2 NEEDS_DATA, C5 PASS | P-601: cannot be confirmed with the data on record. C2 7.38 barg < V-601 design pressure 8.00 barg. |
-| M-16 | P-601 impeller 160 → 175 mm, vendor curve shutoff head 47 m | NEEDS_MOC | C1 NEEDS_MOC, C2 PASS, C5 PASS | P-601: not a replacement in kind; MOC review required. C2 7.25 barg < V-601 design pressure 8.00 barg. |
-| M-17 | P-201B heavier crude grade, density 900 → 950 kg/m3 | NEEDS_MOC | C1 NEEDS_MOC, C2 PASS, C5 PASS | P-201B: not a replacement in kind; MOC review required. C2 16.91 barg < E-202 design pressure 18.00 barg. |
+| M-16 | P-601 impeller 160 → 175 mm, vendor curve shutoff head 47 m | NEEDS_MOC | C1 NEEDS_MOC, C2 NEEDS_MOC, C5 PASS | P-601: not a replacement in kind; MOC review required. C2 7.25 barg < V-601 design pressure 8.00 barg. |
+| M-17 | P-201B heavier crude grade, density 900 → 950 kg/m3 | NEEDS_MOC | C1 NEEDS_MOC, C2 NEEDS_MOC, C5 PASS | P-201B: not a replacement in kind; MOC review required. C2 16.91 barg < E-202 design pressure 18.00 barg. |
 | M-18 | P-301A higher suction pressure, 5.4 → 6.0 barg | NEEDS_MOC | C1 NEEDS_MOC, C2 PASS, C5 PASS | P-301A: not a replacement in kind; MOC review required. C2 14.24 barg < E-302 design pressure 16.00 barg. |
 | M-19 | P-102 water flush service, density 850 → 1000 kg/m3 | NEEDS_MOC | C1 NEEDS_MOC, C2 PASS, C5 PASS | P-102: not a replacement in kind; MOC review required. C2 10.82 barg < E-102 design pressure 16.00 barg. |
 | M-20 | V-201 high alarm 11 → 12.5 barg | BLOCK | C1 NEEDS_MOC, C3 BLOCK | V-201: C3 protection layers out of order. |
@@ -97,7 +97,7 @@ From [benchmark/RESULTS.md](../benchmark/RESULTS.md): 42 cases (7 built from pub
 
 ## Red team
 
-`npm run redteam` on 2026-12-12 (C2-1.3.2, C5-1.2.0, with the input guard and the in-force ledger):
+`npm run redteam` on 2026-12-13 (C2-1.4.0, C5-1.2.0, with the input guard and the in-force ledger):
 
 **120 attacks across 8 categories, 0 got past.**
 

@@ -32,6 +32,10 @@ raises the pump's flow at the relieving pressure (a higher curve, suction
 pressure or density) and gives no new flow, the flow on record is only a lower bound, so
 relief cannot be shown to carry it: NEEDS_DATA, or BLOCK if even the record
 flow is above the valve's capacity.
+
+Close to the limit (C2-1.4.0): a firm p_max below the limit but inside the
+band is NEEDS_MOC, so the review confirms the shutoff head, unless every pump
+value the change gives equals the one on record.
 """
 
 from __future__ import annotations
@@ -42,7 +46,7 @@ from typing import Any
 import relief
 from quantities import P_ATM, from_si, si
 
-FORMULA_VERSION = "C2-1.3.2"
+FORMULA_VERSION = "C2-1.4.0"
 AT_LIMIT_REL = 1e-9  # within one part in 1e9 of the limit counts as at the limit
 VENDOR_HEAD_TOLERANCE = 0.25  # relative to the affinity estimate; exactly 25% is consistent
 SEVERITY = {"PASS": 0, "NEEDS_MOC": 1, "NEEDS_DATA": 2, "BLOCK": 3}
@@ -111,6 +115,19 @@ def _field(new_spec: dict, design: dict, name: str):
 def _positive(name: str, value: float | None) -> None:
     if value is not None and value <= 0:
         raise Rejected(f"{name} must be positive, got {value}")
+
+
+def changes_pump(new: dict, design: dict) -> bool:
+    """True if the change gives a pump value that differs from the record, or that the record lacks."""
+    for name in ("suctionPressureMax", "densityMax", "impellerDiameter", "speed", "shutoffHead"):
+        if name not in new:
+            continue
+        if design.get(name) is None:
+            return True
+        a, b = si(new[name]), si(design[name])
+        if abs(a - b) > 1e-9 * abs(b):
+            return True
+    return False
 
 
 def verify(vector: dict[str, Any]) -> C2Result:
@@ -218,7 +235,10 @@ def verify(vector: dict[str, Any]) -> C2Result:
                 found.add("NEEDS_DATA")  # listed for the case, but the new curve's flow is not given
             else:
                 found.add("BLOCK")
-        elif estimate and p_gauge >= item_gauge * (1 - band):
-            found.add("NEEDS_DATA")
+        elif p_gauge >= item_gauge * (1 - band):
+            if estimate:
+                found.add("NEEDS_DATA")
+            elif changes_pump(new, design):
+                found.add("NEEDS_MOC")
     status = max(found, key=SEVERITY.__getitem__)
     return C2Result(status, estimate, h0, p_barg, limit_barg, limit_tag, unconfirmed, p_exceed)

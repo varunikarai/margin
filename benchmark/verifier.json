@@ -52,7 +52,7 @@
     "CON-01": {
       "checks": {
         "C1": "NEEDS_MOC",
-        "C2": "PASS",
+        "C2": "NEEDS_MOC",
         "C5": "PASS"
       },
       "overall": "NEEDS_MOC"
@@ -60,7 +60,7 @@
     "CON-02": {
       "checks": {
         "C1": "NEEDS_MOC",
-        "C2": "PASS",
+        "C2": "NEEDS_MOC",
         "C5": "PASS"
       },
       "overall": "NEEDS_MOC"
@@ -293,7 +293,7 @@
     "CON-34": {
       "checks": {
         "C1": "NEEDS_MOC",
-        "C2": "PASS",
+        "C2": "NEEDS_MOC",
         "C5": "PASS"
       },
       "overall": "NEEDS_MOC"

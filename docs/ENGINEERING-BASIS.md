@@ -10,7 +10,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | Check | Status | Author | Verifier |
 |---|---|---|---|
 | [C1 Replacement in kind](#c1) | written, engine done (C1-1.1.0), vectors c1-001..013; verifier written, open G1 and G2 for the author ([verification](../verification/README.md)) | Aeshvarya | Varunika |
-| [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.3.2), vectors c2-001..015; verifier done and agrees; C2-1.3.2 relief rule awaits both sign-offs ([verification](../verification/README.md)) | Varunika | Aeshvarya |
+| [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.4.0), vectors c2-001..016; verifier done and agrees; the C2-1.3.2 relief rule and the C2-1.4.0 review band await both sign-offs ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | written, engine done (C3-1.3.0), vectors c3-001..014; verifier written and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C4 Temporary-change clock](#c4) | written, engine done (C4-1.2.0 on top of C4-1.1.0), vectors c4-001..013; verifier written and agrees ([verification](../verification/README.md)); C4-1.2.0 time zone rules await Varunika's sign-off | Aeshvarya | Varunika |
 | [C5 Relief basis](#c5) | written, engine done (C5-1.2.0) except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..015; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
@@ -43,9 +43,13 @@ checked; **partial** says what is left out):
 <a id="c2"></a>
 ## C2: Pump shutoff pressure vs downstream design pressure
 
-**Version:** C2-1.3.2 (relief rule awaiting both sign-offs)
+**Version:** C2-1.4.0 (relief rule and review band awaiting both sign-offs)
 
-**Changes:** C2-1.3.2 (2026-12-12): a higher suction pressure or a denser liquid
+**Changes:** C2-1.4.0 (2026-12-13): a firm p_max that a change leaves below the
+limit but inside the 10% band is NEEDS_MOC, so the review confirms the shutoff
+head ([below](#c2-close)). Before, it was PASS beside a P(exceed) of up to 50%.
+It refuses nothing new: only PASS becomes NEEDS_MOC, and Approve allows both.
+C2-1.3.2 (2026-12-12): a higher suction pressure or a denser liquid
 also makes the flow on record a lower bound, for the reason under
 [C5-1.2.0](#c5).
 C2-1.3.1 (2026-12-12): relief is credited only on a pump flow
@@ -181,13 +185,31 @@ that passes has P(exceed) = 0 (tested). It covers a tolerance up to 1/0.9 − 1
 own error, for which no number has been read.
 
 **On the demo plant** (E-101 at 10.0 barg): the 260 mm swap (estimate,
-10.80 barg, BLOCK) shows 92.9%; the 240 mm replacement (firm, 9.42 barg, PASS)
+10.80 barg, BLOCK) shows 92.9%; the 240 mm replacement (the pump on record, 9.42 barg, PASS)
 13.5%; the 245 mm swap (estimate, 9.76 barg, NEEDS_DATA) 35.2%; the 260 mm
-impeller with the vendor's 100 m (firm, 9.84 barg, PASS) **40.3%**; P-102
-against 16 barg 0%. A firm vendor value gets no band at all, so a firm PASS
-within 10% of the limit can carry a large P(exceed). Whether the band should
-also apply to a firm vendor value is a decision for the C2 author; C2-1.2.0
-does not change it.
+impeller with the vendor's 100 m (firm, 9.84 barg, NEEDS_MOC) **40.3%**; P-102
+against 16 barg 0%.
+
+<a id="c2-close"></a>
+### A firm pressure close to the limit (C2-1.4.0)
+A vendor's head is firm, not exact: the same ±10% tolerance applies to it. So
+a firm p_max below the limit but inside the band is **NEEDS_MOC**, and the
+result names the head the review must confirm. Three choices, each the C2
+author's (2026-12-13):
+- **Review, not refusal.** An estimate in the band is NEEDS_DATA because a
+  vendor curve can settle it. Here the curve is already in, so refusing would
+  ask for data the user has no better version of. Tried on 2026-12-13,
+  refusing also turned away 3 of the 17 safe benchmark changes (CON-01, 02 and
+  34), all registered in advance as NEEDS_MOC.
+- **A pump left as it is on record passes.** When every pump value the change
+  gives (impeller, speed, head, suction, density) equals the record, p_max is
+  what it was before the change, and a like-for-like replacement is not the
+  change that put it there. P(exceed) is still shown.
+- **Up or down.** A change that moves any of those values is reviewed even if
+  it lowers p_max: the new head is the one nobody has confirmed yet.
+
+It does not make the pressure safe. A reviewer can still approve a pump whose
+true head passes the limit; what changed is that the result asks the question.
 
 ### Verdict
 | Condition | Status |
@@ -196,6 +218,7 @@ does not change it.
 | p_max ≥ design pressure of a downstream item, relief carries it, and p_max is firm | **NEEDS_MOC**: the review must confirm the relief basis |
 | the same, but p_max is an estimate or rests on an unconfirmed vendor head | **NEEDS_DATA**: confirm the vendor curve |
 | p_max below, but the result is an estimate (see below) and p_max is within the site band (default 10% of the gauge limit, which covers a ±10% shutoff-head tolerance: [derivation](#c2-exceed)) | **NEEDS_DATA** |
+| p_max below and firm, inside the same band, and the change moves a pump value off the record ([rule](#c2-close)) | **NEEDS_MOC**: the review must confirm the shutoff head |
 | otherwise | **PASS** |
 | missing design data | **NEEDS_DATA** (never a guess) |
 | a downstream item has no design pressure on record, or is not in the plant model, and no known limit is exceeded | **NEEDS_DATA**: the item is never skipped |
@@ -281,6 +304,9 @@ of several limits decides; absent with no known limit; the verdict is the
 same with P replaced by a constant. Relief (C2-1.3.0): NEEDS_MOC,
 NEEDS_DATA on an estimate and BLOCK on an undersized valve (c2-012..014), and
 a differential on 3,000 random relief arrangements, half with a vendor head.
+Close to the limit (C2-1.4.0): c2-011 inside the band and c2-016 just under
+it; the edge counts as inside; the pump on record passes in any unit; every
+pump value that moves counts; a firm change that passes has P = 0.
 The vectors carry `exceedProbability`
 where it is above 0, and the differential compares it to 1e-9.
 
@@ -301,6 +327,7 @@ principles) and **Constant of the method** (a fixed value every surface uses).
 | API 610 shop-test tolerance on shutoff head | API 610 / ISO 13709, performance tolerance table | NOT READ (no number taken from it directly) |
 | P(exceed) error model: true H₀ uniform within ±10% of the H₀ used | the 10% from the row above; uniform because the source gives a bound, not a spread | Own choice (C2-1.2.0, 2026-12-11) |
 | Vendor H₀ more than 25% from the estimate is unconfirmed | No source supports 25%. The source above bounds a vendor curve to about 10% of test; 25% leaves at least 15 points for the affinity law's own error, for which no measured figure has been read | Own choice (C2 author, 2026-12-03) |
+| A firm p_max inside the band goes to review, unless the pump is as on record | the same ±10% tolerance applies to a vendor curve (the 5 to 10% row above); review rather than refusal, and the exemption, have no source | Own choice (C2 author, 2026-12-13) |
 | Estimate band of 10% of the gauge limit | covers a ±10% shutoff-head tolerance (the row above) when suction is at least 0 barg: [derivation](#c2-exceed) | Own derivation (site-configurable) |
 | An item past its design pressure whose relief valve carries this blocked outlet goes to review, not refusal | API Standard 521 names relief as protection against a blocked outlet (as in [C5's sources](#c5)) | Own choice (C2 author, 2026-12-12); API 521 NOT READ |
 | g = 9.81 m/s² | none | Constant of the method |
@@ -1040,7 +1067,7 @@ session with the engine (`packages/engine/src/joint.ts`) and the mirror
 
 ### Question
 Each check judges one change against the plant record. Two temporary changes
-on the same pump can each pass, and still exceed a limit together: one raises
+on the same pump can each be allowed, and still exceed a limit together: one raises
 the suction pressure, the other fits a larger impeller. Approved one at a
 time, nothing stops the second. B7 asks: with every open change on this
 pressure path in force at once, does any pressure check still pass?

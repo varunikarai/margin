@@ -73,12 +73,13 @@ describe("B7 shared test vectors", () => {
 describe("B7 joint evaluation", () => {
   const v1 = byId("j-001");
 
-  it("leaves each change's own verdict unchanged: C2 and C5 PASS for each alone, so each can be approved", () => {
+  it("leaves each change's own verdict unchanged: C2 sends each to review and C5 passes it, so each can be approved", () => {
     for (const c of v1.openChanges.concat(v1.change)) {
       const v = evaluate(c, v1.plant, v1.config);
       // C1 sends a changed spec to MOC review (NEEDS_MOC), which Approve allows.
       expect(v.status).toBe("NEEDS_MOC");
-      for (const id of ["C2", "C5"]) expect(v.results.find((r) => r.checkId === id)!.status).toBe("PASS");
+      expect(v.results.find((r) => r.checkId === "C2")!.status).toBe("NEEDS_MOC"); // within 10% of the limit (C2-1.4.0)
+      expect(v.results.find((r) => r.checkId === "C5")!.status).toBe("PASS");
     }
   });
 
@@ -87,10 +88,10 @@ describe("B7 joint evaluation", () => {
     const c2 = j.runs.find((r) => r.result.checkId === "C2")!;
     expect(c2.changeIds).toEqual(["MOC-201", "MOC-202"]);
     expect(c2.result.arithmetic[0]).toBe("Combined state of P-101: MOC-201 + MOC-202.");
-    expect(c2.result.arithmetic[1]).toBe("Alone: MOC-201 PASS, MOC-202 PASS. Together: BLOCK.");
+    expect(c2.result.arithmetic[1]).toBe("Alone: MOC-201 NEEDS_MOC, MOC-202 NEEDS_MOC. Together: BLOCK.");
     expect(c2.result.arithmetic.some((l) => l.includes("p_max = 1.9000 barg + 8.2551 bar = 10.1551 barg"))).toBe(true);
     expect(c2.result.limitHit?.name).toBe("E-101 design pressure");
-    expect(j.arithmetic).toContain("C2 on P-101: MOC-201 PASS, MOC-202 PASS alone, BLOCK together.");
+    expect(j.arithmetic).toContain("C2 on P-101: MOC-201 NEEDS_MOC, MOC-202 NEEDS_MOC alone, BLOCK together.");
     expect(j.arithmetic[0]).toContain("MOC-201 (temporary: suctionPressureMax 1.9 barg)");
   });
 
@@ -147,7 +148,7 @@ describe("B7 joint evaluation", () => {
       newSpec: { designPressure: { value: 9.5, unit: "barg", source: "USER" } },
     };
     const suction = v1.openChanges[0]!;
-    expect(evaluate(suction, plant, v1.config).results.find((r) => r.checkId === "C2")!.status).toBe("PASS");
+    expect(evaluate(suction, plant, v1.config).results.find((r) => r.checkId === "C2")!.status).toBe("NEEDS_MOC");
     const j = evaluateJoint(derate, [suction], plant, v1.config);
     const c2 = j.runs.find((r) => r.result.checkId === "C2")!;
     expect(c2.result.status).toBe("BLOCK");

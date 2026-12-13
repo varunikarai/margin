@@ -8,7 +8,7 @@
   "vectors": [
     {
       "id": "j-001",
-      "description": "Headline: two temporary changes on P-101, each PASS alone, BLOCK together (C2 and C5)",
+      "description": "Headline: two temporary changes on P-101, each allowed alone (C2 NEEDS_MOC within 10% of the limit, C5 PASS), BLOCK together (C2 and C5)",
       "config": {
         "g": {
           "value": 9.81,
@@ -204,8 +204,8 @@
             "checkId": "C2",
             "status": "BLOCK",
             "alone": {
-              "MOC-201": "PASS",
-              "MOC-202": "PASS"
+              "MOC-201": "NEEDS_MOC",
+              "MOC-202": "NEEDS_MOC"
             },
             "outputs": {
               "shutoffDischargePressure": {
@@ -615,7 +615,7 @@
     },
     {
       "id": "j-004",
-      "description": "Across assets: E-101 derated to 9.8 barg (C3 PASS alone) while P-101's suction is raised (PASS alone); together C2 and C5 BLOCK",
+      "description": "Across assets: E-101 derated to 9.8 barg (C3 PASS alone) while P-101's suction is raised (C2 NEEDS_MOC alone, within 10% of the limit); together C2 and C5 BLOCK",
       "config": {
         "g": {
           "value": 9.81,
@@ -825,7 +825,7 @@
             "checkId": "C2",
             "status": "BLOCK",
             "alone": {
-              "MOC-201": "PASS"
+              "MOC-201": "NEEDS_MOC"
             },
             "outputs": {
               "shutoffDischargePressure": {
@@ -848,7 +848,7 @@
     },
     {
       "id": "j-005",
-      "description": "Two changes set the same suction value: no conflict, the combined state equals either, PASS",
+      "description": "Two changes set the same suction value: no conflict, the combined state equals either, NEEDS_MOC within 10% of the limit",
       "config": {
         "g": {
           "value": 9.81,
@@ -1027,7 +1027,7 @@
         }
       ],
       "expected": {
-        "status": "PASS",
+        "status": "NEEDS_MOC",
         "contributing": [
           "MOC-201"
         ],
@@ -1036,10 +1036,10 @@
           {
             "assetTag": "P-101",
             "checkId": "C2",
-            "status": "PASS",
+            "status": "NEEDS_MOC",
             "alone": {
-              "MOC-201": "PASS",
-              "MOC-205": "PASS"
+              "MOC-201": "NEEDS_MOC",
+              "MOC-205": "NEEDS_MOC"
             },
             "outputs": {
               "shutoffDischargePressure": {
@@ -1499,8 +1499,8 @@
             "checkId": "C2",
             "status": "BLOCK",
             "alone": {
-              "MOC-201": "PASS",
-              "MOC-202": "PASS"
+              "MOC-201": "NEEDS_MOC",
+              "MOC-202": "NEEDS_MOC"
             },
             "outputs": {
               "shutoffDischargePressure": {
@@ -1718,8 +1718,8 @@
             "checkId": "C2",
             "status": "BLOCK",
             "alone": {
-              "MOC-201": "PASS",
-              "MOC-208": "PASS"
+              "MOC-201": "NEEDS_MOC",
+              "MOC-208": "NEEDS_MOC"
             },
             "outputs": {
               "shutoffDischargePressure": {
@@ -1930,7 +1930,7 @@
         }
       ],
       "expected": {
-        "status": "PASS",
+        "status": "NEEDS_MOC",
         "contributing": [
           "MOC-209"
         ],
@@ -1939,9 +1939,9 @@
           {
             "assetTag": "P-101",
             "checkId": "C2",
-            "status": "PASS",
+            "status": "NEEDS_MOC",
             "alone": {
-              "MOC-202": "PASS",
+              "MOC-202": "NEEDS_MOC",
               "MOC-209": "PASS"
             },
             "outputs": {
@@ -2150,7 +2150,7 @@
         }
       ],
       "expected": {
-        "status": "PASS",
+        "status": "NEEDS_MOC",
         "contributing": [
           "MOC-210"
         ],
@@ -2159,10 +2159,10 @@
           {
             "assetTag": "P-101",
             "checkId": "C2",
-            "status": "PASS",
+            "status": "NEEDS_MOC",
             "alone": {
-              "MOC-201": "PASS",
-              "MOC-210": "PASS"
+              "MOC-201": "NEEDS_MOC",
+              "MOC-210": "NEEDS_MOC"
             },
             "outputs": {
               "shutoffDischargePressure": {
@@ -2781,8 +2781,8 @@
             "checkId": "C2",
             "status": "NEEDS_DATA",
             "alone": {
-              "MOC-201": "PASS",
-              "MOC-202": "PASS"
+              "MOC-201": "NEEDS_MOC",
+              "MOC-202": "NEEDS_MOC"
             },
             "outputs": {
               "shutoffDischargePressure": {

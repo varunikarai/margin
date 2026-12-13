@@ -15,6 +15,10 @@
  * by more than VENDOR_HEAD_TOLERANCE, the vendor value is treated as unconfirmed
  * (a typo or the wrong curve) and the check cannot pass.
  *
+ * A firm p_max that the change leaves below the limit but within the estimate
+ * band goes to MOC review (C2-1.4.0): the review confirms the shutoff head. A
+ * change that leaves the pump as it is on record is not held to that.
+ *
  * Beside the verdict, C2 reports P(exceed): the chance that the true shutoff
  * pressure reaches the tightest downstream design pressure if the true H0 lies
  * anywhere within SHUTOFF_HEAD_TOLERANCE of the H0 used, all values equally
@@ -53,7 +57,7 @@ import {
 } from "../units.ts";
 
 export const C2_ID = "C2";
-export const C2_VERSION = "C2-1.3.2";
+export const C2_VERSION = "C2-1.4.0";
 /**
  * Largest relative difference allowed between a vendor shutoff head and the
  * affinity-law estimate from the reference impeller before C2 asks for the
@@ -95,6 +99,19 @@ export function exceedProbability(
 
 export const C2_FORMULA =
   "p_max = p_s,max + rho_max * g * H0;  H0_new = H0_ref * (D_new/D_ref)^2 * (N_new/N_ref)^2 when no vendor value";
+
+/** The pump values p_max is computed from. */
+const PUMP_FIELDS = ["impellerDiameter", "speed", "shutoffHead", "suctionPressureMax", "densityMax"] as const;
+
+/** True when every pump value the change sets is the one on record, so p_max is what it was. */
+function pumpUnchanged(change: Change, pump: Equipment): boolean {
+  return PUMP_FIELDS.filter((k) => k in change.newSpec).every((k) => {
+    const recorded = pump.design[k];
+    if (!recorded) return false;
+    const was = toQ(recorded).si;
+    return Math.abs(toQ(change.newSpec[k] as Measured).si - was) <= 1e-9 * Math.abs(was);
+  });
+}
 
 export interface ShutoffInputs {
   suctionMax: Quantity;
@@ -335,6 +352,7 @@ export const C2: Check = {
     const textInputs: Record<string, TextInput> = {};
     const carried: { tag: string; psv: string }[] = [];
     const reliefNotes: string[] = [];
+    const close: string[] = [];
     let worst: { status: Status; eq: Equipment; limit: Quantity } | undefined;
     let tightest: { eq: Equipment; limit: Quantity } | undefined;
     for (const eq of downstream) {
@@ -380,6 +398,14 @@ export const C2: Check = {
           status = "NEEDS_DATA";
           arithmetic.push(
             `${eq.tag} design pressure ${fmt(limit, "barg")}: ${fmt(pMax, "barg")} is below the limit but within ${(config.estimateBand * 100).toFixed(0)}% on an estimate → vendor curve required`,
+          );
+        } else if (pMax.si >= threshold && !pumpUnchanged(change, pump)) {
+          // C2-1.4.0: firm, but a shutoff head off by the tolerance behind the
+          // band could still reach the limit. A person confirms it.
+          status = "NEEDS_MOC";
+          close.push(eq.tag);
+          arithmetic.push(
+            `${eq.tag} design pressure ${fmt(limit, "barg")}: ${fmt(pMax, "barg")} is below the limit but within ${(config.estimateBand * 100).toFixed(0)}% → MOC REVIEW`,
           );
         } else {
           status = "PASS";
@@ -446,6 +472,11 @@ export const C2: Check = {
       );
     }
 
+    if (status === "NEEDS_MOC" && close.length > 0) {
+      notes.push(
+        `This change leaves ${fmt(pMax, "barg")} within ${(config.estimateBand * 100).toFixed(0)}% of the design pressure of ${close.join(", ")}. The MOC review must confirm the shutoff head of ${fmt(h0, "m", 3)}, for example with the pump's shop test.`,
+      );
+    }
     for (const c of carried) {
       notes.push(`${c.tag} relies on ${c.psv}, not on its design pressure, for a blocked outlet from ${pump.tag}. The MOC review must confirm that relief basis.`);
     }
