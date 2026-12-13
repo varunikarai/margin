@@ -64,6 +64,16 @@ describe("Panel: verdicts", () => {
     expect(joint.value.toFixed(2)).toBe("10.24");
   });
 
+  it("MOC-33: says in words why a path of passing items is refused, and puts no joint value on one item", async () => {
+    const d = MOC33();
+    answer(d);
+    const { container } = render(<Panel mode="panel" />);
+    await screen.findByText(d.assessment!.headline);
+    expect(container.querySelector(".path-line")!.textContent).toBe(d.map!.line);
+    expect(d.map!.line).toContain("Together with MOC-26");
+    expect(container.querySelector(".callout")).toBeNull();
+  });
+
   it("MOC-26: the stamp names the check that set the status (C1), not the governing limit's (C2)", async () => {
     const d = MOC26();
     expect(d.assessment!.status).toBe("NEEDS_MOC");

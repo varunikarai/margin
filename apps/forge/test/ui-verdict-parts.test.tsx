@@ -99,6 +99,12 @@ describe("Workings", () => {
     expect([...items].map((li) => li.classList.contains("refused"))).toEqual([false, false, true]);
   });
 
+  it("marks the last line that decides, not a display-only line after it", () => {
+    const lines = ["p_max = 10.7968 barg", "E-101 design pressure 10.0000 barg: 10.7968 barg ≥ limit → EXCEEDED", "P(exceed) = 92.9% [display only, verdict unchanged]"];
+    const { container } = render(<Workings lines={lines} refused animate={false} />);
+    expect([...container.querySelectorAll("li")].map((li) => li.classList.contains("refused"))).toEqual([false, true, false]);
+  });
+
   it("marks nothing when not refused", () => {
     const { container } = render(<Workings lines={["a", "b"]} refused={false} animate={false} />);
     expect(container.querySelector(".refused")).toBeNull();
