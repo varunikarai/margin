@@ -52,7 +52,7 @@ export const MOC33 = () => panelOf("MOC-33", demo("change-8"), [{ id: "MOC-26", 
 /** MOC-26: the 260 mm impeller on its vendor curve: within the C2 limit, NEEDS_MOC from C1 (not a replacement in kind). */
 export const MOC26 = () => panelOf("MOC-26", demo("change-4"));
 /** A temporary change past its end date: C4 BLOCK, with C2's limit within (the same-spec impeller of change-3). */
-export const EXPIRED = () => panelOf("MOC-41", { ...demo("change-3"), type: "temporary", expiry: "2026-11-01" });
+export const EXPIRED = () => panelOf("MOC-41", { ...demo("change-3"), type: "temporary", expiry: "2026-11-01" } as unknown as { assetTag: string });
 /** MOC-25: the same 240 mm impeller from a new supplier, PASS. */
 export const PASS = () => panelOf("MOC-25", demo("change-3"));
 /** An item not in the register: NEEDS_DATA with no map and no limits. */
