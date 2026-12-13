@@ -129,13 +129,15 @@ export function ChangeForm({
             const warning = magnitudeWarning(f.key, p[f.key], now);
             const help = (f.key === "shutoffHeadM" && now && shutoffHeadHelper(eq!.current)) || undefined;
             const hint = needed.includes(f.key) ? NEEDED_TEXT[f.key] : undefined;
-            const describedBy = [warning && `margin-${f.key}-warn`, (help || hint) && `margin-${f.key}-help`].filter(Boolean).join(" ") || undefined;
+            const describedBy = [`margin-${f.key}-now`, warning && `margin-${f.key}-warn`, (help || hint) && `margin-${f.key}-help`].filter(Boolean).join(" ");
             return (
               <tr key={f.key} className={needed.includes(f.key) ? "row-needed" : undefined}>
                 <th scope="row">
                   <label htmlFor={`margin-${f.key}`}>{name}</label>
                 </th>
-                <td className="num">{now ? changed ? <s>{now}</s> : now : <span className="muted">not recorded</span>}</td>
+                <td className="num" id={`margin-${f.key}-now`} data-label="Register">
+                  {now ? changed ? <s>{now}</s> : now : <span className="muted">not recorded</span>}
+                </td>
                 <td>
                   <input
                     id={`margin-${f.key}`}
@@ -189,7 +191,7 @@ export function ChangeForm({
       </div>
 
       {error ? (
-        <Banner tone="warning" title="Not saved">
+        <Banner tone="warning" title="Not saved" alert>
           <p>{error}</p>
           <p>Your entries are still here: correct them and save again.</p>
         </Banner>

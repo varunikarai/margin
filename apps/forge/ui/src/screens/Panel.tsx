@@ -8,6 +8,7 @@
 import { events, requestJira, view } from "@forge/bridge";
 import { useCallback, useEffect, useState } from "react";
 import { CHECK_NAMES } from "../../../src/frontend/gauge";
+import { groupRuns } from "../../../src/frontend/historyGroups";
 import { approvalText, clockNotice, plainError } from "../../../src/frontend/look";
 import { editAction, isIncidentItem, neededFields, savedNote } from "../../../src/frontend/next";
 import { api } from "../data";
@@ -235,7 +236,7 @@ export function Panel({ mode }: { mode: Mode }) {
   const edit = editAction(a);
   const limits = gov ? [gov, ...a.limits.filter((l) => !(l.checkId === gov.checkId && l.name === gov.name))] : a.limits;
   const picked = node ? data.map?.nodes.find((n) => n.tag === node) : undefined;
-  const workings = decided ? <Workings lines={decided.arithmetic} refused={!a.allowed} animate={animate} /> : null;
+  const workings = decided ? <Workings lines={decided.arithmetic} refused={!a.allowed && decided.status === a.status} animate={animate} /> : null;
 
   return (
     <main className={`screen panel panel-${mode}`}>
@@ -281,7 +282,7 @@ export function Panel({ mode }: { mode: Mode }) {
       {warnings}
       <NumberHelp limits={a.limits} initiallyOpen={false} />
 
-      <Sheet key={replays} title={data.map?.title ?? (decided ? (CHECK_NAMES[decided.checkId] ?? decided.checkId) : "Check")} mark={`REV ${history.length}`} grid>
+      <Sheet key={replays} title={data.map?.title ?? (decided ? (CHECK_NAMES[decided.checkId] ?? decided.checkId) : "Check")} mark={`REV ${groupRuns(history).length}`} grid>
         <div className="sheet-stack">
           {data.map ? (
             <PathDrawing

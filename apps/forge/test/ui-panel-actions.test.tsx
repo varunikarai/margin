@@ -38,6 +38,13 @@ describe("ChangeForm", () => {
     expect(screen.getByText(magnitudeWarning("impellerDiameterMm", "9,5", "240 mm")!)).toBeTruthy();
   });
 
+  it("labels each register value and ties it to its input, for narrow panels and screen readers", () => {
+    const { container } = render(<ChangeForm equipment={equipment} initial={{ assetTag: "P-101", changeType: "permanent" }} onSaved={() => undefined} />);
+    const cell = container.querySelector('[data-label="Register"]')!;
+    expect(cell.textContent).toBe("240 mm");
+    expect(screen.getByLabelText("Impeller diameter").getAttribute("aria-describedby")).toContain(cell.id);
+  });
+
   it("strikes the register's value through when a new one is typed", () => {
     const { container } = render(<ChangeForm equipment={equipment} initial={{ assetTag: "P-101", changeType: "permanent" }} onSaved={() => undefined} />);
     expect(container.querySelector("s")).toBeNull();
@@ -73,6 +80,7 @@ describe("ChangeForm", () => {
       fireEvent.click(screen.getByRole("button", { name: "Save and check" }));
     });
     expect(screen.getByText(/not a field of L-101/)).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("Not saved");
     expect((screen.getByLabelText("Impeller diameter") as HTMLInputElement).value).toBe("260");
   });
 });

@@ -2,7 +2,8 @@
 /** The Custom UI issue panel, read side: one render test per verdict, the error and empty states, and motion. */
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CLOCK, MOC23, MOC26, MOC33, NO_MAP, PASS } from "./ui-panel-fixtures";
+import { groupRuns } from "../src/frontend/historyGroups";
+import { CLOCK, EXPIRED, MOC23, MOC26, MOC33, NO_MAP, PASS } from "./ui-panel-fixtures";
 
 const bridge = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -71,6 +72,28 @@ describe("Panel: verdicts", () => {
     await screen.findByText(d.assessment!.headline);
     expect(container.querySelector(".stamp")!.textContent).toBe("MOC REVIEWREPLACEMENT IN KIND");
     expect(container.textContent).toContain("0.16 barg headroom");
+  });
+
+  it("a BLOCK from a check with no limit (C4) leaves the governing check's within line black", async () => {
+    const d = EXPIRED();
+    expect(d.assessment!.status).toBe("BLOCK");
+    answer(d);
+    const { container } = render(<Panel mode="panel" />);
+    await screen.findByText(d.assessment!.headline);
+    expect(container.querySelector(".sheet-workings .refused")).toBeNull();
+    expect(container.querySelector(".stamp")!.textContent).toContain("TEMPORARY-CHANGE CLOCK");
+  });
+
+  it("the sheet's revision mark and the table's newest entry carry the same number", async () => {
+    const d = MOC23();
+    const first = d.history![0]!;
+    d.history = [first, { ...first, id: "b" }, { ...first, id: "c", formulas: "C2-0.9.0" }];
+    answer(d);
+    const { container } = render(<Panel mode="panel" />);
+    await screen.findByText(d.assessment!.headline);
+    const n = groupRuns(d.history).length;
+    expect(container.querySelector(".sheet-mark")!.textContent).toBe(`REV ${n}`);
+    expect(container.querySelector(".revs > li .rev-no")!.textContent).toBe(String(n));
   });
 
   it("PASS: nothing lit, no stamp", async () => {

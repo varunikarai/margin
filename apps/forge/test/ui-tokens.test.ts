@@ -39,3 +39,7 @@ describe.each([
     expect(contrast(t["red"]!, t["red-wash"]!)).toBeGreaterThanOrEqual(4.5);
   });
 });
+
+it("dark mode tells the browser, so native dropdowns and date pickers are dark too", () => {
+  expect(block('[data-color-mode="dark"]')).toMatch(/color-scheme:\s*dark/);
+});

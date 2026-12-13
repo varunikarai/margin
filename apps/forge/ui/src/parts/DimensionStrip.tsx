@@ -48,7 +48,10 @@ export function DimensionStrip({ line, check, animate }: { line: LimitLine; chec
         <rect x={X0} y={34} width={SPAN} height={12} className="dim-track" />
         <rect x={X0} y={34} width={Math.min(vx, lx) - X0} height={12} className="dim-fill" />
         {over ? (
-          <rect x={lx} y={34} width={vx - lx} height={12} className={g.color === "danger" ? "dim-over hatch" : "dim-over"} fill={g.color === "danger" ? `url(#${hatchId})` : undefined} />
+          <rect x={lx} y={34} width={vx - lx} height={12} className={g.color === "danger" ? "dim-over hatch" : "dim-over"}
+            // A style, not the fill attribute: the stylesheet's amber .dim-over fill would beat an attribute.
+            style={g.color === "danger" ? { fill: `url(#${hatchId})` } : undefined}
+          />
         ) : null}
         {/* witness lines */}
         <line x1={vx} y1={10} x2={vx} y2={52} className="dim-witness dim-witness-value" />

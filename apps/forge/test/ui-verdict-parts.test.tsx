@@ -68,6 +68,8 @@ describe("DimensionStrip", () => {
     const { container } = render(<DimensionStrip line={line(10.8, 10)} animate={false} />);
     expect(container.textContent).toContain("over by 0.80 barg");
     expect(container.querySelector(".hatch")).not.toBeNull();
+    // The stylesheet's amber fill for .dim-over would beat an SVG fill attribute; the hatch is set as a style.
+    expect((container.querySelector(".hatch") as SVGElement).style.fill).toMatch(/^url\(/);
   });
 
   it("writes the margin as wrapping text, not SVG text that a narrow panel clips", () => {

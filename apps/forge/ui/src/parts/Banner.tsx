@@ -8,14 +8,17 @@ export function Banner({
   title,
   children,
   onRetry,
+  alert = false,
 }: {
   tone: "error" | "warning" | "info" | "success";
   title?: string;
   children?: ReactNode;
   onRetry?: () => void;
+  /** Announce it to a screen reader as it appears (errors always are). */
+  alert?: boolean;
 }) {
   return (
-    <div className={`banner banner-${tone}`} role={tone === "error" ? "alert" : undefined}>
+    <div className={`banner banner-${tone}`} role={tone === "error" || alert ? "alert" : undefined}>
       {title ? <p className="banner-title">{title}</p> : null}
       {children}
       {onRetry ? (
