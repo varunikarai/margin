@@ -340,7 +340,7 @@ The plant and the requests are made up for the demo, so this shows what the
 engine decides on a realistic mix, not a real-world rate. Every change and
 its verdict: [docs/MEASURED.md](docs/MEASURED.md).
 
-**Tests.** 410 engine, 977 Forge app and 371 independent Python verifier
+**Tests.** 410 engine, 978 Forge app and 371 independent Python verifier
 tests, plus the playground's 25 and the benchmark's 11. Every check has a
 second implementation in Python, written from the engineering basis; both run the
 shared vectors in [`test-vectors/`](test-vectors/), and a differential test
@@ -445,7 +445,7 @@ After `npm ci` at the root:
 | 40 requests: 16 refused (9 BLOCK, 7 NEEDS_DATA), 16 to MOC review, 8 pass | measured on invented data, not a real-world rate | `node --experimental-strip-types --no-warnings demo-plant/measure.ts --check` (fails if [docs/MEASURED.md](docs/MEASURED.md) or the sentence under "Measured" drifts) |
 | Benchmark: false approvals 16 / 14 / 1 of 17; Margin 1 false refusal of 17 safe (CON-10) | measured on 42 pre-registered cases, 35 constructed and 7 rebuilt from public reports with assumed values marked; not a real-world rate | `npm run benchmark -- --check` (fails if [benchmark/RESULTS.md](benchmark/RESULTS.md) or the sentence under "Measured" drifts) |
 | Red team: 120 attacks across 8 categories, 0 got past | measured on an in-memory site against the real validators and tools | `npm run redteam` (fails if the line in [docs/MEASURED.md](docs/MEASURED.md#red-team) drifts) |
-| Mutation testing: 1,329 of 1,389 planted bugs caught in the engine, 439 of 463 in the approval gate | measured | `npm run mutation` and `npm run mutation -- --gate` (about 20 and 10 minutes on 10 cores); what is left is listed in [docs/MEASURED.md](docs/MEASURED.md#mutation-testing) |
+| Mutation testing: 1,348 of 1,411 planted bugs caught in the engine, 443 of 467 in the approval gate | measured | `npm run mutation` and `npm run mutation -- --gate` (about 20 and 10 minutes on 10 cores); what is left is listed in [docs/MEASURED.md](docs/MEASURED.md#mutation-testing) |
 | Test counts | measured on 2026-12-12 | `npm test` prints the engine, Forge app, playground and benchmark counts; `pytest -q verification` the Python count. CI runs all of them on every PR |
 | 3,000 and 2,000 random cases per differential test | a parameter in the tests | `N_CASES` in `verification/test_*_differential.py` |
 | Newest 200 work items (plant explorer, daily clock) | a limit in the code | `MAX_ITEMS` in `apps/forge/backend/project.ts` |

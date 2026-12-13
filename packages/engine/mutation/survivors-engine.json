@@ -15,45 +15,38 @@
  },
  {
   "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 232,
+  "line": 112,
+  "what": "operator",
+  "from": "*",
+  "to": "/"
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 112,
+  "what": "number",
+  "from": "1e-9",
+  "to": "(1e-9 * 1.01)"
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 249,
   "what": "operator",
   "from": "||",
   "to": "&&"
  },
  {
   "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 232,
+  "line": 249,
   "what": "operator",
   "from": "||",
   "to": "&&"
  },
  {
   "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 232,
+  "line": 249,
   "what": "operator",
   "from": "||",
   "to": "&&"
- },
- {
-  "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 263,
-  "what": "operator",
-  "from": "&&",
-  "to": "||"
- },
- {
-  "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 265,
-  "what": "condition",
-  "from": "hAff.si > 0",
-  "to": "true"
- },
- {
-  "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 265,
-  "what": "operator",
-  "from": ">",
-  "to": ">="
  },
  {
   "file": "packages/engine/src/checks/c2-shutoff.ts",
@@ -64,28 +57,49 @@
  },
  {
   "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 328,
+  "line": 282,
+  "what": "condition",
+  "from": "hAff.si > 0",
+  "to": "true"
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 282,
+  "what": "operator",
+  "from": ">",
+  "to": ">="
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 297,
   "what": "operator",
   "from": "&&",
   "to": "||"
  },
  {
   "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 359,
+  "line": 345,
+  "what": "operator",
+  "from": "&&",
+  "to": "||"
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 377,
   "what": "condition",
   "from": "relief.note",
   "to": "true"
  },
  {
   "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 374,
+  "line": 392,
   "what": "condition",
   "from": "relief.note",
   "to": "false"
  },
  {
   "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 398,
+  "line": 424,
   "what": "number",
   "from": "100",
   "to": "(100 * 1.01)"
@@ -229,6 +243,13 @@
   "what": "boolean",
   "from": "false",
   "to": "true"
+ },
+ {
+  "file": "packages/engine/src/index.ts",
+  "line": 58,
+  "what": "operator",
+  "from": ">",
+  "to": ">="
  },
  {
   "file": "packages/engine/src/joint.ts",

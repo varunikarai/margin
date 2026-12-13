@@ -39,6 +39,13 @@ describe("a change checked together with the approved ones", () => {
     expect(plantMap(a, plant)!.line).toContain("Together with MOC-4, already approved: 10.24 barg");
   });
 
+  it("a refusal lists the checks that decided, then the others, each once and never one that passed", () => {
+    const a = checkRaw("MOC-6", demo("change-6"), plant, now);
+    const short = { ...a, checks: a.checks.map((c) => ({ ...c, arithmetic: [`${c.checkId} line`] })) };
+    expect(short.checks.map((c) => `${c.checkId} ${c.status}`)).toEqual(["C1 NEEDS_MOC", "C2 NEEDS_DATA", "C5 PASS"]);
+    expect(refusalMessage(short).split("\n").slice(3, -1)).toEqual(["C2 NEEDS_DATA (estimate):", "  C2 line", "C1 NEEDS_MOC:", "  C1 line"]);
+  });
+
   it("leaves the verdict as it is when nothing is approved, or only off the path, or the item itself", () => {
     const own = checkRaw("MOC-8", demo("change-8"), plant, now);
     for (const approved of [[], [{ id: "MOC-2", change: demo("change-2") }], [{ id: "MOC-8", change: demo("change-4") }], [{ id: "MOC-9", change: undefined }]]) {
@@ -103,6 +110,7 @@ describe("a change checked together with the approved ones", () => {
     const own = checkRaw("MOC-9", mild, plant, now);
     const { assessment: a } = run("MOC-9", mild, [{ id: "MOC-2", change: demo("change-2") }]);
     expect(a.checks.at(-1)).toMatchObject({ checkId: "B7", status: "PASS" });
+    expect(a).toMatchObject({ status: "NEEDS_MOC", headline: own.headline }); // a passing joint check never relaxes the change's own verdict
     expect(a.limits).toEqual(own.limits);
     expect(a.checks.at(-1)).toMatchObject({ estimate: false, notes: [], maths: { formula: expect.stringContaining("at once") } });
     expect(a.checks.at(-1)!.arithmetic).toEqual(expect.not.arrayContaining([expect.stringContaining("Combined state")]));

@@ -141,15 +141,15 @@ The suite (`apps/forge/redteam/`) runs each attack against the real approval val
 
 ## Mutation testing
 
-Run on 2026-12-12. `npm run mutation` plants one small bug at a time in a copy of the code (a `>` turned into `>=`, a condition forced true, a BLOCK turned into a PASS, a number moved by 1%) and runs the tests. A bug no test notices is a gap in the tests.
+Run on 2026-12-13. `npm run mutation` plants one small bug at a time in a copy of the code (a `>` turned into `>=`, a condition forced true, a BLOCK turned into a PASS, a number moved by 1%) and runs the tests. A bug no test notices is a gap in the tests.
 
 | Code | Bugs planted | Caught before | Caught now | Left |
 |---|---|---|---|---|
-| Engine, its own tests | 1,389 | 945 | 1,302 | 87 |
-| Engine, with the differentials against the Python verifiers | 1,389 | 1,011 | 1,329 | 60 |
-| Approval gate (`npm run mutation -- --gate`): the Approve and Close validators, the in-force ledger and what they call | 463 | 292 of 360 | 439 | 24 |
+| Engine, its own tests | 1,411 | 945 of 1,341 | 1,322 | 89 |
+| Engine, with the differentials against the Python verifiers | 1,411 | 1,011 of 1,341 | 1,348 | 63 |
+| Approval gate (`npm run mutation -- --gate`): the Approve and Close validators, the in-force ledger and what they call | 467 | 292 of 360 | 443 | 24 |
 
-"Before" is the same day, before the tests this run asked for: 1,341 planted bugs in the engine then, and 360 in the approval gate, which did not have the ledger yet.
+"Before" is 2026-12-12, before the tests these runs asked for: 1,341 planted bugs in the engine then, and 360 in the approval gate, which did not have the ledger yet. The last gate run caught 440; three more are caught by tests it led to, each checked by planting that one bug again.
 
 **What it found in the code, now fixed:**
 - Two setpoints proposed on two items of one pressure path were each checked alone, never together. The Python mirror had the same gap, so comparing the two could not show it. The app does not store setpoints in that form, so no approval was affected.
