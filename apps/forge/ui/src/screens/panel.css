@@ -37,6 +37,9 @@
   display: grid;
   gap: 12px;
 }
+.sheet-stack > .btn {
+  justify-self: start;
+}
 .sheet-main {
   font-weight: 600;
 }

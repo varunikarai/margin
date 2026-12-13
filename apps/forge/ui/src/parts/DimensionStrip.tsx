@@ -13,6 +13,8 @@ import "./verdict.css";
 const W = 364;
 const X0 = 10;
 const SPAN = W - 2 * X0;
+/** A label at the edge of the scale hangs inward, so a narrow panel never clips it. */
+const anchor = (x: number) => (x > W - 70 ? "end" : x < 70 ? "start" : "middle");
 const at = (share: number) => X0 + Math.min(Math.max(share, 0), 1) * SPAN;
 
 export function DimensionStrip({ line, check, animate }: { line: LimitLine; check?: GaugeCheck; animate: boolean }) {
@@ -51,10 +53,10 @@ export function DimensionStrip({ line, check, animate }: { line: LimitLine; chec
         {/* witness lines */}
         <line x1={vx} y1={10} x2={vx} y2={52} className="dim-witness dim-witness-value" />
         <line x1={lx} y1={10} x2={lx} y2={56} className="dim-witness dim-witness-limit" />
-        <text x={Math.min(Math.max(vx, 40), W - 40)} y={66} className="dim-value">
+        <text x={vx} y={66} className="dim-value" textAnchor={anchor(vx)}>
           {`${line.value.toFixed(2)} ${line.unit}`}
         </text>
-        <text x={Math.min(Math.max(lx, 40), W - 40)} y={76} className="dim-limit">
+        <text x={lx} y={76} className="dim-limit" textAnchor={anchor(lx)}>
           {`limit ${line.limit.toFixed(2)} ${line.unit}`}
         </text>
       </svg>

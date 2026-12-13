@@ -149,6 +149,23 @@ describe("Panel: failures and empty states", () => {
   });
 });
 
+describe("Panel: motion", () => {
+  it("draws a verdict already seen at once, and Re-check replays it", async () => {
+    const d = MOC23();
+    const key = `${d.history![0]!.changeHash}:${d.assessment!.status}`;
+    sessionStorage.setItem("margin.motion.seen", JSON.stringify([key]));
+    answer(d, { recheck: () => Promise.resolve(MOC23()) });
+    const { container } = render(<Panel mode="panel" />);
+    await screen.findByText(d.assessment!.headline);
+    expect(container.querySelector(".stamp-in")).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Re-check" }));
+    });
+    await waitFor(() => expect(container.querySelector(".stamp-in")).not.toBeNull());
+    expect(container.querySelector(".dim-animate")).not.toBeNull();
+  });
+});
+
 describe("useVerdictMotion", () => {
   it("plays once per verdict key", () => {
     const first = renderHook(() => useVerdictMotion("hash-1:BLOCK"));
