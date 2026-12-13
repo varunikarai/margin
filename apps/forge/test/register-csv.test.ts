@@ -299,11 +299,9 @@ describe("unitSuspects: values an import would move ten times or more", () => {
     expect(unitSuspects(plant(), tenfold as never).length).toBeLessThanOrEqual(MAX_SUSPECTS);
   });
 
-  it("is shown in the admin page's check result before import", () => {
+  it("is returned in the admin page's check result before import (the page: ui-register.test.tsx)", () => {
     const back = readFileSync(new URL("../backend/register.ts", import.meta.url), "utf8");
     expect(back).toContain("suspect: now.error ? [] : unitSuspects(now.items, r.items)");
-    const front = readFileSync(new URL("../src/frontend/register.tsx", import.meta.url), "utf8");
-    expect(front).toContain("check the unit before importing");
   });
 });
 
@@ -340,11 +338,9 @@ describe("liquidRangeSuspects: liquid properties outside the usual range, with n
     expect(unitSuspects(plant(), slip)).toEqual(["L-101.compressibility: 4.48e-10 1/Pa → 0.00000309 1/Pa, about 6897 times larger"]);
   });
 
-  it("is shown in the admin page's check result before import", () => {
+  it("is returned in the admin page's check result before import (the page: ui-register.test.tsx)", () => {
     const back = readFileSync(new URL("../backend/register.ts", import.meta.url), "utf8");
     expect(back).toContain("outOfRange: liquidRangeSuspects(now.error ? [] : now.items, r.items)");
-    const front = readFileSync(new URL("../src/frontend/register.tsx", import.meta.url), "utf8");
-    expect(front).toContain("outside the usual range for a liquid: check the unit before importing");
   });
 });
 
@@ -376,10 +372,8 @@ describe("droppedValues: what an import would leave out of an item it keeps", ()
     expect(droppedValues(plant(), noRange)).toEqual([]);
   });
 
-  it("is shown in the admin page's check result before import", () => {
+  it("is returned in the admin page's check result before import (the page: ui-register.test.tsx)", () => {
     const back = readFileSync(new URL("../backend/register.ts", import.meta.url), "utf8");
     expect(back).toContain("dropped: now.error ? [] : droppedValues(now.items, r.items)");
-    const front = readFileSync(new URL("../src/frontend/register.tsx", import.meta.url), "utf8");
-    expect(front).toContain("check nothing was left out");
   });
 });

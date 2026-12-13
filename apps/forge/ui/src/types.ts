@@ -197,7 +197,7 @@ export interface ExplorerPage {
   clock: { at: string; checked: number; overdue: number } | null;
 }
 
-// ---- Register admin page (register.tsx) ----
+// ---- Register admin page (backend/register.ts) ----
 
 export interface RegisterError {
   line: number;
@@ -234,6 +234,14 @@ export interface RegisterStatus {
   error?: string;
   imports?: ImportRecord[];
   importsError?: string;
+  counts?: { items: number; values: number; byKind: Record<string, number> };
+}
+export interface ValueChange {
+  tag: string;
+  field: string;
+  was: number | string | null;
+  now: number | string | null;
+  unit: string;
 }
 export interface RegisterCheck {
   errors: RegisterError[];
@@ -242,6 +250,7 @@ export interface RegisterCheck {
   suspect?: string[];
   outOfRange?: string[];
   dropped?: string[];
+  valueDiff?: ValueChange[];
   currentError?: string;
   canImport: boolean;
 }
@@ -255,7 +264,7 @@ export interface RegisterExport {
   error?: string;
 }
 
-// ---- Sample data controls (sample.tsx) ----
+// ---- Sample data controls (backend/sample.ts) ----
 
 export interface SampleItem {
   slot: string;
