@@ -41,6 +41,12 @@ describe("the register page's numbers", () => {
     expect((await checkRegister(writeRegister(loadPlant()))).valueDiff).toEqual([]);
   });
 
+  // Review of PR 215: with only the new unit, 2200 MPa → 2.2 GPa read "Was 2200, Now 2.2, GPa".
+  it("names the unit it was in when an import restates a value in another unit", async () => {
+    const text = writeRegister(loadPlant()).replace("E-101,exchanger,Exchanger E-101,designPressure,10,barg,", "E-101,exchanger,Exchanger E-101,designPressure,1000,kPag,");
+    expect((await checkRegister(text)).valueDiff).toEqual([{ tag: "E-101", field: "designPressure", was: 10, now: 1000, unit: "kPag", wasUnit: "barg" }]);
+  });
+
   it("lists a value added or removed with null on the missing side, sorted by tag then field", async () => {
     const lines = writeRegister(loadPlant()).split("\n");
     const e101 = lines.findIndex((l) => l.startsWith("E-101,exchanger,Exchanger E-101,designPressure,10,"));

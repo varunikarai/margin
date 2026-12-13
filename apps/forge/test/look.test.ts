@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { parseChange } from "../backend/core/change.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { loadPlant } from "../backend/core/plant.ts";
@@ -115,54 +115,27 @@ describe("source lozenges in show the maths", () => {
 });
 
 describe("every surface uses the shared language", () => {
-  const dir = new URL("../src/frontend/", import.meta.url);
-  // The UI Kit views still in use. A view moved to Custom UI (ui/src/screens) drops out of these
-  // lists; its render tests (test/ui-*.test.tsx) cover the loading line, the failure box and plainError.
-  const views = ["register.tsx", "parts.tsx"];
-  const source = (f: string) => readFileSync(new URL(f, dir), "utf8");
+  // Every screen is Custom UI now (ui/src). Its render tests (test/ui-*.test.tsx) cover the loading
+  // line, the failure box and the labelled fields; these two rules hold over the source of every view.
+  const views = ["screens", "parts"].flatMap((d) => {
+    const dir = new URL(`../ui/src/${d}/`, import.meta.url);
+    return readdirSync(dir)
+      .filter((f) => f.endsWith(".tsx") || f.endsWith(".ts"))
+      .map((f) => ({ f: `${d}/${f}`, src: readFileSync(new URL(f, dir), "utf8") }));
+  });
+
+  it("finds the views", () => {
+    expect(views.map((v) => v.f)).toEqual(expect.arrayContaining(["screens/Panel.tsx", "screens/Register.tsx", "screens/Explorer.tsx"]));
+  });
 
   it("no view keeps its own status colour map", () => {
-    for (const f of views) expect(source(f), f).not.toMatch(/NEEDS_DATA:\s*"moved"/);
+    for (const { f, src } of views) expect(src, f).not.toMatch(/NEEDS_DATA:\s*"moved"/);
   });
 
   it("no view shows a raw error: every caught error goes through plainError", () => {
-    for (const f of views) {
-      expect(source(f), f).not.toMatch(/String\((e|err)\)/);
-      expect(source(f), f).not.toMatch(/err(or)? instanceof Error \? err(or)?\.message/);
-    }
-  });
-
-  it("every view has a loading line and a failure box", () => {
-    for (const f of ["register.tsx"]) {
-      expect(source(f), f).toMatch(/<Loading /);
-      expect(source(f), f).toMatch(/<Failure/);
-    }
-  });
-});
-
-describe("text fields keep every keystroke", () => {
-  const dir = new URL("../src/frontend/", import.meta.url);
-  // A controlled UI Kit text field (value={...}) sends each keystroke over the bridge and back;
-  // typing faster than the round trip drops characters. Found by hand on the register page:
-  // a typed four-line CSV arrived as ",".
-  it("no view binds a Textfield or TextArea value to state", () => {
-    for (const f of ["register.tsx"]) {
-      const src = readFileSync(new URL(f, dir), "utf8");
-      for (const tag of src.match(/<(Textfield|TextArea)\b[^>]*>/g) ?? []) {
-        expect(tag, f).not.toMatch(/\svalue=\{/);
-      }
-    }
-  });
-  // A placeholder is not a label: a screen reader announces an unnamed field. Found on the register page.
-  it("every Textfield and TextArea has a Label pointing at it", () => {
-    for (const f of ["register.tsx"]) {
-      const src = readFileSync(new URL(f, dir), "utf8");
-      for (const tag of src.match(/<(Textfield|TextArea)\b[^>]*>/g) ?? []) {
-        const id = /\sid=(\{`([^`]+)`\}|"([^"]+)")/.exec(tag);
-        expect(id, `${f}: ${tag.slice(0, 60)}`).not.toBeNull();
-        const want = id![2] ?? id![3]!;
-        expect(src, `${f}: no Label for ${want}`).toContain(id![2] ? `labelFor={\`${want}\`}` : `labelFor="${want}"`);
-      }
+    for (const { f, src } of views) {
+      expect(src, f).not.toMatch(/String\((e|err)\)/);
+      expect(src, f).not.toMatch(/err(or)? instanceof Error \? err(or)?\.message/);
     }
   });
 });

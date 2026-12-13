@@ -1,0 +1,133 @@
+/* The register admin page (full width in Jira's admin area). */
+.register {
+  display: grid;
+  gap: 16px;
+  max-width: 960px;
+  overflow-wrap: anywhere;
+}
+.register p {
+  margin: 0;
+}
+.muted {
+  color: var(--muted);
+  font-size: 13px;
+}
+.reg-section {
+  display: grid;
+  gap: 8px;
+  justify-items: stretch;
+}
+.section-title {
+  margin: 4px 0 0;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--ink);
+  color: var(--ink);
+}
+.inuse {
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  border-left: 3px solid var(--ink);
+  background: var(--sheet);
+}
+.inuse-importing {
+  border-left-color: var(--amber);
+}
+.inuse-title {
+  font-weight: 600;
+}
+.inuse-counts {
+  font-size: 13px;
+}
+.register textarea {
+  width: 100%;
+  min-height: 160px;
+  padding: 8px;
+  font: 400 12.5px/1.5 var(--font-mono);
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1px solid var(--hair);
+  border-radius: 2px;
+  resize: vertical;
+}
+.reg-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-start;
+}
+.reg-actions .btn,
+.reg-section > .btn {
+  justify-self: start;
+}
+.exported {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  padding: 8px;
+  font-size: 12px;
+  background: var(--surface);
+  border: 1px solid var(--hair);
+  white-space: pre;
+  overflow-wrap: normal;
+}
+.banner-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 2px;
+  font-size: 13px;
+}
+.reads {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--hair);
+  background: var(--sheet);
+}
+.reads-title {
+  font-weight: 600;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+.valuediff,
+.imports {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.valuediff caption {
+  text-align: left;
+  padding-bottom: 4px;
+}
+.valuediff th,
+.valuediff td,
+.imports th,
+.imports td {
+  padding: 5px 8px;
+  border-bottom: 1px solid var(--hair);
+  text-align: left;
+  vertical-align: top;
+}
+.valuediff thead th,
+.imports thead th {
+  border-bottom: 1px solid var(--ink);
+}
+.valuediff tbody th {
+  font-weight: 600;
+}
+.import-failed td:first-child {
+  border-left: 3px solid var(--red);
+}
+.import-failed strong {
+  color: var(--red);
+}
+.valuediff .moved-flag th {
+  border-left: 3px solid var(--amber);
+}
+.valuediff .moved-flag td:last-child {
+  color: var(--amber-ink);
+  font-weight: 600;
+}
