@@ -317,7 +317,7 @@ export function Panel({ mode }: { mode: Mode }) {
             <div className="sheet-workings">{!stackUp && (mode === "panel" || showMaths) ? workings : null}</div>
             {decided ? <Stamp status={a.status} checkId={decided.checkId} animate={animate} /> : null}
           </div>
-          <Button kind="text" onClick={() => setShowMaths(!showMaths)} aria-expanded={showMaths}>
+          <Button kind="secondary" onClick={() => setShowMaths(!showMaths)} aria-expanded={showMaths}>
             {showMaths ? "Hide the maths" : "Show the maths"}
           </Button>
           {showMaths ? <Arithmetic a={a} /> : null}

@@ -118,7 +118,7 @@ describe("every surface uses the shared language", () => {
   const dir = new URL("../src/frontend/", import.meta.url);
   // The UI Kit views still in use. A view moved to Custom UI (ui/src/screens) drops out of these
   // lists; its render tests (test/ui-*.test.tsx) cover the loading line, the failure box and plainError.
-  const views = ["margin.tsx", "register.tsx", "parts.tsx"];
+  const views = ["register.tsx", "parts.tsx"];
   const source = (f: string) => readFileSync(new URL(f, dir), "utf8");
 
   it("no view keeps its own status colour map", () => {
@@ -133,7 +133,7 @@ describe("every surface uses the shared language", () => {
   });
 
   it("every view has a loading line and a failure box", () => {
-    for (const f of ["margin.tsx", "register.tsx"]) {
+    for (const f of ["register.tsx"]) {
       expect(source(f), f).toMatch(/<Loading /);
       expect(source(f), f).toMatch(/<Failure/);
     }
@@ -146,7 +146,7 @@ describe("text fields keep every keystroke", () => {
   // typing faster than the round trip drops characters. Found by hand on the register page:
   // a typed four-line CSV arrived as ",".
   it("no view binds a Textfield or TextArea value to state", () => {
-    for (const f of ["margin.tsx", "register.tsx"]) {
+    for (const f of ["register.tsx"]) {
       const src = readFileSync(new URL(f, dir), "utf8");
       for (const tag of src.match(/<(Textfield|TextArea)\b[^>]*>/g) ?? []) {
         expect(tag, f).not.toMatch(/\svalue=\{/);
@@ -155,7 +155,7 @@ describe("text fields keep every keystroke", () => {
   });
   // A placeholder is not a label: a screen reader announces an unnamed field. Found on the register page.
   it("every Textfield and TextArea has a Label pointing at it", () => {
-    for (const f of ["margin.tsx", "register.tsx"]) {
+    for (const f of ["register.tsx"]) {
       const src = readFileSync(new URL(f, dir), "utf8");
       for (const tag of src.match(/<(Textfield|TextArea)\b[^>]*>/g) ?? []) {
         const id = /\sid=(\{`([^`]+)`\}|"([^"]+)")/.exec(tag);
