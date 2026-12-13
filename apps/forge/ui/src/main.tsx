@@ -19,6 +19,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { type Route, routeFor } from "./route";
 import { Explorer } from "./screens/Explorer";
+import { Panel } from "./screens/Panel";
 import { useTheme } from "./useTheme";
 
 function Screen({ route }: { route: Route }) {
@@ -27,7 +28,9 @@ function Screen({ route }: { route: Route }) {
     case "explorer":
       return <Explorer />;
     case "panel":
+      return <Panel mode="panel" />;
     case "context":
+      return <Panel mode="context" />;
     case "register":
       return <p className="screen-message">Loading Margin…</p>;
     default:

@@ -19,6 +19,8 @@ export interface Assessment {
   checks: { checkId: string; status: Status; arithmetic: string[]; notes: string[]; estimate: boolean; formulaVersion: string; maths?: Maths }[];
   engineVersion: string;
   computedAt: string;
+  /** The approved changes this one was checked together with (B7, backend/core/together.ts); absent when there were none. */
+  together?: string[];
 }
 
 export interface EquipmentOption {

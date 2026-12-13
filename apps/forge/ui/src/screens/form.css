@@ -1,0 +1,121 @@
+/* The change form (a datasheet) and the MOC package row. */
+.change-form {
+  display: grid;
+  gap: 12px;
+}
+.change-form p {
+  margin: 0;
+}
+.form-title {
+  margin: 0;
+  font-size: 16px;
+}
+.form-field {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.form-type legend {
+  padding: 0;
+  margin-bottom: 4px;
+}
+.radio {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  min-height: var(--target);
+}
+.change-form input,
+.change-form select {
+  min-height: var(--target);
+  padding: 6px 8px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--sheet);
+  border: 1px solid var(--hair);
+  border-radius: 2px;
+  width: 100%;
+}
+.change-form input[type="radio"] {
+  width: auto;
+  min-height: 0;
+}
+.change-form input[aria-invalid="true"] {
+  border-color: var(--red);
+}
+.datasheet {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.datasheet th,
+.datasheet td {
+  padding: 6px 6px;
+  border-bottom: 1px solid var(--hair);
+  text-align: left;
+  vertical-align: top;
+}
+.datasheet thead th {
+  border-bottom: 1px solid var(--ink);
+}
+.datasheet tbody th {
+  font-weight: 500;
+}
+.datasheet td:nth-child(3) {
+  width: 34%;
+}
+.datasheet s {
+  color: var(--muted);
+}
+.datasheet .unit {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.row-needed th {
+  border-left: 3px solid var(--teal);
+}
+.field-warn {
+  color: var(--red);
+  font-size: 12.5px;
+  margin-top: 4px !important;
+}
+.moc-package {
+  display: grid;
+  gap: 8px;
+}
+.moc-package p {
+  margin: 0;
+}
+.moc-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: center;
+}
+@media (max-width: 420px) {
+  .datasheet thead {
+    display: none;
+  }
+  .datasheet tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    border-bottom: 1px solid var(--hair);
+  }
+  .datasheet th,
+  .datasheet td {
+    border: 0;
+  }
+  .datasheet tbody th {
+    grid-column: 1 / -1;
+  }
+  /* The header row is hidden here, so the register value carries its own label. */
+  .datasheet td[data-label]::before {
+    content: attr(data-label) " ";
+    font: 600 10.5px var(--font-cond);
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+}

@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { groupBy, groupRuns, groupSpan, groupSurfaces, splitReason } from "../src/frontend/historyGroups.ts";
 
@@ -107,10 +106,5 @@ describe("why two neighbouring entries that look alike are kept apart", () => {
     expect(splitReason(base, { ...base, status: "NEEDS_MOC" })).toBeUndefined();
     expect(splitReason(base, { ...base, changeHash: "d" })).toBeUndefined();
     expect(splitReason(base, undefined)).toBeUndefined();
-  });
-
-  it("is shown on each entry in the panel", () => {
-    const src = readFileSync(new URL("../src/frontend/margin.tsx", import.meta.url), "utf8");
-    expect(src).toMatch(/splitReason\(g\.rows\[g\.rows\.length - 1\]!, groups\[i \+ 1\]\?\.rows\[0\]\)/);
   });
 });

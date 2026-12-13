@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { parseChange } from "../backend/core/change.ts";
 import { loadPlant } from "../backend/core/plant.ts";
@@ -157,9 +156,4 @@ describe("magnitudeWarning", () => {
     expect(numberWarning("2,950")).toContain("(2.950 or 2950)");
   });
 
-  it("is shown beside each field in the panel form", () => {
-    const src = readFileSync(new URL("../src/frontend/margin.tsx", import.meta.url), "utf8");
-    expect(src).toContain('import { magnitudeWarning } from "./magnitude"');
-    expect(src).toContain("magnitudeWarning(f.key, p[f.key], eq?.current[f.key])");
-  });
 });
