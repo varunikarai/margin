@@ -345,6 +345,13 @@ describe("C2 firm pressure close to the limit (C2-1.4.0)", () => {
     expect(C2.run(vendor(240, edge * 1.000001), plantWithLimit(10), cfg).status).toBe("NEEDS_MOC");
     expect(C2.run(vendor(240, edge * 0.999999), plantWithLimit(10), cfg).status).toBe("PASS");
     expect(C2.run(vendor(245, 98), plantWithLimit(10), { ...cfg, estimateBand: 0.02 }).status).toBe("PASS");
+    // Exactly on it: with no pump rise, p_max is the new suction, 9 of 10 barg to the last bit.
+    const flat = plantWithLimit(10);
+    flat[0]!.design["shutoffHead"] = { value: 0, unit: "m", source: "VENDOR" };
+    expect(C2.run(set({ suctionPressureMax: m(9, "barg") }), flat, cfg).status).toBe("NEEDS_MOC");
+    // The same pump with that suction already on record, its head of 0 m written again: nothing moved.
+    flat[0]!.design["suctionPressureMax"] = { value: 9, unit: "barg", source: "DATASHEET" };
+    expect(C2.run(set({ shutoffHead: m(0, "m") }), flat, cfg).status).toBe("PASS");
   });
 
   it("a pump left as it is on record passes, in whatever unit the values are written", () => {

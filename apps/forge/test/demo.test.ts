@@ -50,6 +50,8 @@ describe("seeded demo changes", () => {
     expect(firm.checks.find((c) => c.checkId === "C2")!.estimate).toBe(false);
     // 1.6% under the limit: the approver is told what the review must confirm, and the map does not draw it green.
     expect(nextStep(firm)).toContain("confirms the pump's shutoff head");
+    // With room to spare (P-102, 10.80 of 16 barg) only C1 asks for the review, so the head is not mentioned.
+    expect(nextStep(assess(parseChange("c", DEMO_CHANGES[1]!.change), loadPlant(), now))).toMatch(/^Approval may proceed: this work item is the MOC review/);
     expect(plantMap(firm, loadPlant())!.nodes.find((n) => n.tag === "E-101")).toMatchObject({ tone: "NEEDS_MOC", word: "MOC REVIEW", failing: false });
   });
 
