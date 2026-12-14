@@ -56,6 +56,27 @@ describe("PathDrawing", () => {
     expect(container.textContent).toContain("+3 more");
   });
 
+  it("keeps a failing item that the register lists after four others", () => {
+    const e101 = plant.find((e) => e.tag === "E-101")!;
+    const extra = ["E-911", "E-912", "E-913", "E-914"].map((tag) => ({
+      ...e101,
+      tag,
+      design: { ...e101.design, designPressure: { ...e101.design["designPressure"]!, value: 16 } },
+    }));
+    const wider = [...plant.map((e) => (e.tag === "P-101" ? { ...e, downstream: [...extra.map((x) => x.tag), ...e.downstream!] } : e)), ...extra];
+    const change = DEMO_CHANGES.find((d) => d.slot === "change-1")!.change;
+    const map = plantMap(checkRaw("MOC-23", change, wider, new Date("2026-12-11T00:00:00Z")), wider) as PlantMap;
+    const { container } = render(<PathDrawing map={map} governingTag="E-101" value="10.80 barg" animate={false} />);
+    const items = [...container.querySelectorAll("[data-tag]")].map((g) => g.getAttribute("data-tag")).filter((t) => t!.startsWith("E-"));
+    expect(items).toEqual(["E-911", "E-912", "E-913", "E-101"]);
+    expect(container.querySelector('[data-tag="E-101"] .cloud')).not.toBeNull();
+    expect(container.textContent).toContain("+1 more");
+    cleanup();
+    // The explorer gives no governing tag when the limit is another check's: the worst still shows.
+    const bare = render(<PathDrawing map={map} animate={false} />).container;
+    expect(bare.querySelector('[data-tag="E-101"]')).not.toBeNull();
+  });
+
   it("draws the final state at once when not animating", () => {
     const { container } = render(<PathDrawing map={MOC23} governingTag="E-101" animate={false} />);
     expect(container.querySelector(".ink")).toBeNull();

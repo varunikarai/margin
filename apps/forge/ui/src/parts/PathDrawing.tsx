@@ -5,7 +5,8 @@
  * the tone, the failing chain and every word come from the map.
  *
  * Column 1 shows at most four items; the rest are counted as "+N more", so a long map keeps
- * the 364-unit sheet and never scrolls sideways.
+ * the 364-unit sheet and never scrolls sideways. The governing item and the worst ones are
+ * always among the four, in the register's order.
  */
 import type { PlantMap } from "../types";
 import { Symbol, boxOf, cloudPath, port } from "./symbols";
@@ -17,6 +18,8 @@ const TOP = 46;
 const ROW_H = 90;
 const MAX_ROWS = 4;
 const MAX_TAG = 11;
+
+const SEVERITY: Record<PlantMap["nodes"][number]["tone"], number> = { BLOCK: 0, NEEDS_DATA: 1, NEEDS_MOC: 2, PASS: 3, NEUTRAL: 4 };
 
 const short = (tag: string) => (tag.length > MAX_TAG ? `${tag.slice(0, MAX_TAG - 1)}…` : tag);
 const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
@@ -37,7 +40,9 @@ export function PathDrawing({
   onNode?: (tag: string) => void;
 }) {
   const itemRows = [...new Set(map.nodes.filter((n) => n.column === 1).map((n) => n.row))].sort((a, b) => a - b);
-  const shownRows = itemRows.slice(0, MAX_ROWS);
+  const urgency = (row: number) =>
+    Math.min(...map.nodes.filter((n) => n.column > 0 && n.row === row).map((n) => (n.tag === governingTag ? -1 : SEVERITY[n.tone])));
+  const shownRows = [...itemRows].sort((a, b) => urgency(a) - urgency(b) || a - b).slice(0, MAX_ROWS).sort((a, b) => a - b);
   const more = map.nodes.filter((n) => n.column === 1 && !shownRows.includes(n.row)).length;
   const columns = new Set(map.nodes.map((n) => n.column)).size;
 
