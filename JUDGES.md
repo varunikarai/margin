@@ -107,8 +107,8 @@ Leave the date off to evaluate C4 against today.
 ```bash
 npm test
 ```
-About 5 s. Expected, among the lines: `Tests  410 passed (410)` (engine)
-and `Tests  1054 passed (1054)` (Forge app, which pins all eight verdicts in
+About 5 s. Expected, among the lines: `Tests  413 passed (413)` (engine)
+and `Tests  1056 passed (1056)` (Forge app, which pins all eight verdicts in
 `apps/forge/test/demo.test.ts`).
 
 ```bash
@@ -116,5 +116,5 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install -r verification/requirements.txt
 pytest -q verification
 ```
-About 20 s. Expected: `371 passed`. An independent Python version of each
+About 20 s. Expected: `373 passed`. An independent Python version of each
 check, compared with the engine on shared vectors.
