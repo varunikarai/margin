@@ -46,7 +46,7 @@ from typing import Any
 import relief
 from quantities import P_ATM, from_si, si
 
-FORMULA_VERSION = "C2-1.4.0"
+FORMULA_VERSION = "C2-1.4.1"
 AT_LIMIT_REL = 1e-9  # within one part in 1e9 of the limit counts as at the limit
 VENDOR_HEAD_TOLERANCE = 0.25  # relative to the affinity estimate; exactly 25% is consistent
 SEVERITY = {"PASS": 0, "NEEDS_MOC": 1, "NEEDS_DATA": 2, "BLOCK": 3}

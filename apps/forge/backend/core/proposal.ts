@@ -177,7 +177,12 @@ export function buildChange(input: ProposalInput): Record<string, unknown> {
   for (const f of PROPOSAL_FIELDS) {
     const v = input[f.key];
     if (blank(v)) continue;
-    newSpec[f.field] = { value: num(v), unit: f.unit, source: f.source };
+    const value = num(v);
+    // No pump delivers a negative flow; the engine refuses one only where relief is reached.
+    if (f.field === "flowAtRelievingPressure" && typeof value === "number" && value < 0) {
+      throw new ChangeDataError(`${f.label}: a pump cannot deliver a negative flow (${value})`);
+    }
+    newSpec[f.field] = { value, unit: f.unit, source: f.source };
   }
   const blockable = yesNo(input.canBeBlockedIn);
   if (blockable !== undefined) newSpec[BLOCKABLE_FIELD.field] = blockable;

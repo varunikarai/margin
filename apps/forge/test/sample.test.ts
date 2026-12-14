@@ -55,7 +55,7 @@ function site(opts: {
   marker?: Record<string, unknown> | null;
   demo?: Record<string, string>;
   records?: { items: Record<string, string>; pages?: Record<string, unknown>; spaceKey?: string };
-  issues?: Record<string, { project: string; mark?: { slot: string; project: string } } | null>;
+  issues?: Record<string, { project: string; mark?: { slot: string; project: string }; subtasks?: string[]; subtasksAtDelete?: string[] } | null>;
   refuseAppDelete?: boolean;
 }) {
   const key = opts.key ?? "MOC";
@@ -68,17 +68,19 @@ function site(opts: {
     }
     if (path === `/rest/api/3/project/${key}/properties/margin.demo` && method === "GET") return { value: opts.demo ?? {} };
     if (path === `/rest/api/3/project/${key}/properties/margin.records` && method === "GET") return { value: opts.records ?? { items: {} } };
-    const issue = /^\/rest\/api\/3\/issue\/([A-Z]+-\d+)\?/.exec(path);
+    const issue = /^\/rest\/api\/3\/issue\/([A-Z]+-\d+)(\?|$)/.exec(path);
     if (issue) {
       const k = issue[1]!;
       const it = opts.issues?.[k];
       if (!it || deleted.has(k)) throw new JiraError("Issue does not exist", 404);
       if (method === "DELETE") {
         if (opts.refuseAppDelete && as === "app") throw new JiraError("no permission", 403);
+        // As Jira does: an item with sub-tasks goes only when deleteSubtasks says so.
+        if ((it.subtasksAtDelete ?? it.subtasks ?? []).length > 0 && !path.includes("deleteSubtasks=true")) throw new JiraError("The issue has subtasks", 400);
         deleted.add(k);
         return {};
       }
-      return { fields: { project: { key: it.project } }, properties: it.mark ? { "margin.sample": it.mark } : {} };
+      return { fields: { project: { key: it.project }, subtasks: (it.subtasks ?? []).map((s) => ({ key: s })) }, properties: it.mark ? { "margin.sample": it.mark } : {} };
     }
     return {};
   };
@@ -105,6 +107,24 @@ describe("notSample", () => {
 });
 
 describe("removeSample", () => {
+  it("keeps a sample item someone added sub-tasks to, whether they were there before or came while it ran", async () => {
+    const mark = (slot: string) => ({ slot, project: "MOC" });
+    site({
+      demo: { "change-1": "MOC-3", "change-2": "MOC-4", "change-3": "MOC-5" },
+      issues: {
+        "MOC-3": { project: "MOC", mark: mark("change-1"), subtasks: ["MOC-40", "MOC-41"] },
+        "MOC-4": { project: "MOC", mark: mark("change-2"), subtasksAtDelete: ["MOC-42"] },
+        "MOC-5": { project: "MOC", mark: mark("change-3") },
+      },
+    });
+    const r = await removeSample("admin-1");
+    expect(r.deleted.map((d) => d.key)).toEqual(["MOC-5"]);
+    expect(r.kept.map((k) => [k.key, k.reason])).toEqual([
+      ["MOC-3", "it has sub-tasks (MOC-40, MOC-41), which would be deleted with it"],
+      ["MOC-4", "Jira refused the delete: The issue has subtasks"],
+    ]);
+  });
+
   it("deletes setup's marked items, keeps anything else, and remembers the removal", async () => {
     site({
       demo: { "change-1": "MOC-3", "change-2": "MOC-4", "change-3": "MOC-5" },

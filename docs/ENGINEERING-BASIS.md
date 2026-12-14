@@ -13,7 +13,7 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.4.0), vectors c2-001..016; verifier done and agrees; the C2-1.3.2 relief rule and the C2-1.4.0 review band await both sign-offs ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | written, engine done (C3-1.3.0), vectors c3-001..014; verifier written and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C4 Temporary-change clock](#c4) | written, engine done (C4-1.2.0 on top of C4-1.1.0), vectors c4-001..013; verifier written and agrees ([verification](../verification/README.md)); C4-1.2.0 time zone rules await Varunika's sign-off | Aeshvarya | Varunika |
-| [C5 Relief basis](#c5) | written, engine done (C5-1.2.0) except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..015; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
+| [C5 Relief basis](#c5) | written, engine done (C5-1.2.1) except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..017; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.3.0), vectors c6-001..012; verifier written and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [Input guard](#input-guard) (values ten times off the record, on every change) | written (M-1.0.0, 2026-12-12), engine done, vectors m-001..010; verifier written and agrees; not signed off | Varunika | Aeshvarya |
 | [B7 Compounding](#b7) (a wrapper over C2, C3, C5, C6) | written (J-1.3.0, 2026-12-12), engine done, vectors j-001..013; mirror written and agrees; runs on Approve; not signed off | Varunika | Aeshvarya |
@@ -778,6 +778,7 @@ sized for one pump's blocked outlet says nothing about a different pump.
 | Scenario covered, and the pump flow at relieving pressure is negative or the rated capacity is zero or less | **Refused as input** (NEEDS_DATA on that input for the whole verdict): no pump or valve has such a value. Zero flow is valid |
 | Scenario covered and pump flow at relieving pressure > PSV rated capacity | **BLOCK**: relief valve undersized for this scenario |
 | Scenario covered, the change raises the pump's flow at the relieving pressure (impeller, speed, vendor head, suction pressure or density), gives no new flow, and the flow on record ≤ rated capacity | **NEEDS_DATA**: the record flow is from before the change, a lower bound; give the flow at relieving pressure with the change in |
+| Scenario covered, the change raises the flow and lowers no flow field, and gives a flow above zero but below the flow on record (C5-1.2.1) | The given flow cannot be right: a change that only raises the flow cannot bring it below the record (a 1.5 typed for 15). The record stays the lower bound: **BLOCK** if it already exceeds rated capacity, otherwise **NEEDS_DATA** |
 | Scenario covered and capacity sufficient | **PASS** |
 | Missing design pressure or missing C2 result | **NEEDS_DATA** |
 

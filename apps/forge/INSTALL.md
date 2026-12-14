@@ -346,8 +346,8 @@ Jira settings → **Apps** → **Margin equipment register** → *Sample data*
 - **Remove sample data** asks first, then deletes the sample work items (the
   eight changes and three incidents). It deletes an item only when setup
   recorded it and the item still carries setup's `margin.sample` mark for
-  that slot and is still in Margin's project; anything else is kept and
-  listed with the reason. Sub-tasks added to a sample item go with it. It does
+  that slot, is still in Margin's project and has no sub-tasks; anything else
+  is kept and listed with the reason. It does
   not delete the project, the Margin MOC workflow or scheme, any status, the
   datasheet pages in Confluence or the verdict history. After a removal,
   an app upgrade does not bring the sample back.

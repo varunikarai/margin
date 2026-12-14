@@ -77,13 +77,51 @@ export function raisesFlow(change: Change, pump: Equipment): boolean {
  * and only a lower bound when it does (C5-1.1.0, C5-1.2.0). A lower bound can still show
  * the valve undersized, never that it is large enough.
  */
-function flowInput(change: Change, pump: Equipment): { m?: Measured; lowerBound: boolean } {
+function flowInput(change: Change, pump: Equipment): { m?: Measured; lowerBound: boolean; given?: Measured } {
   const fresh = change.newSpec["flowAtRelievingPressure"] as Measured | undefined;
-  if (fresh && typeof fresh === "object" && typeof fresh.value === "number" && typeof fresh.unit === "string") {
-    return { m: { ...fresh, source: fresh.source ?? "USER" }, lowerBound: false };
-  }
   const rec = pump.design["flowAtRelievingPressure"];
+  if (fresh && typeof fresh === "object" && typeof fresh.value === "number" && typeof fresh.unit === "string") {
+    const given: Measured = { ...fresh, source: fresh.source ?? "USER" };
+    // A change that only raises the flow cannot bring it below the record: a typed
+    // 1.5 for 15 m3/h would be credited in full. The record stays the lower bound.
+    if (rec && raisesFlow(change, pump) && !lowersFlow(change, pump) && belowRecord(given, rec)) {
+      return { m: rec, lowerBound: true, given };
+    }
+    return { m: given, lowerBound: false };
+  }
   return rec ? { m: rec, lowerBound: raisesFlow(change, pump) } : { lowerBound: false };
+}
+
+/** Whether the change lowers any flow field below the record; a value that cannot be compared does not count. */
+export function lowersFlow(change: Change, pump: Equipment): boolean {
+  return FLOW_FIELDS.some((k) => {
+    if (!(k in change.newSpec)) return false;
+    const next = change.newSpec[k] as Measured | undefined;
+    const rec = pump.design[k];
+    try {
+      if (!next || !rec || typeof next.value !== "number") return false;
+      const a = toQ(rec);
+      const b = toQ(next);
+      return sameDim(a.dim, b.dim) && b.si < a.si;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
+ * A given flow above zero and below the flow on record, in the same dimension. Zero says the
+ * shutoff is below the relieving pressure and is taken as given; a negative one is refused
+ * where it is compared.
+ */
+function belowRecord(given: Measured, rec: Measured): boolean {
+  try {
+    const g = toQ(given);
+    const r = toQ(rec);
+    return sameDim(g.dim, r.dim) && g.si > 0 && g.si < r.si;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -178,6 +216,15 @@ export function blockedOutletRelief(
         limit: { value: to(qCap, "m3/h"), unit: "m3/h" },
         value: { value: to(qFlow, "m3/h"), unit: "m3/h" },
       },
+    };
+  }
+  if (flow.lowerBound && flow.given) {
+    const given = fmt(toQ(flow.given), "m3/h", 2);
+    return {
+      status: "NEEDS_DATA",
+      line: `${head} Scenario covered by ${psv.tag}, but the Q_pump given, ${given}, is below ${fmt(qFlow, "m3/h", 2)} on record, and this change only raises the flow; the record is a lower bound against rated ${fmt(qCap, "m3/h", 2)}.`,
+      note: `Check ${pump.tag} flow at relieving pressure: ${given} is below the ${fmt(qFlow, "m3/h", 2)} on record, and nothing in this change lowers it.`,
+      staleFlow: true,
     };
   }
   if (flow.lowerBound) {

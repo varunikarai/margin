@@ -45,6 +45,19 @@ def raises_flow(new_spec: dict, pump_design: dict) -> bool:
     return False
 
 
+def lowers_flow(new_spec: dict, pump_design: dict) -> bool:
+    """Any flow field below the record; a value that cannot be compared does not count."""
+    for k in FLOW_FIELDS:
+        if k not in new_spec or pump_design.get(k) is None:
+            continue
+        try:
+            if si(new_spec[k]) < si(pump_design[k]):
+                return True
+        except Exception:
+            continue
+    return False
+
+
 def pump_flow(new_spec: dict, pump_design: dict) -> tuple[dict | None, bool]:
     """The pump flow at relieving pressure, and whether it is only a lower bound.
 
@@ -53,9 +66,14 @@ def pump_flow(new_spec: dict, pump_design: dict) -> tuple[dict | None, bool]:
     the valve undersized but never large enough (C5-1.2.0, C2-1.3.2).
     """
     fresh = new_spec.get("flowAtRelievingPressure")
-    if fresh:
-        return fresh, False
     rec = pump_design.get("flowAtRelievingPressure")
+    if fresh:
+        # A change that only raises the flow cannot bring it below the record.
+        if rec and raises_flow(new_spec, pump_design) and not lowers_flow(new_spec, pump_design):
+            g, r = _flow_si(fresh), _flow_si(rec)
+            if g is not None and r is not None and 0 < g < r:
+                return rec, True
+        return fresh, False
     return rec, bool(rec) and raises_flow(new_spec, pump_design)
 
 
