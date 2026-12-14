@@ -1,6 +1,7 @@
-<p align="center">
-  <img src="docs/img/hero.svg" width="100%" alt="Margin. The engineering check every plant change has to pass before Jira lets it through. On the right, Jira's Approve on 'P-101: replace impeller 240 mm → 260 mm': P-101 at shutoff reaches 10.80 barg, past E-101's 10.00 barg design pressure. H0 = 95 m × (260/240)² = 111.49 m; p = 1.5 barg + ρgH0 = 1.5 + 9.30 = 10.80 barg; 10.80 ≥ 10.00, C2 exceeded. BLOCK: Approve refused. The same impeller on P-102, rated 16 barg, goes through.">
-</p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/hero-dark.svg">
+  <img src="docs/img/readme/hero-light.svg" width="100%" alt="Margin, drawn as an engineering drawing that draws itself. Pump P-101 feeds exchanger E-101 and relief valve PSV-101. With a 260 mm impeller: H0 = 95 m × (260/240)² = 111.493 m; rho·g·H0 = 9.2968 bar; p_max = 1.5 + 9.2968 = 10.7968 barg, at or above E-101's 10.00 barg design pressure. The path turns red, a revision cloud circles E-101, the gauge runs past the limit and a REFUSED stamp lands: Jira refuses Approve.">
+</picture>
 
 <p align="center">
   <a href="https://github.com/varunikarai/margin/actions/workflows/ci.yml"><img src="https://github.com/varunikarai/margin/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
@@ -35,23 +36,49 @@ only fail together) answers **PASS**, **NEEDS_MOC**, **NEEDS_DATA** or
 *Close* transitions are gated on it. No language model decides anything: the
 Rovo agent and the MCP tools relay the engine's verdict unchanged.
 
+> [!NOTE]
 > Built for Atlassian Codegeist 2026, Specialized Industries.
-> **Status:** deployed to the development Jira site as app 9.10.0, built from
-> main `3da480f` (2026-12-12); every screenshot below is from that site. Sample work item keys depend on the site, so this
-> page names them by summary.
+> **Status:** app 4.0.0 in production and on the development Jira site, built
+> from main `da1a296` (2026-12-14). The images of the app on this page are its
+> own UI bundle, rendered on the demo plant with the engine's real answers
+> ([how, and the command to redo them](docs/shots/README.md)); the Rovo,
+> Confluence and Jira images are from the development site. Sample work item
+> keys depend on the site, so the text names them by summary.
 
-## The verdict, on the work item
+## The verdict, as it lands
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/ui/verdict-dark.gif">
+  <img src="docs/img/ui/verdict-light.gif" width="620" alt="The Margin panel on 'P-101: replace impeller 240 mm → 260 mm' (MOC-23), animated: the verdict strip reads BLOCKED; P-101: C2 10.80 barg ≥ E-101 design pressure 10.00 barg. The pressure path P-101 to E-101 to PSV-101 turns red, a 10.80 barg callout and a revision cloud mark E-101, the gauge runs past the 10.00 barg limit into a hatched overshoot, the arithmetic prints line by line, and a REFUSED stamp for pump shutoff pressure lands.">
+</picture>
+</p>
+<p align="center"><sub>The Margin panel on <i>P-101: replace impeller 240 mm → 260 mm</i>, recorded frame by frame from the app's own UI.<br>The path draws, the gauge runs past E-101's limit, every step of the arithmetic prints, the stamp lands.</sub></p>
+
+## Same engine, same impeller, opposite verdicts
 
 <table>
 <tr>
-<td width="33%" valign="top"><b>BLOCK</b>: P-101, 240 → 260 mm<br><img src="docs/img/panel-block.png" alt="Margin panel on 'P-101: replace impeller 240 mm → 260 mm': BLOCK, approval refused. P-101: C2 10.80 barg ≥ E-101 design pressure 10.00 barg. Next: do not approve; change the proposal or attach the vendor curve's shutoff head. Pressure path in red: P-101 BLOCK, impeller 260 mm, shutoff 10.80 barg (estimate), to E-101 EXCEEDED, design 10.00 barg, to PSV-101 BASIS INVALID, set 10.00 barg."></td>
-<td width="33%" valign="top"><b>NEEDS_MOC</b>: P-102, same impeller<br><img src="docs/img/panel-needs-moc.png" alt="Margin panel on 'P-102: replace impeller 240 mm → 260 mm': NEEDS_MOC, may be approved. Not a replacement in kind; MOC review required. C2 10.80 barg < E-102 design pressure 16.00 barg. Pressure path all clear: P-102 PASS, shutoff 10.80 barg (estimate), to E-102 WITHIN, design 16.00 barg, to PSV-102, set 16.00 barg."></td>
-<td width="33%" valign="top"><b>PASS</b>: P-101, same 240 mm, new supplier<br><img src="docs/img/panel-pass.png" alt="Margin panel on 'P-101: replacement impeller from a new supplier (240 mm, same spec)': PASS, may be approved. Within the limits checked. C2 9.42 barg < E-101 design pressure 10.00 barg. Pressure path all clear: P-101 PASS, impeller 240 mm, shutoff 9.42 barg, to E-101 WITHIN, design 10.00 barg, to PSV-101, set 10.00 barg."></td>
+<td width="33%" valign="top"><b>BLOCK</b>: P-101, 240 → 260 mm<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/ui/panel-block-dark.png">
+  <img src="docs/img/ui/panel-block-light.png" alt="Margin panel on 'P-101: replace impeller 240 mm → 260 mm': BLOCKED. P-101: C2 10.80 barg ≥ E-101 design pressure 10.00 barg. Next: do not approve; change the proposal or attach the vendor curve's shutoff head. Pressure path in red: P-101 BLOCK, E-101 EXCEEDED with a revision cloud and a 10.80 barg callout, PSV-101 BASIS INVALID. Gauge over by 0.80 barg on an estimate; the arithmetic; a REFUSED stamp.">
+</picture></td>
+<td width="33%" valign="top"><b>NEEDS_MOC</b>: P-102, same impeller<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/ui/panel-needs-moc-dark.png">
+  <img src="docs/img/ui/panel-needs-moc-light.png" alt="Margin panel on 'P-102: replace impeller 240 mm → 260 mm': REVIEW. Not a replacement in kind; MOC review required. C2 10.80 barg < E-102 design pressure 16.00 barg. Pressure path P-102 to E-102 to PSV-102, within its limits.">
+</picture></td>
+<td width="33%" valign="top"><b>PASS</b>: P-101, 240 mm, new supplier<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/ui/panel-pass-dark.png">
+  <img src="docs/img/ui/panel-pass-light.png" alt="Margin panel on 'P-101: replacement impeller from a new supplier (240 mm, same spec)': WITHIN. Within the limits checked. C2 9.42 barg < E-101 design pressure 10.00 barg. Pressure path P-101 to E-101 to PSV-101, all within.">
+</picture></td>
 </tr>
 </table>
 
-**Same engine, same impeller, opposite verdicts.** The only input that differs
-is the design pressure of the exchanger downstream.
+The only input that differs is the design pressure of the exchanger
+downstream.
 
 | | P-101 → E-101 | P-102 → E-102 |
 |---|---|---|
@@ -99,14 +126,22 @@ Three rules keep it honest:
   missing value named.
 
 <details>
-<summary><b>Show the maths</b>: the panel prints every step, the formula version and each input's source</summary>
+<summary><b>Show the maths</b>: the whole panel, every step, the formula version and each input's source</summary>
 <br>
-<img src="docs/img/show-the-maths.png" width="560" alt="C1 and C2 arithmetic for the P-101 260 mm change: H0 = 95 m x (260/240)^2 = 111.493 m, rho g H0 = 9.2968 bar, p_max = 10.7968 barg, exceeded">
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/ui/panel-block-full-dark.png">
+  <img src="docs/img/ui/panel-block-full-light.png" width="560" alt="The full Margin panel on the P-101 260 mm change: verdict, pressure path, gauges, the C2 arithmetic H0 = 95 m × (260/240)² = 111.493 m, rho g H0 = 9.2968 bar, p_max = 10.7968 barg, exceeded; every limit checked; Approve in Jira: approval refused; the verdict history and the equipment history.">
+</picture>
+</p>
 </details>
 
 ## Two changes that only fail together
 
-<img src="docs/img/together.svg" width="100%" alt="B7: on P-101, a 260 mm impeller on its vendor curve reaches 9.84 barg and raising the suction pressure from 1.5 to 1.9 barg reaches 9.82 barg; each is below E-101's 10.00 barg. With both in force, 1.9 + 8.34 = 10.24 barg, at or above 10.00: BLOCK.">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/together-dark.svg">
+  <img src="docs/img/readme/together-light.svg" width="100%" alt="B7, animated. MOC-26 (approved): a 260 mm impeller on its vendor curve reaches 9.84 barg, 98.4% of E-101's 10.00 barg; alone, MOC review. MOC-33: raising P-101's suction from 1.5 to 1.9 barg reaches 9.82 barg, 98.2%; alone, MOC review. Both in force: 1.9 barg + 850 × 9.81 × 100 m = 10.2385 barg, at or above 10.00. The combined gauge runs to 102.4% and a stamp lands: refused together with approved changes.">
+</picture>
 
 Each change can pass on its own and still exceed a limit with another one
 already approved. On *Approve*, B7 runs C2, C3, C5 and C6 again with every
@@ -119,8 +154,12 @@ and runs the existing checks on it ([basis](docs/ENGINEERING-BASIS.md#b7)).
 
 <table>
 <tr>
-<td width="50%" valign="top"><b>The panel</b> on the suction change, with the 260 mm impeller approved<br><img src="docs/img/panel-b7.png" alt="Margin panel on 'P-101: raise suction pressure 1.5 → 1.9 barg': BLOCK, approval refused. P-101 together with the approved impeller change: C2 10.24 barg ≥ E-101 design pressure 10.00 barg. Next: do not approve; alone it holds, with the other change approved it does not. Pressure path: P-101 PASS alone, shutoff 9.82 barg. Gauge 'Together with approved changes vs E-101 design pressure (B7)' EXCEEDED: 10.24 barg of 10.00 barg (102.4% of limit), over by 0.24 barg."></td>
-<td width="50%" valign="top"><b>Jira refuses <i>Approve</i></b>, naming the approved change<br><img src="docs/img/approve-refused-together.png" alt="Jira 'Transition failed' message: Refused by Margin: P-101's change passes alone, but together with the approved impeller change it exceeds E-101 design pressure, 10.24 barg against 10.00 barg. Do not approve both. Followed by the B7 trace: C2 on P-101, each change PASS alone, BLOCK together; H0 100.000 m from the vendor curve for 260 mm."></td>
+<td width="50%" valign="top"><b>The panel</b> on the suction change, with the 260 mm impeller approved<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/ui/panel-together-dark.png">
+  <img src="docs/img/ui/panel-together-light.png" alt="Margin panel on 'P-101: raise suction pressure 1.5 → 1.9 barg': BLOCKED. P-101 together with MOC-26, already approved: C2 10.24 barg ≥ E-101 design pressure 10.00 barg. Next: do not approve; alone it holds, with MOC-26 approved it does not. Pressure path P-101 NEEDS_MOC to E-101 MOC REVIEW to PSV-101; in force with this change: MOC-26. Gauge 'Together with approved changes vs E-101 design pressure (B7)' over by 0.24 barg, the joint arithmetic, and a stamp: refused together with approved changes.">
+</picture></td>
+<td width="50%" valign="top"><b>Jira refuses <i>Approve</i></b>, naming the approved change<br><img src="docs/img/approve-refused-together.png" alt="Jira 'Transition failed' message: refused by Margin. P-101's change holds alone, but together with the approved impeller change it exceeds E-101 design pressure, 10.24 barg against 10.00 barg. Followed by the B7 trace: C2 on P-101, each change alone, BLOCK together; H0 100.000 m from the vendor curve for 260 mm."></td>
 </tr>
 </table>
 
@@ -151,18 +190,40 @@ impeller: 240 mm is PASS, 240.5 to 248.5 mm NEEDS_DATA, 249 mm and up BLOCK.
 
 ## What it looks like
 
-**The plant map.** The pressure path the change puts load on, drawn from the
-engine's own trace: red where it fails, every node with its numbers and its
-sources.
+**The plant explorer.** One Jira page: every change in the project with its
+verdict computed now, the limit it is read by, whether its approval still
+holds, and the overdue temporary changes the daily C4 clock flagged. Choosing a
+change draws its pressure path. Opening it records nothing.
 
-<img src="docs/img/plant-map-block.png" width="640" alt="Margin plant map on P-101 260 mm: P-101 BLOCK, shutoff 10.80 barg (estimate), to E-101 EXCEEDED, design 10.00 barg, to PSV-101 BASIS INVALID, set 10.00 barg, all red; under it 'P-101 at shutoff can reach 10.80 barg (estimate); E-101 is rated 10.00 barg' and E-101.designPressure 10 barg, datasheet, nameplate">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/ui/explorer-open-dark.png">
+  <img src="docs/img/ui/explorer-open-light.png" alt="Margin plant explorer: '4 changes cannot be approved today'. Verdicts now, 8 of 8 work items: 3 Blocked, 1 Data needed, 3 MOC review, 1 Within limits; daily C4 clock last run 2026-12-14 09:33 UTC, 1 open temporary change checked, 1 overdue. Filters All (8), Open (8), Approval refused (4), Overdue temporary (1). The first row, MOC-23 P-101 replace impeller 240 → 260 mm, Blocked, approval refused, EXCEEDED 10.80 barg of 10.00 barg (108.0% of limit), opened to show its pressure path in red.">
+</picture>
 
 <table>
 <tr>
-<td width="50%"><b>P-102, all clear.</b> Its relief valve read only from the register.<br><img src="docs/img/plant-map-pass.png" alt="Plant map for P-102 with a 260 mm impeller: every node within its limit"></td>
-<td width="50%"><b>P-101 at 245 mm: NEEDS_DATA.</b> Too close to confirm on an estimate.<br><img src="docs/img/plant-map-needs-data.png" alt="Plant map for P-101 with a 245 mm impeller: 9.76 barg, not confirmed, a vendor curve is needed"></td>
+<td width="50%" valign="top"><b>A temporary change past its end (C4).</b> Refused until it is taken out or renewed through a new MOC.<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/ui/panel-clock-dark.png">
+  <img src="docs/img/ui/panel-clock-light.png" alt="Margin panel on 'E-101: temporary hose bypass', temporary until 2026-12-01: BLOCKED. E-101: C4 temporary change past its approved end. Do not approve: take it out, or renew it through a new MOC with a new end date. Expiry 2026-12-01T09:59:59.999Z, the end of 2026-12-01 at UTC+14:00; evaluated at 2026-12-12T09:00Z, 11 days overdue. REFUSED, temporary-change clock.">
+</picture></td>
+<td width="50%" valign="top"><b>Real data replaces the estimate.</b> The vendor's shutoff head for 260 mm: 9.84 barg, within 10% of the limit, so MOC review.<br>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/ui/panel-vendor-dark.png">
+  <img src="docs/img/ui/panel-vendor-light.png" alt="Margin panel on 'P-101: 260 mm impeller, vendor curve attached': REVIEW. Not a replacement in kind; MOC review required. C2 9.84 barg < E-101 design pressure 10.00 barg, 0.16 barg headroom. H0 = 100.000 m from the vendor curve, consistent with the affinity estimate of 111.493 m; rho g H0 = 8.3385 bar; p_max = 9.8385 barg, below the limit but within 10%: MOC REVIEW stamp.">
+</picture></td>
 </tr>
 </table>
+
+**The register admin page.** The equipment register every check reads. Paste
+a register as CSV and Check shows what an import would change before anything
+is written: here, one value typed ten times too large, caught before it can let
+a change through.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/ui/register-dark.png">
+  <img src="docs/img/ui/register-light.png" width="760" alt="Margin register admin page: demo plant in use, 50 items, 159 values. Step 1, a register pasted as CSV and checked. Step 2, what the import would change: '1 value moved ten times or more: check the unit before importing', E-101.designPressure 10 barg → 145 barg, about 13 times larger. Reads cleanly: 50 items, 0 added, 1 changed, 0 removed, 49 unchanged. Then the import history and the sample data list with Remove and Re-create buttons.">
+</picture>
 
 **The Rovo agent.** *Margin MOC reviewer* reviews the work item it is open
 on and relays the verdict and every arithmetic line as the engine gave them.
@@ -172,7 +233,7 @@ assigns nothing.
 <img src="docs/img/agents/11-reviewer-moc13-block.jpg" width="640" alt="Margin MOC reviewer in Rovo beside the P-101 260 mm work item: BLOCK, approval may not proceed, with the C2 and C5 arithmetic lines as returned by the engine">
 
 <details>
-<summary><b>More screens</b>: MOC package in Confluence, plant explorer, register admin page, JQL search, playground</summary>
+<summary><b>More screens</b>: MOC package in Confluence, JQL search, playground</summary>
 <br>
 
 **The MOC package.** One button (or the `draft_moc_package` tool) writes the
@@ -181,17 +242,6 @@ the limits, the equipment history from the Teamwork Graph, the hash trail and
 an empty sign-off table.
 
 <img src="docs/img/agents/7-package-page-history.jpg" width="640" alt="MOC package page in Confluence for the P-101 change, with the verdict, arithmetic and equipment history">
-
-**The plant explorer.** Every change in the project, its verdict computed now,
-whether its approval still holds, and the overdue temporary changes flagged
-by the daily C4 clock.
-
-<img src="docs/img/plant-explorer.png" width="760" alt="Margin plant explorer, all 13 work items. Verdicts now: 4 BLOCK, 1 NEEDS_DATA, 2 NEEDS_MOC, 1 PASS. Rows: the P-101 260 mm impeller BLOCK, not approved; the E-101 temporary hose bypass BLOCK and overdue, flagged by the daily C4 clock; L-101 isolation valves BLOCK; the P-101 suction change BLOCK, approved on older plant data; P-101 at 245 mm NEEDS_DATA">
-
-**The register admin page.** The equipment register every check reads, a CSV
-check and import, and the sample data, which can be removed and re-created.
-
-<img src="docs/img/admin-register.png" width="560" alt="Margin equipment register admin page: demo plant in use (50 items), so Import is off and Check shows what an import would change; a CSV box with the columns tag, kind, name, field, value, unit, source, ref; import history; and the sample data list of ten work items with buttons Remove sample data, Re-create sample data and Refresh">
 
 **Search the verdicts with JQL.** `issue.property[margin].verdict = BLOCK`, or
 the short names `marginVerdict`, `marginFailingCheck`, `marginApprovalHolds`
@@ -301,6 +351,11 @@ Every number here is produced by a command in this repository
 ([which one](#check-every-number)). CI fails if the benchmark or the demo
 plant sentence below drifts from what its command gives.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/numbers-dark.svg">
+  <img src="docs/img/readme/numbers-light.svg" width="100%" alt="Margin, measured. Red team: 0 of 120 attacks got past the gate. Benchmark, 42 pre-registered cases: false approvals of 17 unsafe changes, 1 for Margin, 16 for a status-only gate and 14 for a checklist gate. Tests: 1,842 in CI, 413 engine, 1,056 Forge app and 373 independent Python verifier. Demo plant: 16 of 40 invented changes refused at Approve, 9 BLOCK and 7 NEEDS_DATA; 16 to MOC review, 8 pass.">
+</picture>
+
 **Red team.** 120 attacks across 8 categories, 0 got past. Each attack runs
 against the real approval validator, close validator and tool handlers, with
 only Jira REST, Forge storage and the plant source replaced by an in-memory
@@ -311,6 +366,8 @@ lookalike tags. 0 of 120 means these attacks failed, not that none can
 succeed: the team that built the gate wrote them. 15 got past on an earlier
 main and were fixed in PRs 187, 190, 191 and 192
 ([every category and every fix](docs/MEASURED.md#red-team)).
+
+<img src="docs/img/readme/redteam.svg" width="100%" alt="Terminal: npm run redteam. Red team: 120 attacks across 8 categories, 0 got past. injection 21 attacks, forged 11, names-units 25, keys 19, expiry-text 9, concurrency 9, compounding 14, unicode 12, each with 0 got past. redteam.test.ts: 121 tests passed.">
 
 **Benchmark against naive gates.**
 
@@ -446,10 +503,11 @@ After `npm ci` at the root:
 | Benchmark: false approvals 16 / 14 / 1 of 17; Margin 1 false refusal of 17 safe (CON-10) | measured on 42 pre-registered cases, 35 constructed and 7 rebuilt from public reports with assumed values marked; not a real-world rate | `npm run benchmark -- --check` (fails if [benchmark/RESULTS.md](benchmark/RESULTS.md) or the sentence under "Measured" drifts) |
 | Red team: 120 attacks across 8 categories, 0 got past | measured on an in-memory site against the real validators and tools | `npm run redteam` (fails if the line in [docs/MEASURED.md](docs/MEASURED.md#red-team) drifts) |
 | Mutation testing: 1,348 of 1,411 planted bugs caught in the engine, 443 of 467 in the approval gate | measured | `npm run mutation` and `npm run mutation -- --gate` (about 20 and 10 minutes on 10 cores); what is left is listed in [docs/MEASURED.md](docs/MEASURED.md#mutation-testing) |
-| Test counts | measured on 2026-12-12 | `npm test` prints the engine, Forge app, playground and benchmark counts; `pytest -q verification` the Python count. CI runs all of them on every PR |
+| Test counts | measured on 2026-12-14 | `npm test` prints the engine, Forge app, playground and benchmark counts; `pytest -q verification` the Python count. CI runs all of them on every PR |
 | 3,000 and 2,000 random cases per differential test | a parameter in the tests | `N_CASES` in `verification/test_*_differential.py` |
 | Newest 200 work items (plant explorer, daily clock) | a limit in the code | `MAX_ITEMS` in `apps/forge/backend/project.ts` |
-| App version 9.10.0 on the development site | as deployed, 2026-12-12, built from main `3da480f` | not reproducible from a clone: `forge deploy` prints it for the deployer |
+| App 4.0.0 in production and on the development site | as deployed, 2026-12-14, built from main `da1a296` | not reproducible from a clone: `forge deploy` prints it for the deployer |
+| The app images on this page | the UI bundle rendered on the demo plant with the engine's answers | `docs/shots/` ([README](docs/shots/README.md)): `fixtures.ts`, then `capture.mjs`; the animated SVGs with `node docs/shots/svg.mjs` |
 
 ```bash
 npm ci
@@ -478,6 +536,7 @@ without it.
 | [`test-vectors`](test-vectors) | Shared test vectors |
 | [`demo-plant`](demo-plant) | The 50-item demo plant, its generator, 40 demo changes and the measurement |
 | [`benchmark`](benchmark) | 42 pre-registered cases against three gates |
+| [`docs/shots`](docs/shots) | The README images: the real UI rendered on the demo plant, and the animated SVGs |
 | [`docs`](docs) | [Engineering basis](docs/ENGINEERING-BASIS.md), [architecture](docs/ARCHITECTURE.md), [Rovo agent](docs/ROVO-AGENT.md), [Teamwork Graph queries](docs/TEAMWORK-GRAPH.md), [measured results](docs/MEASURED.md) |
 
 Privacy: [PRIVACY.md](PRIVACY.md). Help: [SUPPORT.md](SUPPORT.md).
