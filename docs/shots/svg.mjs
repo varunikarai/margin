@@ -383,7 +383,7 @@ function numbers(t) {
       cx += cw;
     });
     n++;
-    return `<g class="${cls}" font-size="${size}" fill="${fill}">${out}</g>`;
+    return `<g class="${cls}" font-size="${size}" fill="${fill}">${out}</g></g>`;
   };
   const cell = (i, label, big, bigFill, small, lines) => {
     const x = 40 + i * 305;
