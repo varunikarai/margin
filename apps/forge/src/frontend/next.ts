@@ -28,23 +28,25 @@ export function editAction(a: VerdictOutput): { label: string; primary: boolean 
 }
 
 /**
- * The form fields the check is waiting for. Today one case: C2 returned
- * NEEDS_DATA because its estimate sits too close to the limit, and its own
- * arithmetic says the vendor curve is required, so the vendor shutoff head is
- * the missing value.
+ * The form fields the check is waiting for, from C2's own arithmetic when it
+ * returned NEEDS_DATA. Its estimate sits too close to the limit and the vendor
+ * curve is required: the vendor shutoff head. Or the relief valve is listed for
+ * this case but the pump's flow with the change in is not given: that flow.
  */
 export function neededFields(a: VerdictOutput | null | undefined): string[] {
   if (!a) return [];
   const c2 = a.checks.find((c) => c.checkId === "C2");
-  if (c2 && c2.status === "NEEDS_DATA" && c2.estimate && c2.arithmetic.some((s) => s.includes("vendor curve required"))) {
-    return ["shutoffHeadM"];
-  }
-  return [];
+  if (!c2 || c2.status !== "NEEDS_DATA") return [];
+  const needed: string[] = [];
+  if (c2.estimate && c2.arithmetic.some((s) => s.includes("vendor curve required"))) needed.push("shutoffHeadM");
+  if (c2.arithmetic.some((s) => s.includes("flow at relieving pressure with this change in is not given"))) needed.push("flowAtRelievingPressureM3h");
+  return needed;
 }
 
 /** What the form says under a field the check is waiting for. */
 export const NEEDED_TEXT: Record<string, string> = {
   shutoffHeadM: "The check is waiting for this: the shutoff head read from the vendor's curve for the new impeller.",
+  flowAtRelievingPressureM3h: "The check is waiting for this: the pump's flow at the relieving pressure, read from the vendor's curve with this change in.",
 };
 
 /** The helper under the vendor shutoff head: the value on record belongs to the impeller on record (the engine scales from that pair). */

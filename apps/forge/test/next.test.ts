@@ -4,7 +4,7 @@ import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { loadPlant } from "../backend/core/plant.ts";
 import { equipmentOptions } from "../backend/core/proposal.ts";
 import { assess, inputProblem } from "../backend/core/verdict.ts";
-import { editAction, neededFields, savedNote, shutoffHeadHelper } from "../src/frontend/next.ts";
+import { NEEDED_TEXT, editAction, neededFields, savedNote, shutoffHeadHelper } from "../src/frontend/next.ts";
 
 const now = new Date("2026-12-04T00:00:00Z");
 const assessOf = (slot: string) => assess(parseChange("X", DEMO_CHANGES.find((d) => d.slot === slot)!.change), loadPlant(), now);
@@ -36,6 +36,18 @@ describe("NEEDS_DATA leads to the missing data", () => {
 
   it("the BLOCK on an estimate (P-101 at 260 mm) is not NEEDS_DATA, so no field is marked as missing", () => {
     expect(neededFields(assessOf("change-1"))).toEqual([]);
+  });
+
+  it("P-601 at 2000 kg/m3: the valve is listed, so the flow with this change in is what is missing", () => {
+    const density = { densityMax: { value: 2000, unit: "kg/m3" } };
+    const of = (newSpec: object) => assess(parseChange("X", { assetTag: "P-601", type: "permanent", newSpec }), loadPlant(), now);
+    const a = of(density);
+    expect(a.status).toBe("NEEDS_DATA");
+    expect(neededFields(a)).toEqual(["flowAtRelievingPressureM3h"]);
+    for (const f of neededFields(a)) expect(NEEDED_TEXT[f]).toBeDefined();
+    const given = of({ ...density, flowAtRelievingPressure: { value: 11, unit: "m3/h", source: "VENDOR", ref: "vendor curve" } });
+    expect(given.status).toBe("NEEDS_MOC");
+    expect(neededFields(given)).toEqual([]);
   });
 
   it("no assessment, no needed fields", () => {

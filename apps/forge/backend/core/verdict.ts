@@ -276,7 +276,7 @@ export function nextStep(a: Assessment): string {
       if (ids.has("UNITS")) {
         return "Check the unit of the value named above and correct it in the Margin panel (Edit change). If it is right, correct the plant register first; the change is checked again when saved.";
       }
-      return "Add the missing data in the Margin panel (for example the vendor shutoff head), then save; it is checked again when saved.";
+      return "Add the missing data in the Margin panel (for example the vendor shutoff head, or the vendor flow at relieving pressure), then save; it is checked again when saved.";
     case "NEEDS_MOC": {
       const carried = a.limits.find((l) => l.carriedBy);
       if (carried) {
