@@ -154,7 +154,8 @@ plant data set once under `margin.plant.<sha256>`, and the package link under
 
 - `backend/` TypeScript for every function. `backend/core/` is pure (no Forge APIs) and fully unit tested.
 - `src/index.js` is **generated** by `npm run build` (esbuild bundles `backend/` with the engine). The manifest's handlers point at it. It is git-ignored.
-- `src/frontend/margin.tsx` is the UI Kit view shared by both panels; `panel.tsx` and `context.tsx` are their entry files, bundled by Forge.
+- `ui/` is the Custom UI (React, built with Vite to `static/ui` by `npm run build`). `ui/src/main.tsx` is the one entry for the issue panel, the context panel, the register page and the plant explorer; `ui/src/screens/` has a file for each.
+- `src/frontend/` is pure logic the Custom UI imports (next steps, limit bars, history groups, the wording of statuses and errors), with no Forge imports, so it is unit tested. The MOC package uses the limit bars too.
 - `backend/store.ts` is the only code that touches the history store.
 - `skills/review-plant-change/SKILL.md` is the Rovo skill.
 

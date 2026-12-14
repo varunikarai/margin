@@ -100,8 +100,12 @@
   }
   .datasheet tr {
     display: grid;
-    grid-template-columns: 1fr auto;
+    grid-template-columns: 1fr 1.4fr auto;
     border-bottom: 1px solid var(--hair);
+  }
+  /* A cell's width counts against its grid column here, so the table's 34% would shrink the input. */
+  .datasheet td:nth-child(3) {
+    width: auto;
   }
   .datasheet th,
   .datasheet td {
