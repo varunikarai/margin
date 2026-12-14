@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isIncident } from "../backend/core/graph.ts";
 import { isIncidentItem } from "../src/frontend/next.ts";
@@ -21,14 +20,5 @@ describe("an incident's empty panel", () => {
     }
     expect(isIncidentItem(cases[0]!)).toBe(true);
     expect(isIncidentItem(cases[2]!)).toBe(false);
-  });
-
-  it("does not lead with Propose a change on an incident", () => {
-    const src = readFileSync(new URL("../src/frontend/margin.tsx", import.meta.url), "utf8");
-    const empty = src.slice(src.indexOf("if (!data.assessment) {"));
-    expect(empty).toMatch(/incident \?/);
-    const branch = empty.slice(empty.indexOf("incident ?"), empty.indexOf(") : ("));
-    expect(branch).toContain('header="An incident, not a change"');
-    expect(branch).not.toMatch(/appearance="primary"/);
   });
 });

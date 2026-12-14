@@ -22,6 +22,7 @@
 
 /* Jira dark mode (view.theme.enable sets data-color-mode on <html>). */
 [data-color-mode="dark"] {
+  color-scheme: dark;
   --sheet: #1d1f1d;
   --surface: #232522;
   --ground: #171816;

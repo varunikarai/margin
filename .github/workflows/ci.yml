@@ -45,6 +45,8 @@ jobs:
       - run: npm ci
       - run: npm run build --workspace @margin/forge
       - run: npm run check:manifest --workspace @margin/forge
+      - name: Custom UI bundle has no inline style, network URL or absolute path
+        run: npm run check:ui --workspace @margin/forge
       - name: forge lint
         if: env.FORGE_API_TOKEN != ''
         working-directory: apps/forge

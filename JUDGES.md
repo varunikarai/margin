@@ -108,7 +108,7 @@ Leave the date off to evaluate C4 against today.
 npm test
 ```
 About 5 s. Expected, among the lines: `Tests  410 passed (410)` (engine)
-and `Tests  978 passed (978)` (Forge app, which pins all eight verdicts in
+and `Tests  1054 passed (1054)` (Forge app, which pins all eight verdicts in
 `apps/forge/test/demo.test.ts`).
 
 ```bash

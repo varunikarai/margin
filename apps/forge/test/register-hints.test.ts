@@ -1,7 +1,6 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { readRegister } from "../backend/core/registerCsv.ts";
-import { splitValueHint } from "../src/frontend/registerHints.ts";
+import { splitValueHint } from "../ui/src/screens/registerHints.ts";
 
 // Found by hand on the register page (dev 8.15.0), as the admin: a row with "9,5" for a shutoff
 // head was answered "Line 3: expected 8 columns, found 9", with nothing saying why.
@@ -23,17 +22,5 @@ describe("a row split by a comma inside a value", () => {
   it("says nothing when no row has too many columns", () => {
     expect(splitValueHint([{ line: 2, message: "expected 8 columns, found 7" }])).toBeUndefined();
     expect(splitValueHint([])).toBeUndefined();
-  });
-
-  it("is shown under the problems on the register page", () => {
-    const src = readFileSync(new URL("../src/frontend/register.tsx", import.meta.url), "utf8");
-    expect(src).toContain("splitValueHint(result.errors)");
-  });
-
-  // Seen on the same page: Check, Import and "Show the register in use as CSV" were spread across
-  // the full width, the way the panel's buttons were before they were put in an Inline.
-  it("keeps the buttons at their own width", () => {
-    const src = readFileSync(new URL("../src/frontend/register.tsx", import.meta.url), "utf8");
-    expect(src).toMatch(/<Inline>\s*<ButtonGroup>\s*<LoadingButton appearance="primary"/);
   });
 });

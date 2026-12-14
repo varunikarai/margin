@@ -194,3 +194,29 @@
 .limitbar-ink .limitbar-state {
   color: var(--ink);
 }
+
+/* ---- Banner ---- */
+.banner {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 8px 12px;
+  border-left: 3px solid var(--dim);
+  background: var(--surface);
+}
+.banner p {
+  margin: 0;
+}
+.banner-title {
+  font-weight: 600;
+}
+.banner-error {
+  border-left-color: var(--red);
+  background: var(--red-wash);
+}
+.banner-warning {
+  border-left-color: var(--amber);
+}
+.banner-success {
+  border-left-color: var(--ink);
+}

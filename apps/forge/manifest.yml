@@ -16,19 +16,17 @@ modules:
   jira:issuePanel:
     - key: margin-verdict-panel
       title: Margin
-      resource: panel
+      resource: ui
       resolver:
         function: panel-resolver-fn
-      render: native
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
   jira:issueContext:
     - key: margin-verdict-context
       title: Margin
       label: Design-limit check
-      resource: context
+      resource: ui
       resolver:
         function: panel-resolver-fn
-      render: native
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
       dynamicProperties:
         function: glance-fn
@@ -41,10 +39,9 @@ modules:
   jira:adminPage:
     - key: margin-register
       title: Margin equipment register
-      resource: register
+      resource: ui
       resolver:
         function: register-resolver-fn
-      render: native
   jira:globalPage:
     - key: margin-explorer
       title: Margin plant explorer
@@ -369,12 +366,6 @@ modules:
     - key: c4-clock-fn
       handler: index.c4Clock
 resources:
-  - key: panel
-    path: src/frontend/panel.tsx
-  - key: context
-    path: src/frontend/context.tsx
-  - key: register
-    path: src/frontend/register.tsx
   - key: ui
     path: static/ui
 permissions:
