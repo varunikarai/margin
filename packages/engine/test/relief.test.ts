@@ -83,6 +83,27 @@ describe("relief rule, row by row", () => {
     expect(relief(plantWith(), { ...VENDOR_260, flowAtRelievingPressure: m(19, "m3/h", "VENDOR") }).status).toBe("PASS");
   });
 
+  it("only a value that is really below the record counts as lowering the flow (C5-1.2.1)", () => {
+    // Each of these beside the 1.8 typed for 18: if it counted as lowering the flow, the slip would be credited and pass.
+    const beside: Record<string, unknown>[] = [
+      { densityMax: m(850, "kg/m3", "USER") }, // restated as on record
+      { speed: m(2900, "rpm", "USER") }, // no speed on record
+      { densityMax: { value: "700", unit: "kg/m3", source: "USER" } }, // not a number
+      { densityMax: m(1, "barg", "USER") }, // another dimension
+      { densityMax: m(1, "furlong", "USER") }, // no such unit
+      { densityMax: undefined },
+    ];
+    for (const extra of beside) {
+      const spec = { ...VENDOR_260, ...extra, flowAtRelievingPressure: m(1.8, "m3/h", "VENDOR") } as Change["newSpec"];
+      expect(relief(plantWith(), spec), JSON.stringify(extra)).toMatchObject({ status: "NEEDS_DATA", staleFlow: true });
+    }
+  });
+
+  it("a flow typed in a unit that cannot be read is refused as such, not replaced by the record", () => {
+    const small = plantWith({ setPressure: m(10, "barg"), ratedCapacity: m(17, "m3/h") });
+    expect(() => relief(small, { ...VENDOR_260, flowAtRelievingPressure: m(1.8, "furlong", "VENDOR") })).toThrow(/furlong/);
+  });
+
   it("the recorded flow is only a lower bound when the change raises the flow: never enough, but enough to refuse", () => {
     const up = [VENDOR_260, { impellerDiameter: m(260, "mm", "USER") }, { speed: m(3000, "rpm", "USER") }, { shutoffHead: m(110, "m", "VENDOR") }, { suctionPressureMax: m(3, "barg", "USER") }, { densityMax: m(851, "kg/m3", "USER") }];
     for (const spec of up) {
