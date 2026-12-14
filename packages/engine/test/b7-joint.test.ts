@@ -73,12 +73,13 @@ describe("B7 shared test vectors", () => {
 describe("B7 joint evaluation", () => {
   const v1 = byId("j-001");
 
-  it("leaves each change's own verdict unchanged: C2 and C5 PASS for each alone, so each can be approved", () => {
+  it("leaves each change's own verdict unchanged: C2 sends each to review and C5 passes it, so each can be approved", () => {
     for (const c of v1.openChanges.concat(v1.change)) {
       const v = evaluate(c, v1.plant, v1.config);
       // C1 sends a changed spec to MOC review (NEEDS_MOC), which Approve allows.
       expect(v.status).toBe("NEEDS_MOC");
-      for (const id of ["C2", "C5"]) expect(v.results.find((r) => r.checkId === id)!.status).toBe("PASS");
+      expect(v.results.find((r) => r.checkId === "C2")!.status).toBe("NEEDS_MOC"); // within 10% of the limit (C2-1.4.0)
+      expect(v.results.find((r) => r.checkId === "C5")!.status).toBe("PASS");
     }
   });
 
@@ -87,10 +88,10 @@ describe("B7 joint evaluation", () => {
     const c2 = j.runs.find((r) => r.result.checkId === "C2")!;
     expect(c2.changeIds).toEqual(["MOC-201", "MOC-202"]);
     expect(c2.result.arithmetic[0]).toBe("Combined state of P-101: MOC-201 + MOC-202.");
-    expect(c2.result.arithmetic[1]).toBe("Alone: MOC-201 PASS, MOC-202 PASS. Together: BLOCK.");
+    expect(c2.result.arithmetic[1]).toBe("Alone: MOC-201 NEEDS_MOC, MOC-202 NEEDS_MOC. Together: BLOCK.");
     expect(c2.result.arithmetic.some((l) => l.includes("p_max = 1.9000 barg + 8.2551 bar = 10.1551 barg"))).toBe(true);
     expect(c2.result.limitHit?.name).toBe("E-101 design pressure");
-    expect(j.arithmetic).toContain("C2 on P-101: MOC-201 PASS, MOC-202 PASS alone, BLOCK together.");
+    expect(j.arithmetic).toContain("C2 on P-101: MOC-201 NEEDS_MOC, MOC-202 NEEDS_MOC alone, BLOCK together.");
     expect(j.arithmetic[0]).toContain("MOC-201 (temporary: suctionPressureMax 1.9 barg)");
   });
 
@@ -147,7 +148,7 @@ describe("B7 joint evaluation", () => {
       newSpec: { designPressure: { value: 9.5, unit: "barg", source: "USER" } },
     };
     const suction = v1.openChanges[0]!;
-    expect(evaluate(suction, plant, v1.config).results.find((r) => r.checkId === "C2")!.status).toBe("PASS");
+    expect(evaluate(suction, plant, v1.config).results.find((r) => r.checkId === "C2")!.status).toBe("NEEDS_MOC");
     const j = evaluateJoint(derate, [suction], plant, v1.config);
     const c2 = j.runs.find((r) => r.result.checkId === "C2")!;
     expect(c2.result.status).toBe("BLOCK");
@@ -219,7 +220,45 @@ describe("what another item's approved change sets is laid over the plant (J-1.2
     expect(c2On(v).result.status).toBe("BLOCK");
   });
 
+  it("lays over another item's routing and yes/no facts, and says so", () => {
+    const facts: Change = { id: "MOC-4", assetTag: "E-101", type: "permanent", oldSpec: {}, newSpec: { canBeBlockedIn: false, downstream: ["V-1", "V-2"], material: "SS316" } };
+    const line = c2On(evaluateJoint(pump, [facts], plant(), base.config)).result.arithmetic[0];
+    expect(line).toContain("E-101.canBeBlockedIn = false (MOC-4)");
+    expect(line).toContain("E-101.downstream = V-1, V-2 (MOC-4)");
+    expect(line).not.toContain("material"); // free text no check reads
+  });
+
   it("refuses a relief basis that is not one, as input", () => {
     expect(() => evaluateJoint(pump, [relief("PSV-101")], plant(), base.config)).toThrow(/reliefBasis/);
+  });
+});
+
+describe("a flow at relieving pressure holds for the change that gives it (J-1.3.0)", () => {
+  const v = byId("j-013");
+  const others = v.openChanges as Change[];
+  const c2 = (candidate: Change, open: Change[]) =>
+    evaluateJoint(candidate, open, v.plant, v.config).runs.find((r) => r.result.checkId === "C2")!.result;
+
+  it("says which flow it did not take, and why", () => {
+    const r = c2(v.change, others);
+    expect(r.status).toBe("NEEDS_DATA");
+    expect(r.arithmetic[0]).toContain("P-101.flowAtRelievingPressure 22 m3/h");
+    expect(r.arithmetic[0]).toContain("read as a lower bound (given without MOC-201)");
+  });
+
+  it("takes it when every change that raises the flow gives that same flow", () => {
+    const flow = v.change.newSpec["flowAtRelievingPressure"]!;
+    expect(c2(v.change, others.map((c) => ({ ...c, newSpec: { ...c.newSpec, flowAtRelievingPressure: flow } }))).status).toBe("NEEDS_MOC");
+  });
+
+  it("still refuses a valve the lower bound already exceeds", () => {
+    const more = { ...v.change, newSpec: { ...v.change.newSpec, flowAtRelievingPressure: { value: 31, unit: "m3/h", source: "VENDOR" as const } } };
+    expect(c2(more, others).status).toBe("BLOCK");
+  });
+
+  it("takes it when the other change does not raise the flow", () => {
+    const lower: Change = { id: "MOC-203", assetTag: "P-101", type: "permanent", oldSpec: {}, newSpec: { densityMax: { value: 840, unit: "kg/m3", source: "USER" } } };
+    const higher = { ...v.change, newSpec: { ...v.change.newSpec, shutoffHead: { value: 105, unit: "m", source: "VENDOR" as const } } };
+    expect(c2(higher, [lower]).status).toBe("NEEDS_MOC");
   });
 });

@@ -192,6 +192,17 @@ def test_p_exceed_is_compared_on_enough_cases_and_spans_its_range(runs):
     assert sum(1 for v in values if 0 < v < 1) > 100
 
 
+@needs_node
+def test_the_review_band_is_reached_on_both_sides(runs):
+    """C2-1.4.0: the agreement above covers a firm pressure sent to review and the pump on record that is not."""
+    def in_band(case, py):
+        limit = min((e["design"]["designPressure"]["value"] for e in case["plant"][1:] if e["design"]), default=None)
+        return limit is not None and not py.get("rejected") and not py["estimate"] and \
+            limit * (1 - case["config"]["estimateBand"]) <= py["p"] < limit
+    got = [py["status"] for case, py, _ in runs if in_band(case, py)]
+    assert got.count("NEEDS_MOC") > 30 and got.count("PASS") > 20
+
+
 N_BELOW = 600
 SEED_BELOW = 20261207
 
@@ -238,5 +249,5 @@ def test_both_refuse_a_suction_pressure_below_absolute_zero_and_compute_just_abo
             continue                                    # rejected for another reason in both
         tested += 1
         assert py_b.get("rejected") and ts_b.get("rejected"), (py_b, ts_b)
-        assert py_a["status"] in ("PASS", "BLOCK", "NEEDS_DATA")
+        assert py_a["status"] in ("PASS", "NEEDS_MOC", "BLOCK", "NEEDS_DATA")
     assert tested > 0.8 * N_BELOW

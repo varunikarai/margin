@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { approvedOf, inForce } from "../backend/approved.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { buildRecord, replay } from "../backend/core/history.ts";
@@ -27,15 +27,23 @@ describe("a change checked together with the approved ones", () => {
     expect(run("MOC-4", demo("change-4"), [SUCTION]).assessment.status).toBe("BLOCK");
   });
 
-  it("the refusal says it passes alone, names the approved change and shows the arithmetic", () => {
+  it("the refusal says it is allowed alone, names the approved change and shows the arithmetic", () => {
     const a = run("MOC-8", demo("change-8"), [IMPELLER]).assessment;
     const m = refusalMessage(a);
     expect(m.split("\n")[0]).toBe(
-      "Refused by Margin: P-101's change passes alone, but together with MOC-4, already approved, it exceeds E-101 design pressure, 10.24 barg against 10.00 barg. Do not approve both.",
+      "Refused by Margin: P-101's change is allowed alone, but together with MOC-4, already approved, it exceeds E-101 design pressure, 10.24 barg against 10.00 barg. Do not approve both.",
     );
-    expect(m).toContain("C2 on P-101: MOC-4 PASS, MOC-8 PASS alone, BLOCK together.");
+    expect(m).toContain("C2 on P-101: MOC-4 NEEDS_MOC, MOC-8 NEEDS_MOC alone, BLOCK together.");
+    expect(m.split("\n").find((l) => /^[A-Z]+\d? [A-Z_]+( \(estimate\))?:$/.test(l))).toBe("B7 BLOCK:"); // the reason leads, so it is never what a long message loses
     expect(nextStep(a)).toContain("with MOC-4 already approved it does not");
     expect(plantMap(a, plant)!.line).toContain("Together with MOC-4, already approved: 10.24 barg");
+  });
+
+  it("a refusal lists the checks that decided, then the others, each once and never one that passed", () => {
+    const a = checkRaw("MOC-6", demo("change-6"), plant, now);
+    const short = { ...a, checks: a.checks.map((c) => ({ ...c, arithmetic: [`${c.checkId} line`] })) };
+    expect(short.checks.map((c) => `${c.checkId} ${c.status}`)).toEqual(["C1 NEEDS_MOC", "C2 NEEDS_DATA", "C5 PASS"]);
+    expect(refusalMessage(short).split("\n").slice(3, -1)).toEqual(["C2 NEEDS_DATA (estimate):", "  C2 line", "C1 NEEDS_MOC:", "  C1 line"]);
   });
 
   it("leaves the verdict as it is when nothing is approved, or only off the path, or the item itself", () => {
@@ -45,11 +53,21 @@ describe("a change checked together with the approved ones", () => {
     }
   });
 
-  it("adds a passing line when both hold together", () => {
+  it("adds a review line when both hold together but close to the limit, with what the review must cover", () => {
     const { assessment: a } = run("MOC-8", demo("change-8"), [{ id: "MOC-3", change: demo("change-3") }]);
     expect(a).toMatchObject({ status: "NEEDS_MOC", allowed: true, together: ["MOC-3"] });
-    expect(a.checks.at(-1)).toMatchObject({ checkId: "B7", status: "PASS" });
+    expect(a.checks.at(-1)).toMatchObject({
+      checkId: "B7",
+      status: "NEEDS_MOC",
+      notes: ["MOC-3 is approved and not yet closed. The MOC review must cover the combined state above.", expect.stringContaining("within 10% of the design pressure of E-101")],
+    });
     expect(a.headline).toBe(checkRaw("MOC-8", demo("change-8"), plant, now).headline);
+  });
+
+  it("keeps the change's own headline when the two verdicts are equal", () => {
+    const same = { assetTag: "P-101", newSpec: { suctionPressureMax: { value: 1.5, unit: "barg" } } };
+    const { assessment: a } = run("MOC-9", same, [{ id: "MOC-3", change: demo("change-3") }]);
+    expect(a).toMatchObject({ status: "PASS", together: ["MOC-3"], headline: checkRaw("MOC-9", same, plant, now).headline });
   });
 
   it("a change its own checks refuse is returned as it is", () => {
@@ -70,6 +88,55 @@ describe("a change checked together with the approved ones", () => {
     expect(run("MOC-8", demo("change-8"), [{ id: "MOC-9", change: bad }]).assessment).toMatchObject({ status: "NEEDS_DATA", allowed: false });
     // The same on equipment off the path does not matter here.
     expect(run("MOC-8", demo("change-8"), [{ id: "MOC-9", change: { ...bad, assetTag: "P-102" } }]).assessment.allowed).toBe(true);
+  });
+
+  it("names one, two or three approved changes as a sentence would", () => {
+    const also = (id: string, newSpec: Record<string, unknown>): ApprovedChange => ({ id, change: { assetTag: "P-101", newSpec } });
+    const more = [IMPELLER, also("MOC-5", { supplier: "Acme" }), also("MOC-6", { bearing: "ball" })];
+    const by = (n: number) => run("MOC-8", demo("change-8"), more.slice(0, n)).assessment;
+    expect([1, 2, 3].map((n) => by(n).headline.split(", already approved")[0])).toEqual(["P-101 together with MOC-4", "P-101 together with MOC-4 and MOC-5", "P-101 together with MOC-4, MOC-5 and MOC-6"]);
+    expect(by(1).checks.at(-1)!.notes[0]).toContain("MOC-4 is approved and not yet closed");
+    expect(by(2).checks.at(-1)!.notes[0]).toContain("MOC-4 and MOC-5 are approved and not yet closed");
+  });
+
+  it("the line carries the limit it exceeded and the maths of the check that decided", () => {
+    const { assessment: a } = run("MOC-8", demo("change-8"), [IMPELLER]);
+    expect(a.limits[0]).toMatchObject({ checkId: "B7", name: "E-101 design pressure", exceeded: true, limit: expect.closeTo(10, 9) });
+    expect(a.checks.at(-1)).toMatchObject({ estimate: false, maths: { formula: expect.stringContaining("p_max") } });
+  });
+
+  it("a passing line adds no limit, is no estimate, and says what ran", () => {
+    const mild = { assetTag: "P-102", newSpec: { suctionPressureMax: { value: 1.6, unit: "barg" } } };
+    const own = checkRaw("MOC-9", mild, plant, now);
+    const { assessment: a } = run("MOC-9", mild, [{ id: "MOC-2", change: demo("change-2") }]);
+    expect(a.checks.at(-1)).toMatchObject({ checkId: "B7", status: "PASS" });
+    expect(a).toMatchObject({ status: "NEEDS_MOC", headline: own.headline }); // a passing joint check never relaxes the change's own verdict
+    expect(a.limits).toEqual(own.limits);
+    expect(a.checks.at(-1)).toMatchObject({ estimate: false, notes: [], maths: { formula: expect.stringContaining("at once") } });
+    expect(a.checks.at(-1)!.arithmetic).toEqual(expect.not.arrayContaining([expect.stringContaining("Combined state")]));
+  });
+
+  it("says when the combined pressure is an estimate", () => {
+    const guess: ApprovedChange = { id: "MOC-9", change: { assetTag: "P-101", newSpec: { densityMax: { value: 900, unit: "kg/m3", source: "ESTIMATE" } } } };
+    expect(run("MOC-8", demo("change-8"), [IMPELLER, guess]).assessment.checks.at(-1)).toMatchObject({ status: "BLOCK", estimate: true });
+  });
+
+  it("an approved value the engine refuses to read makes it NEEDS_DATA; a bug is thrown, never read as a verdict", () => {
+    const cubit: ApprovedChange = { id: "MOC-9", change: { assetTag: "P-101", newSpec: { densityMax: { value: 850, unit: "cubit" } } } };
+    const { assessment: a } = run("MOC-8", demo("change-8"), [cubit]);
+    expect(a).toMatchObject({ status: "NEEDS_DATA", allowed: false });
+    expect(a.checks.at(-1)).toMatchObject({ estimate: false, arithmetic: [expect.stringContaining("cubit")] });
+    expect(a.headline).not.toContain("Error");
+    const broken: ApprovedChange = { id: "MOC-9", change: { assetTag: "P-101", get newSpec() { throw new TypeError("a bug"); } } };
+    expect(() => run("MOC-8", demo("change-8"), [broken])).toThrow("a bug");
+    const clock = vi.spyOn(Date.prototype, "toISOString");
+    const own = checkRaw("MOC-8", demo("change-8"), plant, now);
+    clock.mockImplementation(() => { throw new TypeError("another bug"); });
+    try {
+      expect(() => withApproved(own, demo("change-8"), [IMPELLER], plant)).toThrow("another bug");
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("the record keeps the approved changes that counted, so a replay reproduces the refusal", () => {

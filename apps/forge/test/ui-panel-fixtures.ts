@@ -49,8 +49,10 @@ function panelOf(key: string, raw: { assetTag: string }, approved: { id: string;
 export const MOC23 = () => panelOf("MOC-23", demo("change-1"));
 /** MOC-33: P-101 suction 1.5 → 1.9 barg, refused together with MOC-26 (the 260 mm impeller on its vendor curve), already approved. */
 export const MOC33 = () => panelOf("MOC-33", demo("change-8"), [{ id: "MOC-26", change: demo("change-4") }]);
-/** MOC-26: the 260 mm impeller on its vendor curve: within the C2 limit, NEEDS_MOC from C1 (not a replacement in kind). */
+/** MOC-26: the 260 mm impeller on its vendor curve: under the C2 limit but within 10% of it, so C2 asks for the review too. */
 export const MOC26 = () => panelOf("MOC-26", demo("change-4"));
+/** The same impeller in P-102, far below E-102's limit: C2 passes, NEEDS_MOC from C1 alone (not a replacement in kind). */
+export const C1_ONLY = () => panelOf("MOC-24", demo("change-2"));
 /** A temporary change past its end date: C4 BLOCK, with C2's limit within (the same-spec impeller of change-3). */
 export const EXPIRED = () => panelOf("MOC-41", { ...demo("change-3"), type: "temporary", expiry: "2026-11-01" } as unknown as { assetTag: string });
 /** MOC-25: the same 240 mm impeller from a new supplier, PASS. */

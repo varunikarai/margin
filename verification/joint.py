@@ -1,5 +1,5 @@
 """Independent mirror of B7: the joint evaluation of the open changes on one
-pressure path (docs/ENGINEERING-BASIS.md#b7, J-1.2.0).
+pressure path (docs/ENGINEERING-BASIS.md#b7, J-1.3.0).
 
 Written from the basis section and the shared vectors, with the single-change
 verdicts taken from the independent verifiers (c2.py, c3.py, c5.py, c6.py),
@@ -16,7 +16,8 @@ The rules, in the order the basis gives them:
 2. The other open changes on that path, each counted once, sorted by id.
    None: PASS, nothing compounds, no runs.
 3. Combined state of each asset: its changes (the candidate included),
-   sorted by id, merged field by field over newSpec and proposedSetpoints.
+   sorted by id, merged field by field; a change's fields are its newSpec with
+   its proposedSetpoints over it, as C3 reads them.
    A field a later change sets to a value different from the first is a
    conflict; any conflict makes the verdict NEEDS_DATA with no runs. Not a
    conflict (J-1.1.0): an administrative field, or a value equal to the one on
@@ -39,8 +40,9 @@ import c2
 import c3
 import c5
 import c6
+import relief
 
-FORMULA_VERSION = "J-1.2.0"
+FORMULA_VERSION = "J-1.3.0"
 SEVERITY = {"PASS": 0, "NEEDS_MOC": 1, "NEEDS_DATA": 2, "BLOCK": 3}
 # Basis, B7 rule 3: no limit depends on these.
 ADMINISTRATIVE = {"supplier", "purchaseOrder", "workOrder", "requestedBy", "notes", "label"}
@@ -113,13 +115,20 @@ def _on_record(v: Any, recorded: Any) -> bool:
     return same(v, recorded)
 
 
-def _merge(changes: list[dict], key: str, record: dict) -> tuple[dict, int]:
+FLOW = "flowAtRelievingPressure"
+
+
+def _fields(ch: dict) -> dict:
+    return {**(ch.get("newSpec") or {}), **(ch.get("proposedSetpoints") or {})}
+
+
+def _merge(changes: list[dict], record: dict) -> tuple[dict, int]:
     """One value per field. The values that move the field off its record count;
     with none, the first value stands. Every moving value that differs from the
     first moving one is a conflict, unless the field is administrative."""
     asked: dict[str, list] = {}
     for ch in changes:
-        for k, v in (ch.get(key) or {}).items():
+        for k, v in _fields(ch).items():
             asked.setdefault(k, []).append(v)
     out: dict[str, Any] = {}
     conflicts = 0
@@ -178,14 +187,11 @@ def verify(vector: dict[str, Any]) -> JointResult:
     for tag in sorted(assets):
         item = next((e for e in plant if e["tag"] == tag), {})
         record = {**(item.get("design") or {}), "reliefBasis": item.get("reliefBasis")}
-        new, k1 = _merge(assets[tag], "newSpec", record)
-        sp, k2 = _merge(assets[tag], "proposedSetpoints", {})
-        n_conflicts += k1 + k2
+        new, k = _merge(assets[tag], record)
+        n_conflicts += k
         ch = {"id": " + ".join(c["id"] for c in assets[tag]), "assetTag": tag,
               "type": "temporary" if any(c["type"] == "temporary" for c in assets[tag]) else "permanent",
               "oldSpec": {}, "newSpec": new}
-        if sp:
-            ch["proposedSetpoints"] = sp
         combined[tag] = ch
     if n_conflicts:
         return JointResult("NEEDS_DATA", path, contributing, ("conflict",) * n_conflicts)
@@ -214,6 +220,13 @@ def verify(vector: dict[str, Any]) -> JointResult:
                 elif k == "downstream" and isinstance(v, list):
                     item["downstream"] = v
             laid.append(item)
+        # J-1.3.0: a flow given by one change does not hold once another raises it.
+        pump = next((e for e in plant if e["tag"] == tag), None)
+        flow = ch["newSpec"].get(FLOW)
+        if pump is not None and _quantity(flow) and any(
+                FLOW not in _fields(c) and relief.raises_flow(c.get("newSpec") or {}, pump.get("design") or {}) for c in assets[tag]):
+            ch = {**ch, "newSpec": {k: v for k, v in ch["newSpec"].items() if k != FLOW}}
+            laid = [{**e, "design": {**(e.get("design") or {}), FLOW: flow}} if e["tag"] == tag else e for e in laid]
         for check in ("C2", "C3", "C5", "C6"):
             r = _run(check, ch, laid, config)
             if r is None:

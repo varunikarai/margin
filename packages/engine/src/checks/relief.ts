@@ -37,20 +37,25 @@ export interface ItemResult {
   line: string;
   note?: string;
   limitHit?: CheckResult["limitHit"];
-  /** Covered and set right, but the only flow is the record's, a lower bound under the new curve. */
+  /** Covered and set right, but the only flow is the record's, a lower bound once the change is in. */
   staleFlow?: true;
 }
 
-/** The fields whose increase moves the pump curve up: more flow at any given pressure. */
-export const HYDRAULIC_FIELDS = ["impellerDiameter", "speed", "shutoffHead"] as const;
+/**
+ * The pump fields whose increase gives more flow at the relieving pressure: the
+ * first three raise the curve; a higher suction pressure or a denser liquid
+ * leaves less head to make up, (P_relieving - P_s) / (rho g), so the pump runs
+ * further out on the same curve (C5-1.2.0).
+ */
+export const FLOW_FIELDS = ["impellerDiameter", "speed", "shutoffHead", "suctionPressureMax", "densityMax"] as const;
 
 /**
- * Whether the change can raise the pump's flow at a given pressure: a larger
- * impeller, a higher speed or a higher vendor shutoff head than on record. A
- * value that cannot be compared with the record counts as raising it.
+ * Whether the change can raise the pump's flow at the relieving pressure: any of
+ * the fields above higher than on record. A value that cannot be compared with
+ * the record counts as raising it.
  */
-export function raisesCurve(change: Change, pump: Equipment): boolean {
-  return HYDRAULIC_FIELDS.some((k) => {
+export function raisesFlow(change: Change, pump: Equipment): boolean {
+  return FLOW_FIELDS.some((k) => {
     if (!(k in change.newSpec)) return false;
     const next = change.newSpec[k] as Measured | undefined;
     const rec = pump.design[k];
@@ -68,17 +73,55 @@ export function raisesCurve(change: Change, pump: Equipment): boolean {
 /**
  * The pump's flow at the relieving pressure. The change's own value when it
  * gives one. Otherwise the value on record, which is an upper bound while the
- * change does not raise the curve (a trim, a lower speed, no hydraulic change)
- * and only a lower bound when it does (C5-1.1.0). A lower bound can still show
+ * change does not raise the flow (a trim, a lower speed, no hydraulic change)
+ * and only a lower bound when it does (C5-1.1.0, C5-1.2.0). A lower bound can still show
  * the valve undersized, never that it is large enough.
  */
-function flowInput(change: Change, pump: Equipment): { m?: Measured; lowerBound: boolean } {
+function flowInput(change: Change, pump: Equipment): { m?: Measured; lowerBound: boolean; given?: Measured } {
   const fresh = change.newSpec["flowAtRelievingPressure"] as Measured | undefined;
-  if (fresh && typeof fresh === "object" && typeof fresh.value === "number" && typeof fresh.unit === "string") {
-    return { m: { ...fresh, source: fresh.source ?? "USER" }, lowerBound: false };
-  }
   const rec = pump.design["flowAtRelievingPressure"];
-  return rec ? { m: rec, lowerBound: raisesCurve(change, pump) } : { lowerBound: false };
+  if (fresh && typeof fresh === "object" && typeof fresh.value === "number" && typeof fresh.unit === "string") {
+    const given: Measured = { ...fresh, source: fresh.source ?? "USER" };
+    // A change that only raises the flow cannot bring it below the record: a typed
+    // 1.5 for 15 m3/h would be credited in full. The record stays the lower bound.
+    if (rec && raisesFlow(change, pump) && !lowersFlow(change, pump) && belowRecord(given, rec)) {
+      return { m: rec, lowerBound: true, given };
+    }
+    return { m: given, lowerBound: false };
+  }
+  return rec ? { m: rec, lowerBound: raisesFlow(change, pump) } : { lowerBound: false };
+}
+
+/** Whether the change lowers any flow field below the record; a value that cannot be compared does not count. */
+export function lowersFlow(change: Change, pump: Equipment): boolean {
+  return FLOW_FIELDS.some((k) => {
+    if (!(k in change.newSpec)) return false;
+    const next = change.newSpec[k] as Measured | undefined;
+    const rec = pump.design[k];
+    try {
+      if (!next || !rec || typeof next.value !== "number") return false;
+      const a = toQ(rec);
+      const b = toQ(next);
+      return sameDim(a.dim, b.dim) && b.si < a.si;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/**
+ * A given flow above zero and below the flow on record, in the same dimension. Zero says the
+ * shutoff is below the relieving pressure and is taken as given; a negative one is refused
+ * where it is compared.
+ */
+function belowRecord(given: Measured, rec: Measured): boolean {
+  try {
+    const g = toQ(given);
+    const r = toQ(rec);
+    return sameDim(g.dim, r.dim) && g.si > 0 && g.si < r.si;
+  } catch {
+    return false;
+  }
 }
 
 /**
@@ -175,11 +218,20 @@ export function blockedOutletRelief(
       },
     };
   }
+  if (flow.lowerBound && flow.given) {
+    const given = fmt(toQ(flow.given), "m3/h", 2);
+    return {
+      status: "NEEDS_DATA",
+      line: `${head} Scenario covered by ${psv.tag}, but the Q_pump given, ${given}, is below ${fmt(qFlow, "m3/h", 2)} on record, and this change only raises the flow; the record is a lower bound against rated ${fmt(qCap, "m3/h", 2)}.`,
+      note: `Check ${pump.tag} flow at relieving pressure: ${given} is below the ${fmt(qFlow, "m3/h", 2)} on record, and nothing in this change lowers it.`,
+      staleFlow: true,
+    };
+  }
   if (flow.lowerBound) {
     return {
       status: "NEEDS_DATA",
-      line: `${head} Scenario covered by ${psv.tag}, but Q_pump ${fmt(qFlow, "m3/h", 2)} on record is for the old curve; the change raises it, so it is only a lower bound against rated ${fmt(qCap, "m3/h", 2)}.`,
-      note: `Add ${pump.tag} flow at relieving pressure for the new impeller or speed (vendor curve) to compare it with ${psv.tag}'s capacity.`,
+      line: `${head} Scenario covered by ${psv.tag}, but Q_pump ${fmt(qFlow, "m3/h", 2)} on record is from before this change, which raises it, so it is only a lower bound against rated ${fmt(qCap, "m3/h", 2)}.`,
+      note: `Add ${pump.tag} flow at relieving pressure with this change in (from the vendor curve) to compare it with ${psv.tag}'s capacity.`,
       staleFlow: true,
     };
   }

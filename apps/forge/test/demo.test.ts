@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { parseChange } from "../backend/core/change.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { loadPlant } from "../backend/core/plant.ts";
-import { assess } from "../backend/core/verdict.ts";
+import { plantMap } from "../backend/core/plantMap.ts";
+import { assess, nextStep } from "../backend/core/verdict.ts";
 
 const now = new Date("2026-12-10T00:00:00Z");
 
@@ -11,11 +12,11 @@ const EXPECTED: Record<string, { status: string; allowed: boolean; checks: strin
   "change-1": { status: "BLOCK", allowed: false, checks: "C1:NEEDS_MOC C2:BLOCK C5:BLOCK" },
   "change-2": { status: "NEEDS_MOC", allowed: true, checks: "C1:NEEDS_MOC C2:PASS C5:PASS" },
   "change-3": { status: "PASS", allowed: true, checks: "C1:PASS C2:PASS C5:PASS" },
-  "change-4": { status: "NEEDS_MOC", allowed: true, checks: "C1:NEEDS_MOC C2:PASS C5:PASS" },
+  "change-4": { status: "NEEDS_MOC", allowed: true, checks: "C1:NEEDS_MOC C2:NEEDS_MOC C5:PASS" },
   "change-5": { status: "BLOCK", allowed: false, checks: "C1:NEEDS_MOC C4:BLOCK" },
   "change-6": { status: "NEEDS_DATA", allowed: false, checks: "C1:NEEDS_MOC C2:NEEDS_DATA C5:PASS" },
   "change-7": { status: "BLOCK", allowed: false, checks: "C1:NEEDS_MOC C6:BLOCK" },
-  "change-8": { status: "NEEDS_MOC", allowed: true, checks: "C1:NEEDS_MOC C2:PASS C5:PASS" },
+  "change-8": { status: "NEEDS_MOC", allowed: true, checks: "C1:NEEDS_MOC C2:NEEDS_MOC C5:PASS" },
 };
 
 describe("seeded demo changes", () => {
@@ -47,6 +48,11 @@ describe("seeded demo changes", () => {
     expect(firm.limits[0]).toMatchObject({ exceeded: false });
     expect(firm.limits[0]!.value).toBeCloseTo(9.8385, 4);
     expect(firm.checks.find((c) => c.checkId === "C2")!.estimate).toBe(false);
+    // 1.6% under the limit: the approver is told what the review must confirm, and the map does not draw it green.
+    expect(nextStep(firm)).toContain("confirms the pump's shutoff head");
+    // With room to spare (P-102, 10.80 of 16 barg) only C1 asks for the review, so the head is not mentioned.
+    expect(nextStep(assess(parseChange("c", DEMO_CHANGES[1]!.change), loadPlant(), now))).toMatch(/^Approval may proceed: this work item is the MOC review/);
+    expect(plantMap(firm, loadPlant())!.nodes.find((n) => n.tag === "E-101")).toMatchObject({ tone: "NEEDS_MOC", word: "MOC REVIEW", failing: false });
   });
 
   it("change-7 is the Williams pattern (M-33): L-101 closed in full of water reaches 36.82 barg, above its 10.00 barg design", () => {

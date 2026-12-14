@@ -13,6 +13,7 @@
     "playground": "npm run dev --workspace @margin/playground",
     "build:playground": "npm run build --workspace @margin/playground",
     "benchmark": "npm run benchmark --workspace @margin/benchmark --",
-    "redteam": "npm run redteam --workspace @margin/forge"
+    "redteam": "npm run redteam --workspace @margin/forge",
+    "mutation": "node packages/engine/mutation/run.mjs"
   }
 }

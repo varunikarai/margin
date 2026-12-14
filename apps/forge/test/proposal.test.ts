@@ -29,7 +29,7 @@ vi.mock("../backend/store.ts", () => ({ listRecords: vi.fn(async () => []), save
 
 import { readChangeProperty, writeChangeProperty } from "../backend/jira.ts";
 import { saveRecord } from "../backend/store.ts";
-import { PROPOSAL_FIELDS, buildChange, equipmentOptions, fieldsNotFor, overStored, proposalFromChange, temperatureOrderError } from "../backend/core/proposal.ts";
+import { PROPOSAL_FIELDS, buildChange, equipmentOptions, fieldsNotFor, misnamedInputs, overStored, proposalFromChange, temperatureOrderError } from "../backend/core/proposal.ts";
 import { ChangeDataError, parseChange } from "../backend/core/change.ts";
 import { checkRaw } from "../backend/core/run.ts";
 import { magnitudeWarning } from "../src/frontend/magnitude.ts";
@@ -53,6 +53,11 @@ describe("buildChange", () => {
       type: "permanent",
       newSpec: { impellerDiameter: { value: 260, unit: "mm", source: "USER" } },
     });
+  });
+
+  it("refuses a negative flow at relieving pressure, which no pump delivers", () => {
+    expect(() => buildChange({ assetTag: "P-101", flowAtRelievingPressureM3h: "-5" })).toThrow(/cannot deliver a negative flow \(-5\)/);
+    expect(buildChange({ assetTag: "P-101", flowAtRelievingPressureM3h: "0" })["newSpec"]).toEqual({ flowAtRelievingPressure: { value: 0, unit: "m3/h", source: "VENDOR" } });
   });
 
   it("marks a typed shutoff head as a vendor value", () => {
@@ -286,6 +291,17 @@ describe("line fields for C6 (trapped liquid)", () => {
     expect(a.headline).toContain("36.82 barg");
   });
 
+  it("take the pump flow a relief valve has to carry: the one value that answers C5's question about a raised flow", () => {
+    const dense = { assetTag: "P-601", densityMaxKgM3: 2000 };
+    const verdict = (input: object) => checkRaw("X", buildChange(input), loadPlant());
+    expect(verdict(dense)).toMatchObject({ status: "NEEDS_DATA", allowed: false });
+    expect(verdict({ ...dense, flowAtRelievingPressureM3h: "11" })).toMatchObject({ status: "NEEDS_MOC", allowed: true });
+    expect(verdict({ ...dense, flowAtRelievingPressureM3h: 13 })).toMatchObject({ status: "BLOCK", allowed: false }); // PSV-601 is rated 12 m3/h
+    expect(misnamedInputs({ flowAtRelievingPressure: 11 })).toEqual([{ given: "flowAtRelievingPressure", meant: "flowAtRelievingPressureM3h" }]);
+    expect(magnitudeWarning("flowAtRelievingPressureM3h", "-1", undefined)).toContain("not a possible flow");
+    expect(magnitudeWarning("flowAtRelievingPressureM3h", "0", "10 m3/h")).toBeNull();
+    expect(magnitudeWarning("flowAtRelievingPressureM3h", "180", "10 m3/h")).toContain("ten times or more above");
+  });
 });
 
 describe("saving a line change from the panel", () => {

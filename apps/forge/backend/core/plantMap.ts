@@ -104,6 +104,7 @@ const ITEM_WORD: Record<Status, string> = {
 function itemTone(line: string): Status {
   if (/→ EXCEEDED$/.test(line)) return "BLOCK";
   if (/→ RELIEF CARRIES IT$/.test(line)) return "NEEDS_MOC"; // over design, the valve on record is sized for it
+  if (/→ MOC REVIEW$/.test(line)) return "NEEDS_MOC"; // below design, but within the band: the review confirms the head
   if (/→ OK$/.test(line)) return "PASS";
   return "NEEDS_DATA";
 }

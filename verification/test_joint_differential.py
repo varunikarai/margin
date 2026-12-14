@@ -82,6 +82,8 @@ def random_case(rng: random.Random, i: int) -> dict:
             new = {"impellerDiameter": _m(d, "mm", "USER")}
             if rng.random() < 0.3:
                 new["shutoffHead"] = _m(h0 * (d / d_ref) ** 2 * rng.uniform(0.9, 1.1), "m", "VENDOR")
+                if rng.random() < 0.6:  # the flow that goes with this impeller, and with nothing else
+                    new["flowAtRelievingPressure"] = _m(rng.uniform(5, 60), "m3/h", "VENDOR")
             return pump_tag, new
         if roll < 0.72:
             tag, dp = rng.choice(items)
@@ -91,6 +93,9 @@ def random_case(rng: random.Random, i: int) -> dict:
             if rng.random() < 0.5:
                 return tag, {"setPressure": _m(dp * rng.uniform(0.85, 1.05), "barg", "USER")}
             return tag, {"ratedCapacity": _m(rng.uniform(5, 60), "m3/h", "USER")}
+        if roll < 0.89 and items:
+            tag, dp = rng.choice([t for t in items if t[0].startswith("E-")])
+            return tag, {"alarmHigh": _m(dp * rng.uniform(0.8, 1.02), "barg", "USER")}
         if roll < 0.93:
             return other_tag, {"suctionPressureMax": _m(rng.uniform(1, 3), "barg", "USER")}
         return pump_tag, {"speed": _m(2950 * rng.uniform(0.95, 1.05), "rpm", "USER")}
@@ -100,7 +105,7 @@ def random_case(rng: random.Random, i: int) -> dict:
     for n in ids:
         if changes and rng.random() < 0.1:
             prev = rng.choice(changes)
-            tag, new = prev["assetTag"], json.loads(json.dumps(prev["newSpec"]))  # same values: no conflict
+            tag, new = prev["assetTag"], json.loads(json.dumps({**prev["newSpec"], **prev.get("proposedSetpoints", {})}))  # same values: no conflict
         else:
             tag, new = one_change()
         if rng.random() < 0.15:  # like for like: keeps a value the record already has
@@ -110,8 +115,13 @@ def random_case(rng: random.Random, i: int) -> dict:
                 new = {**new, k: {**design[k], "source": "USER"}}
         if rng.random() < 0.3:
             new = {**new, rng.choice(["notes", "supplier"]): rng.choice(["a", "b"])}
-        changes.append({"id": f"MOC-{n}", "assetTag": tag, "type": rng.choice(["temporary", "permanent"]),
-                        "oldSpec": {}, "newSpec": new})
+        change = {"id": f"MOC-{n}", "assetTag": tag, "type": rng.choice(["temporary", "permanent"]),
+                  "oldSpec": {}, "newSpec": new}
+        layers = {k: new[k] for k in ("alarmHigh", "setPressure") if k in new}
+        if layers and rng.random() < 0.5:  # the same setpoint, written as a proposed one
+            change["newSpec"] = {k: v for k, v in new.items() if k not in layers}
+            change["proposedSetpoints"] = layers
+        changes.append(change)
     cand, rest = changes[0], changes[1:]
     if rng.random() < 0.1:
         rest.insert(rng.randrange(len(rest) + 1), cand)
@@ -135,7 +145,7 @@ def _close(a, b) -> bool:
 
 def compare(cases: list[dict]) -> tuple[list, dict]:
     ts_all = engine(cases)
-    bad, seen = [], {"compounded": 0, "conflict": 0, "nothing on path": 0, "overlay block": 0, "booster": 0, "kept record": 0, "rejected": 0}
+    bad, seen = [], {"compounded": 0, "conflict": 0, "nothing on path": 0, "overlay block": 0, "booster": 0, "kept record": 0, "setpoint block": 0, "rejected": 0}
     for c in cases:
         ts = ts_all[c["id"]]
         assert "error" not in ts, f"{c['id']}: engine crashed: {ts['error']}"
@@ -175,7 +185,10 @@ def compare(cases: list[dict]) -> tuple[list, dict]:
                     asked.setdefault((ch["assetTag"], k), set()).add(v["value"] == design[ch["assetTag"]][k]["value"])
         seen["kept record"] += any(len(s) == 2 and t in py.path for (t, _), s in asked.items()) and not py.conflicts
         seen["nothing on path"] += not py.contributing
+        proposed = any(ch.get("proposedSetpoints") for ch in [c["change"], *c["openChanges"]])
         for r in py.runs:
+            if proposed and r.check == "C3" and r.status == "BLOCK" and set(r.alone.values()) == {"PASS"}:
+                seen["setpoint block"] += 1
             if r.alone and set(r.alone.values()) == {"PASS"} and r.status == "BLOCK":
                 seen["compounded"] += 1
             if r.check == "C2" and r.status == "BLOCK" and set(r.alone.values()) == {"PASS"} and len(r.alone) == 1:

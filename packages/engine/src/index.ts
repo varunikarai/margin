@@ -104,7 +104,7 @@ function tenTimesOff(change: Change, suspects: MagnitudeSuspect[]): CheckResult 
 function nothingChecked(change: Change, plant: Equipment[]): CheckResult {
   const known = plant.some((e) => e.tag === change.assetTag);
   const norm = (t: string) => t.trim().toUpperCase();
-  const near = plant.filter((e) => norm(e.tag) === norm(change.assetTag)).map((e) => e.tag);
+  const near = plant.filter((e) => !known && norm(e.tag) === norm(change.assetTag)).map((e) => e.tag);
   const arithmetic = known
     ? [`No check applies to this change on ${change.assetTag}, so nothing was verified.`]
     : [`${JSON.stringify(change.assetTag)} is not in the plant model, so no check could run.`];

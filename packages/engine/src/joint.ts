@@ -1,6 +1,6 @@
 /**
  * B7: compounding. The joint evaluation of every open change on one pressure
- * path, so two changes that each pass alone cannot both be approved when
+ * path, so two changes that are each allowed alone cannot both be approved when
  * together they exceed a limit.
  *
  * It is a wrapper, not a new check: it builds the combined state (the plant as
@@ -27,13 +27,16 @@ import { C1_ADMIN_FIELDS } from "./checks/c1-rik.ts";
 import { C2 } from "./checks/c2-shutoff.ts";
 import { C3 } from "./checks/c3-setpoints.ts";
 import { C5 } from "./checks/c5-relief.ts";
+import { raisesFlow } from "./checks/relief.ts";
 import { C6 } from "./checks/c6-thermal.ts";
 import { parseInstant } from "./time.ts";
 
-export const JOINT_VERSION = "J-1.2.0";
+export const JOINT_VERSION = "J-1.3.0";
 
 /** The checks whose limits two changes can share. C1 and C4 judge one change on its own. */
 export const JOINT_CHECKS: readonly Check[] = [C2, C3, C5, C6];
+
+const FLOW = "flowAtRelievingPressure";
 
 /** One check run on the combined state of one asset. */
 export interface JointRun {
@@ -129,31 +132,34 @@ function asRecorded(v: unknown, recorded: unknown): boolean {
   return sameValue(v, recorded);
 }
 
+/** What a change sets: its new values and its proposed setpoints, which win where it gives both, as in C3. */
+function fieldsOf(c: Change): Record<string, unknown> {
+  return { ...c.newSpec, ...(c.proposedSetpoints ?? {}) };
+}
+
 /**
- * Merge one field map across changes; a field two changes set differently is a
+ * Merge the fields several changes set on one item; a field two changes set differently is a
  * conflict. Two cases are not: an administrative field (a supplier, a note), which
  * no limit depends on, and a change that keeps the value on record (a like-for-like
  * replacement) beside one that changes it: the new value is the one to check.
  */
 function mergeFields(
   tag: string,
-  label: string,
   changes: Change[],
-  pick: (c: Change) => Record<string, unknown> | undefined,
   record: Readonly<Record<string, unknown>>,
   conflicts: string[],
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   const from: Record<string, string> = {};
   for (const c of changes) {
-    for (const [k, v] of Object.entries(pick(c) ?? {})) {
+    for (const [k, v] of Object.entries(fieldsOf(c))) {
       const recorded = Object.hasOwn(record, k) ? record[k] : undefined;
       if (!Object.hasOwn(out, k) || (asRecorded(out[k], recorded) && !asRecorded(v, recorded))) {
         out[k] = v;
         from[k] = c.id;
       } else if (!sameValue(out[k], v) && !asRecorded(v, recorded) && !C1_ADMIN_FIELDS.includes(k)) {
         conflicts.push(
-          `${tag}.${k}${label}: ${from[k]} sets ${show(out[k])}, ${c.id} sets ${show(v)}; one item cannot have both`,
+          `${tag}.${k}: ${from[k]} sets ${show(out[k])}, ${c.id} sets ${show(v)}; one item cannot have both`,
         );
       }
     }
@@ -162,8 +168,7 @@ function mergeFields(
 }
 
 function describe(c: Change): string {
-  const fields = { ...c.newSpec, ...(c.proposedSetpoints ?? {}) };
-  const parts = Object.entries(fields).map(([k, v]) => `${k} ${show(v)}`);
+  const parts = Object.entries(fieldsOf(c)).map(([k, v]) => `${k} ${show(v)}`);
   return `${c.id} (${c.type}${parts.length > 0 ? `: ${parts.join(", ")}` : ""})`;
 }
 
@@ -232,8 +237,7 @@ export function evaluateJoint(
   for (const tag of [...byAsset.keys()].sort(byCodeUnit)) {
     const cs = byAsset.get(tag)!;
     const item = plant.find((e) => e.tag === tag);
-    const newSpec = mergeFields(tag, "", cs, (c) => c.newSpec, { ...item?.design, reliefBasis: item?.reliefBasis }, conflicts);
-    const setpoints = mergeFields(tag, " (proposed setpoint)", cs, (c) => c.proposedSetpoints, {}, conflicts);
+    const newSpec = mergeFields(tag, cs, { ...item?.design, reliefBasis: item?.reliefBasis }, conflicts);
     merged.set(tag, {
       id: cs.map((c) => c.id).join(" + "),
       assetTag: tag,
@@ -241,7 +245,6 @@ export function evaluateJoint(
       summary: `combined state of ${cs.map((c) => c.id).join(", ")}`,
       oldSpec: {},
       newSpec,
-      ...(Object.keys(setpoints).length > 0 ? { proposedSetpoints: setpoints as Record<string, Measured> } : {}),
     });
   }
   const header = `Open changes on the pressure path of ${candidate.assetTag}: ${all.map(describe).join("; ")}.`;
@@ -258,14 +261,24 @@ export function evaluateJoint(
   // overlaid: its combined change carries its new values, and its record stays
   // the reference (C2 scales the shutoff head from the impeller on record).
   const runs: JointRun[] = [];
-  for (const [tag, change] of merged) {
+  for (const [tag, whole] of merged) {
     const overlays: string[] = [];
+    // J-1.3.0: a flow at relieving pressure one change gives holds for that
+    // change. With another in that raises the flow and does not give its own,
+    // it is a lower bound, so it is read as the record is: never as the
+    // combined pump's flow.
+    const { [FLOW]: flow, ...rest } = whole.newSpec;
+    const own = plant.find((e) => e.tag === tag);
+    const raisedBy = own && isMeasured(flow) ? byAsset.get(tag)!.filter((c) => !Object.hasOwn(fieldsOf(c), FLOW) && raisesFlow(c, own)) : [];
+    const change: Change = raisedBy.length > 0 ? { ...whole, newSpec: rest } : whole;
+    if (raisedBy.length > 0) overlays.push(`${tag}.${FLOW} ${show(flow)} read as a lower bound (given without ${raisedBy.map((c) => c.id).join(", ")})`);
     const jointPlant = plant.map((e) => {
+      if (e.tag === tag && raisedBy.length > 0) return { ...e, design: { ...e.design, [FLOW]: flow as Measured } };
       const m = merged.get(e.tag);
       if (!m || e.tag === tag) return e;
       const design = { ...e.design };
       const next: Equipment = { ...e, design };
-      const by = (k: string) => byAsset.get(e.tag)!.filter((c) => k in c.newSpec).map((c) => c.id).join(", ");
+      const by = (k: string) => byAsset.get(e.tag)!.filter((c) => Object.hasOwn(fieldsOf(c), k)).map((c) => c.id).join(", ");
       for (const [k, v] of Object.entries(m.newSpec)) {
         // J-1.2.0: what the checks read off another item is laid over too, not
         // only its numbers: a relief basis an approved change removes or

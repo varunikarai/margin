@@ -280,8 +280,8 @@ def test_a_pump_whose_shutoff_pressure_cannot_be_computed_is_needs_data_not_reje
 
 
 # P(exceed), display only (C2-1.2.0) -----------------------------------------
-# True H0 uniform within +/-10% of the H0 used (API 610 shutoff-head test
-# tolerance, as reported in Chemical Processing, 2018).
+# True H0 assumed uniform within +/-10% of the H0 used: the upper end of the
+# 5 to 10% in Webber et al., Chemical Processing, 2018 (API 610 itself not read).
 
 def test_p_exceed_on_the_baseline_by_hand():
     """c2-001: p_max 9.421575 barg, rise 7.921575 bar, limit 10 barg.

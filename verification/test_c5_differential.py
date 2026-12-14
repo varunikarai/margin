@@ -77,6 +77,13 @@ def random_case(rng: random.Random, i: int) -> dict:
         (new if rng.random() < 0.3 else pump_design)["flowAtRelievingPressure"] = flow
     if rng.random() < 0.15:
         new["shutoffHead"] = _m(h0 * (d_new / d_old) ** 2 * rng.uniform(0.9, 1.1), "m", "VENDOR")
+    if rng.random() < 0.25:
+        new["suctionPressureMax"] = _m(ps * rng.uniform(0.7, 1.5), "barg", "USER")
+    if rng.random() < 0.25:
+        new["densityMax"] = _m(rho * rng.uniform(0.9, 1.1), "kg/m3", "USER")
+    if "flowAtRelievingPressure" in pump_design and rng.random() < 0.4:  # only suction or density moves
+        new["impellerDiameter"] = _m(d_old * rng.uniform(0.97, 1.0), "mm", "USER")
+        new.pop("shutoffHead", None)
     pump = {"tag": pump_tag, "kind": "pump", "design": pump_design, "downstream": downstream}
     return {
         "id": f"c5-rand-{i}", "checkId": "C5",

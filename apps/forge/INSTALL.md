@@ -35,6 +35,12 @@ forge install --site <your-site>.atlassian.net --product jira -e development
 forge install --site <your-site>.atlassian.net --product confluence -e development
 ```
 
+No site yet? Create a free development site with Rovo on it
+(`forge site provision`; for Codegeist, the steps are on
+[the resources page](https://codegeist2026.devpost.com/resources)). A regular
+Atlassian Cloud trial may not include Rovo, and without it the agent and the
+skill cannot run.
+
 Install it in **Confluence** on the same site too: that is where setup writes
 the equipment datasheets. Without Confluence, everything else works and the
 history shows no datasheets. A copy with its own app id also needs its own

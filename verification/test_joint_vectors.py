@@ -29,11 +29,11 @@ def test_vector(vector):
             assert close(getattr(run, OUTPUT[key]), o["value"], REL), key
 
 
-def test_headline_each_passes_alone_and_blocks_together():
+def test_headline_each_is_allowed_alone_and_blocks_together():
     got = verify(DOC["vectors"][0])
     assert got.status == "BLOCK"
     for run in got.runs:
-        assert set(run.alone.values()) == {"PASS"} and run.status == "BLOCK"
+        assert set(run.alone.values()) <= {"PASS", "NEEDS_MOC"} and run.status == "BLOCK"
 
 
 def test_order_of_open_changes_does_not_matter():

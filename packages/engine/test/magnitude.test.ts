@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { type Change, type EngineConfig, type Equipment, MAGNITUDE_VERSION, evaluate, magnitudeSuspects } from "../src/index.ts";
+import { type Change, type EngineConfig, type Equipment, MAGNITUDE_VERSION, evaluate, magnitudeShift, magnitudeSuspects } from "../src/index.ts";
 
 interface Vector {
   id: string;
@@ -41,5 +41,52 @@ describe("the ten-times guard", () => {
     expect(slip.status).toBe("NEEDS_DATA");
     expect(slip.results.at(-1)!.arithmetic[0]).toBe("L-1.designPressure: 10 barg on record → 1450 barg, about 132 times larger → check the unit");
     expect(evaluate(change("L-1", { ...closedIn, bulkModulus: m(22000, "MPa"), compressibility: m(4.5e-11, "1/Pa") }), [line]).status).toBe("BLOCK");
+  });
+});
+
+describe("how far off counts", () => {
+  const shift = (field: string, a: [number, string], b: [number, string]) => magnitudeShift(field, m(...a), m(...b));
+
+  it("ten times exactly, either way, and not just under", () => {
+    expect(shift("speed", [300, "rpm"], [3000, "rpm"])).toBe("about 10 times larger");
+    expect(shift("speed", [3000, "rpm"], [300, "rpm"])).toBe("about 10 times smaller");
+    expect(shift("speed", [300, "rpm"], [2990, "rpm"])).toBeUndefined();
+    expect(shift("speed", [3000, "rpm"], [301, "rpm"])).toBeUndefined();
+  });
+
+  it("the same value in another unit is not a slip; a value in another dimension, at zero or below is not compared", () => {
+    expect(shift("impellerDiameter", [240, "mm"], [0.24, "m"])).toBeUndefined();
+    expect(shift("designPressure", [10, "bar"], [10, "m"])).toBeUndefined();
+    for (const [a, b] of [[0, 5], [5, 0], [-5, 5], [5, -5]] as const) expect(shift("flow", [a, "m3/h"], [b, "m3/h"]), `${a}, ${b}`).toBeUndefined();
+    expect(shift("speed", [300, "rpm"], [3000, "furlong"])).toBeUndefined();
+    expect(magnitudeShift("notes", "old", "new")).toBeUndefined();
+    expect(magnitudeShift("x", null, m(1, "m"))).toBeUndefined();
+    expect(magnitudeShift("x", { value: "1", unit: "m" }, m(100, "m"))).toBeUndefined();
+  });
+
+  it("gauge pressures are compared as gauge too: up for any field, down only where lower is the risky way", () => {
+    expect(shift("designPressure", [1.5, "barg"], [15, "barg"])).toBe("about 10 times larger as gauge pressure");
+    expect(shift("suctionPressureMax", [1.5, "barg"], [0.15, "barg"])).toBe("about 10 times smaller as gauge pressure");
+    expect(shift("blockedInPressure", [1.5, "barg"], [15, "kPag"])).toBe("about 10 times smaller as gauge pressure");
+    expect(shift("designPressure", [1.5, "barg"], [0.15, "barg"])).toBeUndefined();
+    expect(shift("suctionPressureMax", [1.5, "barg"], [0.2, "barg"])).toBeUndefined();
+    expect(shift("suctionPressureMax", [1.5, "barg"], [0.151, "barg"])).toBeUndefined();
+    expect(shift("designPressure", [1.5, "barg"], [14, "barg"])).toBeUndefined();
+  });
+
+  it("the gauge rule needs a record of at least 1 barg, a positive new value and two gauge units", () => {
+    expect(shift("suctionPressureMax", [1, "barg"], [0.1, "barg"])).toBe("about 10 times smaller as gauge pressure");
+    expect(shift("suctionPressureMax", [0.9, "barg"], [0.05, "barg"])).toBeUndefined();
+    expect(shift("suctionPressureMax", [1.5, "barg"], [0, "barg"])).toBeUndefined();
+    expect(shift("suctionPressureMax", [1.5, "barg"], [-0.5, "barg"])).toBeUndefined();
+    expect(shift("suctionPressureMax", [2.51325, "bar"], [0.15, "barg"])).toBeUndefined();
+    expect(shift("suctionPressureMax", [1.5, "barg"], [1.16, "bar"])).toBeUndefined();
+  });
+
+  it("reads setpoints as well, and says nothing about equipment it does not have", () => {
+    const line: Equipment = { tag: "L-1", kind: "line", design: { highAlarm: m(5, "barg") } };
+    const c = { ...change("L-1", {}), proposedSetpoints: { highAlarm: m(72, "barg") } };
+    expect(magnitudeSuspects(c, [line]).map((s) => s.field)).toEqual(["highAlarm"]);
+    expect(magnitudeSuspects({ ...c, assetTag: "L-2" }, [line])).toEqual([]);
   });
 });

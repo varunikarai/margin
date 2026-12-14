@@ -26,11 +26,11 @@ const PINNED: Record<string, { status: string; allowed: boolean; checks: string 
   "change-1": { status: "BLOCK", allowed: false, checks: "C1:NEEDS_MOC C2:BLOCK C5:BLOCK" },
   "change-2": { status: "NEEDS_MOC", allowed: true, checks: "C1:NEEDS_MOC C2:PASS C5:PASS" },
   "change-3": { status: "PASS", allowed: true, checks: "C1:PASS C2:PASS C5:PASS" },
-  "change-4": { status: "NEEDS_MOC", allowed: true, checks: "C1:NEEDS_MOC C2:PASS C5:PASS" },
+  "change-4": { status: "NEEDS_MOC", allowed: true, checks: "C1:NEEDS_MOC C2:NEEDS_MOC C5:PASS" },
   "change-5": { status: "BLOCK", allowed: false, checks: "C1:NEEDS_MOC C4:BLOCK" },
   "change-6": { status: "NEEDS_DATA", allowed: false, checks: "C1:NEEDS_MOC C2:NEEDS_DATA C5:PASS" },
   "change-7": { status: "BLOCK", allowed: false, checks: "C1:NEEDS_MOC C6:BLOCK" },
-  "change-8": { status: "NEEDS_MOC", allowed: true, checks: "C1:NEEDS_MOC C2:PASS C5:PASS" },
+  "change-8": { status: "NEEDS_MOC", allowed: true, checks: "C1:NEEDS_MOC C2:NEEDS_MOC C5:PASS" },
 };
 
 const demo = (slot: string): State => ({ ...initialState(), mode: "demo", demo: slot });

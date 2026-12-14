@@ -198,7 +198,7 @@ describe("C5", () => {
     // show 30 m3/h is enough (C5-1.1.0).
     const r2 = C5.run(swap("P-101"), p, DEFAULT_CONFIG);
     expect(r2.status).toBe("NEEDS_DATA");
-    expect(r2.notes.join(" ")).toContain("flow at relieving pressure for the new impeller or speed");
+    expect(r2.notes.join(" ")).toContain("flow at relieving pressure with this change in");
   });
 
   it("reads the flow on record as a lower bound when the change raises the curve, an upper bound when it does not (C5-1.1.0)", () => {
@@ -222,6 +222,12 @@ describe("C5", () => {
     // A slower speed does not: the record is an upper bound and decides.
     const slower: Change = { ...faster, newSpec: { speed: { value: 2900, unit: "rpm", source: "USER" } } };
     expect(C5.run(slower, pFast, DEFAULT_CONFIG).status).toBe("PASS");
+    // A higher suction pressure or a denser liquid leaves less head to make up,
+    // so the pump delivers more at the relieving pressure (C5-1.2.0).
+    for (const [field, value, unit, status] of [["suctionPressureMax", 1.9, "barg", "NEEDS_DATA"], ["densityMax", 900, "kg/m3", "NEEDS_DATA"], ["suctionPressureMax", 1.4, "barg", "PASS"], ["densityMax", 849, "kg/m3", "PASS"]] as const) {
+      const c: Change = { ...swap("P-101"), newSpec: { [field]: { value, unit, source: "USER" } } };
+      expect(C5.run(c, pFast, DEFAULT_CONFIG).status, `${field} ${value}`).toBe(status);
+    }
   });
 
   it("refuses a negative flow or a capacity of zero or less where it compares them, as input (C5-1.0.1)", () => {

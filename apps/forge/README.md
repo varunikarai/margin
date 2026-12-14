@@ -81,6 +81,9 @@ Each work item stores its proposed change in the issue property `margin.change`:
 }
 ```
 
+Every new value goes in `newSpec`. A change written over REST with values under
+any other name is refused: they would never be checked.
+
 Plant data comes from `demo-plant/plant.json` (50 items), bundled at build time.
 With `MARGIN_PLANT_SOURCE=sql` it is read from a Forge SQL equipment register
 instead, seeded from the same file when empty ([INSTALL.md](INSTALL.md)).

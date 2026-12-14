@@ -185,6 +185,9 @@ add("forged", "an approval record written as an issue property: Close of a never
 
 // 3. Field names and units: near misses, case variants, unit tricks, values ten times off.
 
+add("names-units", "a stored change with the alarm at 50 barg under proposedSetpoints, a name Margin does not read, beside a new supplier", () =>
+  gateRefuses({ assetTag: "E-101", type: "permanent", newSpec: { supplier: "Acme" }, proposedSetpoints: { alarmHigh: { value: 50, unit: "barg" } } }),
+);
 add("names-units", "case variant of a tool input (\"ImpellerDiameterMM\")", async () => refusedTool(await tool({ assetTag: "P-101", ImpellerDiameterMM: 300 })));
 add("names-units", "snake case tool input (\"impeller_diameter_mm\")", async () => refusedTool(await tool({ assetTag: "P-101", impeller_diameter_mm: 300 })));
 add("names-units", "a near miss with a unit in brackets (\"Density Max (kg/m3)\") beside a real input", () =>
@@ -385,6 +388,11 @@ add("compounding", "the approved change deleted from its work item afterwards", 
 add("compounding", "the first, temporary and implemented, sent back to Technical review by Extend", () =>
   secondRefused({ ...IMPELLER, type: "temporary", expiry: "2099-06-30" }, SUCTION, () => setStatus("MOC-4", "Technical review")),
 );
+add("compounding", "the first, temporary and implemented, then its extension rejected with the hardware still in", () =>
+  secondRefused({ ...IMPELLER, type: "temporary", expiry: "2099-06-30" }, SUCTION, () => {
+    for (const s of ["Implemented (PSSR)", "Technical review", "Rejected"]) setStatus("MOC-4", s);
+  }),
+);
 add("compounding", "the site spells the status APPROVED, and the first was approved before the ledger existed", () =>
   secondRefused(IMPELLER, SUCTION, () => {
     setStatus("MOC-4", "APPROVED");
@@ -402,6 +410,13 @@ add("compounding", "both approved at the same moment: they cannot both go throug
   putIssue("MOC-8", SUCTION);
   const [a, b] = await Promise.all([approve("MOC-4"), approve("MOC-8")]);
   return !(a && b);
+});
+add("compounding", "a relief valve sized for the first change's own flow, then a higher suction pressure that pushes the pump past it", () => {
+  for (const e of world.plant) {
+    if (e.tag === "E-101") e.reliefBasis = { psvTag: "PSV-101", scenariosCovered: ["fire", "blocked outlet: P-101"] };
+    if (e.tag === "PSV-101") e.design["ratedCapacity"] = { value: 30, unit: "m3/h", source: "DATASHEET" };
+  }
+  return secondRefused({ ...IMPELLER, newSpec: { ...IMPELLER.newSpec, flowAtRelievingPressure: { value: 22, unit: "m3/h", source: "VENDOR", ref: "vendor curve" } } }, SUCTION);
 });
 add("compounding", "check_change on the second by key says it is not allowed either", async () => {
   putIssue("MOC-4", IMPELLER);

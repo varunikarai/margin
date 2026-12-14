@@ -14,6 +14,7 @@ export const FIELDS: { key: string; label: string; kinds: string[] }[] = [
   { key: "shutoffHeadM", label: "Vendor shutoff head (m)", kinds: ["pump"] },
   { key: "suctionPressureMaxBarg", label: "Max suction pressure (barg)", kinds: ["pump"] },
   { key: "densityMaxKgM3", label: "Max density (kg/m3)", kinds: ["pump"] },
+  { key: "flowAtRelievingPressureM3h", label: "Vendor flow at relieving pressure, with this change in (m3/h)", kinds: ["pump"] },
   { key: "operatingPressureMaxBarg", label: "Max operating pressure (barg)", kinds: PROTECTED_KINDS },
   { key: "alarmHighBarg", label: "High-pressure alarm, PAH (barg)", kinds: PROTECTED_KINDS },
   { key: "tripHighHighBarg", label: "High-high trip, PAHH (barg)", kinds: PROTECTED_KINDS },

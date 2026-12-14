@@ -1,0 +1,443 @@
+[
+ {
+  "file": "packages/engine/src/checks/c1-rik.ts",
+  "line": 49,
+  "what": "number",
+  "from": "1e-9",
+  "to": "(1e-9 * 1.01)"
+ },
+ {
+  "file": "packages/engine/src/checks/c1-rik.ts",
+  "line": 75,
+  "what": "condition",
+  "from": "e instanceof UnitError",
+  "to": "true"
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 112,
+  "what": "operator",
+  "from": "*",
+  "to": "/"
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 112,
+  "what": "number",
+  "from": "1e-9",
+  "to": "(1e-9 * 1.01)"
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 249,
+  "what": "operator",
+  "from": "||",
+  "to": "&&"
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 249,
+  "what": "operator",
+  "from": "||",
+  "to": "&&"
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 249,
+  "what": "operator",
+  "from": "||",
+  "to": "&&"
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 280,
+  "what": "operator",
+  "from": "&&",
+  "to": "||"
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 282,
+  "what": "condition",
+  "from": "hAff.si > 0",
+  "to": "true"
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 282,
+  "what": "operator",
+  "from": ">",
+  "to": ">="
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 297,
+  "what": "operator",
+  "from": "&&",
+  "to": "||"
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 345,
+  "what": "operator",
+  "from": "&&",
+  "to": "||"
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 377,
+  "what": "condition",
+  "from": "relief.note",
+  "to": "true"
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 392,
+  "what": "condition",
+  "from": "relief.note",
+  "to": "false"
+ },
+ {
+  "file": "packages/engine/src/checks/c2-shutoff.ts",
+  "line": 424,
+  "what": "number",
+  "from": "100",
+  "to": "(100 * 1.01)"
+ },
+ {
+  "file": "packages/engine/src/checks/c3-setpoints.ts",
+  "line": 27,
+  "what": "number",
+  "from": "1e-9",
+  "to": "(1e-9 * 1.01)"
+ },
+ {
+  "file": "packages/engine/src/checks/c3-setpoints.ts",
+  "line": 69,
+  "what": "condition",
+  "from": "err instanceof UnitError",
+  "to": "true"
+ },
+ {
+  "file": "packages/engine/src/checks/c3-setpoints.ts",
+  "line": 86,
+  "what": "condition",
+  "from": "psvTag",
+  "to": "true"
+ },
+ {
+  "file": "packages/engine/src/checks/c3-setpoints.ts",
+  "line": 105,
+  "what": "operator",
+  "from": "<",
+  "to": "<="
+ },
+ {
+  "file": "packages/engine/src/checks/c3-setpoints.ts",
+  "line": 111,
+  "what": "operator",
+  "from": "<=",
+  "to": "<"
+ },
+ {
+  "file": "packages/engine/src/checks/c3-setpoints.ts",
+  "line": 112,
+  "what": "operator",
+  "from": "<",
+  "to": "<="
+ },
+ {
+  "file": "packages/engine/src/checks/c3-setpoints.ts",
+  "line": 112,
+  "what": "operator",
+  "from": "<",
+  "to": "<="
+ },
+ {
+  "file": "packages/engine/src/checks/c3-setpoints.ts",
+  "line": 138,
+  "what": "number",
+  "from": "0",
+  "to": "1"
+ },
+ {
+  "file": "packages/engine/src/checks/c3-setpoints.ts",
+  "line": 208,
+  "what": "operator",
+  "from": ">",
+  "to": ">="
+ },
+ {
+  "file": "packages/engine/src/checks/c3-setpoints.ts",
+  "line": 209,
+  "what": "operator",
+  "from": "<",
+  "to": "<="
+ },
+ {
+  "file": "packages/engine/src/checks/c5-relief.ts",
+  "line": 114,
+  "what": "condition",
+  "from": "worst.limitHit",
+  "to": "true"
+ },
+ {
+  "file": "packages/engine/src/checks/c6-thermal.ts",
+  "line": 24,
+  "what": "number",
+  "from": "1e-9",
+  "to": "(1e-9 * 1.01)"
+ },
+ {
+  "file": "packages/engine/src/checks/c6-thermal.ts",
+  "line": 61,
+  "what": "condition",
+  "from": "err instanceof UnitError",
+  "to": "true"
+ },
+ {
+  "file": "packages/engine/src/checks/relief.ts",
+  "line": 15,
+  "what": "number",
+  "from": "1e-9",
+  "to": "(1e-9 * 1.01)"
+ },
+ {
+  "file": "packages/engine/src/checks/relief.ts",
+  "line": 21,
+  "what": "operator",
+  "from": ">=",
+  "to": ">"
+ },
+ {
+  "file": "packages/engine/src/checks/relief.ts",
+  "line": 26,
+  "what": "operator",
+  "from": ">",
+  "to": ">="
+ },
+ {
+  "file": "packages/engine/src/checks/relief.ts",
+  "line": 63,
+  "what": "condition",
+  "from": "!next || !rec || typeof next.value !== \"number\"",
+  "to": "false"
+ },
+ {
+  "file": "packages/engine/src/checks/relief.ts",
+  "line": 63,
+  "what": "operator",
+  "from": "||",
+  "to": "&&"
+ },
+ {
+  "file": "packages/engine/src/checks/relief.ts",
+  "line": 86,
+  "what": "condition",
+  "from": "rec",
+  "to": "true"
+ },
+ {
+  "file": "packages/engine/src/checks/relief.ts",
+  "line": 86,
+  "what": "boolean",
+  "from": "false",
+  "to": "true"
+ },
+ {
+  "file": "packages/engine/src/index.ts",
+  "line": 58,
+  "what": "operator",
+  "from": ">",
+  "to": ">="
+ },
+ {
+  "file": "packages/engine/src/joint.ts",
+  "line": 90,
+  "what": "operator",
+  "from": "<",
+  "to": "<="
+ },
+ {
+  "file": "packages/engine/src/joint.ts",
+  "line": 90,
+  "what": "number",
+  "from": "1",
+  "to": "(1 * 1.01)"
+ },
+ {
+  "file": "packages/engine/src/joint.ts",
+  "line": 90,
+  "what": "condition",
+  "from": "a > b",
+  "to": "true"
+ },
+ {
+  "file": "packages/engine/src/joint.ts",
+  "line": 90,
+  "what": "condition",
+  "from": "a > b",
+  "to": "false"
+ },
+ {
+  "file": "packages/engine/src/joint.ts",
+  "line": 90,
+  "what": "operator",
+  "from": ">",
+  "to": ">="
+ },
+ {
+  "file": "packages/engine/src/joint.ts",
+  "line": 90,
+  "what": "operator",
+  "from": ">",
+  "to": "<="
+ },
+ {
+  "file": "packages/engine/src/joint.ts",
+  "line": 90,
+  "what": "number",
+  "from": "1",
+  "to": "(1 * 1.01)"
+ },
+ {
+  "file": "packages/engine/src/joint.ts",
+  "line": 90,
+  "what": "number",
+  "from": "0",
+  "to": "1"
+ },
+ {
+  "file": "packages/engine/src/joint.ts",
+  "line": 98,
+  "what": "condition",
+  "from": "Array.isArray(a)",
+  "to": "false"
+ },
+ {
+  "file": "packages/engine/src/joint.ts",
+  "line": 156,
+  "what": "condition",
+  "from": "Object.hasOwn(record, k)",
+  "to": "true"
+ },
+ {
+  "file": "packages/engine/src/joint.ts",
+  "line": 317,
+  "what": "condition",
+  "from": "aloneIds.length > 0",
+  "to": "true"
+ },
+ {
+  "file": "packages/engine/src/joint.ts",
+  "line": 317,
+  "what": "operator",
+  "from": ">",
+  "to": ">="
+ },
+ {
+  "file": "packages/engine/src/joint.ts",
+  "line": 317,
+  "what": "number",
+  "from": "0",
+  "to": "1"
+ },
+ {
+  "file": "packages/engine/src/joint.ts",
+  "line": 323,
+  "what": "operator",
+  "from": ">",
+  "to": ">="
+ },
+ {
+  "file": "packages/engine/src/joint.ts",
+  "line": 331,
+  "what": "operator",
+  "from": ">",
+  "to": ">="
+ },
+ {
+  "file": "packages/engine/src/magnitude.ts",
+  "line": 37,
+  "what": "number",
+  "from": "0",
+  "to": "1"
+ },
+ {
+  "file": "packages/engine/src/magnitude.ts",
+  "line": 46,
+  "what": "condition",
+  "from": "!isMeasured(record) || !isMeasured(next)",
+  "to": "false"
+ },
+ {
+  "file": "packages/engine/src/magnitude.ts",
+  "line": 46,
+  "what": "operator",
+  "from": "||",
+  "to": "&&"
+ },
+ {
+  "file": "packages/engine/src/magnitude.ts",
+  "line": 75,
+  "what": "condition",
+  "from": "Object.hasOwn(asset.design, field)",
+  "to": "true"
+ },
+ {
+  "file": "packages/engine/src/time.ts",
+  "line": 31,
+  "what": "number",
+  "from": "10",
+  "to": "(10 * 1.01)"
+ },
+ {
+  "file": "packages/engine/src/time.ts",
+  "line": 38,
+  "what": "number",
+  "from": "0",
+  "to": "1"
+ },
+ {
+  "file": "packages/engine/src/time.ts",
+  "line": 39,
+  "what": "number",
+  "from": "23",
+  "to": "(23 * 1.01)"
+ },
+ {
+  "file": "packages/engine/src/time.ts",
+  "line": 39,
+  "what": "number",
+  "from": "59",
+  "to": "(59 * 1.01)"
+ },
+ {
+  "file": "packages/engine/src/time.ts",
+  "line": 39,
+  "what": "number",
+  "from": "59",
+  "to": "(59 * 1.01)"
+ },
+ {
+  "file": "packages/engine/src/time.ts",
+  "line": 66,
+  "what": "number",
+  "from": "59",
+  "to": "(59 * 1.01)"
+ },
+ {
+  "file": "packages/engine/src/units.ts",
+  "line": 179,
+  "what": "number",
+  "from": "4",
+  "to": "(4 * 1.01)"
+ },
+ {
+  "file": "packages/engine/src/units.ts",
+  "line": 183,
+  "what": "number",
+  "from": "4",
+  "to": "(4 * 1.01)"
+ }
+]

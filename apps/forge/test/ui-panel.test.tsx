@@ -3,7 +3,7 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { groupRuns } from "../src/frontend/historyGroups";
-import { CLOCK, EXPIRED, MOC23, MOC26, MOC33, NO_MAP, PASS } from "./ui-panel-fixtures";
+import { CLOCK, EXPIRED, MOC23, C1_ONLY, MOC26, MOC33, NO_MAP, PASS } from "./ui-panel-fixtures";
 
 const bridge = vi.hoisted(() => ({
   invoke: vi.fn(),
@@ -74,14 +74,26 @@ describe("Panel: verdicts", () => {
     expect(container.querySelector(".callout")).toBeNull();
   });
 
-  it("MOC-26: the stamp names the check that set the status (C1), not the governing limit's (C2)", async () => {
-    const d = MOC26();
+  it("the stamp names the check that set the status (C1), not the governing limit's (C2) when that one passed", async () => {
+    const d = C1_ONLY();
+    expect(d.assessment!.checks.find((c) => c.checkId === "C2")!.status).toBe("PASS");
     expect(d.assessment!.status).toBe("NEEDS_MOC");
     answer(d);
     const { container } = render(<Panel mode="panel" />);
     await screen.findByText(d.assessment!.headline);
     expect(container.querySelector(".stamp")!.textContent).toBe("MOC REVIEWREPLACEMENT IN KIND");
+    expect(container.textContent).toContain("5.20 barg headroom");
+  });
+
+  it("MOC-26: C2 asks for the review itself, close to the limit, so the stamp names C2 and nothing is red", async () => {
+    const d = MOC26();
+    expect(d.assessment!.checks.find((c) => c.checkId === "C2")!.status).toBe("NEEDS_MOC");
+    answer(d);
+    const { container } = render(<Panel mode="panel" />);
+    await screen.findByText(d.assessment!.headline);
+    expect(container.querySelector(".stamp")!.textContent).toBe("MOC REVIEWPUMP SHUTOFF PRESSURE");
     expect(container.textContent).toContain("0.16 barg headroom");
+    expect(container.querySelector(".workings .refused")).toBeNull();
   });
 
   it("a BLOCK from a check with no limit (C4) leaves the governing check's within line black", async () => {
