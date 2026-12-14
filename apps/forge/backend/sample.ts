@@ -87,7 +87,7 @@ export interface RemoveResult {
 }
 
 interface IssueRead {
-  fields?: { project?: { key?: string } };
+  fields?: { project?: { key?: string }; subtasks?: { key?: string }[] };
   properties?: Record<string, unknown>;
 }
 
@@ -97,11 +97,15 @@ export function notSample(item: SampleItem, projectKey: string, read: IssueRead)
   const mark = read.properties?.[SAMPLE_PROPERTY] as SampleMarker | undefined;
   if (!mark) return "it has no Margin sample marker";
   if (mark.slot !== item.slot || mark.project !== projectKey) return `its sample marker names ${mark.slot} in ${mark.project}, not ${item.slot}`;
+  // Setup makes no sub-tasks, so these are someone's own, and Jira deletes them with their parent.
+  const subs = read.fields?.subtasks ?? [];
+  if (subs.length > 0) return `it has sub-tasks (${subs.map((t) => t.key ?? "?").join(", ")}), which would be deleted with it`;
   return null;
 }
 
 async function deleteIssue(key: string): Promise<void> {
-  const attempt = (as: Actor) => jiraJson(route`/rest/api/3/issue/${key}?deleteSubtasks=true`, { method: "DELETE", as });
+  // Never with deleteSubtasks: Jira then refuses an item that got a sub-task after it was read.
+  const attempt = (as: Actor) => jiraJson(route`/rest/api/3/issue/${key}`, { method: "DELETE", as });
   try {
     await attempt("app");
   } catch (e) {
@@ -117,7 +121,7 @@ const PARALLEL = 5;
 async function removeOne(item: SampleItem, projectKey: string): Promise<{ outcome: "deleted" | "gone" } | { outcome: "kept"; reason: string }> {
   let read: IssueRead;
   try {
-    read = (await jiraJson<IssueRead>(route`/rest/api/3/issue/${item.key}?fields=project&properties=${SAMPLE_PROPERTY}`)).body;
+    read = (await jiraJson<IssueRead>(route`/rest/api/3/issue/${item.key}?fields=project,subtasks&properties=${SAMPLE_PROPERTY}`)).body;
   } catch (e) {
     if (e instanceof JiraError && e.status === 404) return { outcome: "gone" };
     return { outcome: "kept", reason: `it could not be read: ${message(e)}` };

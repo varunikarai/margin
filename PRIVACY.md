@@ -60,7 +60,7 @@ On the Jira site where it is installed, through Atlassian's APIs:
 
 Margin deletes work items only when a Jira administrator chooses **Remove
 sample data** and confirms, and then only the sample items its setup made and
-marked, with any sub-tasks on them. It deletes nothing else on your site.
+marked; an item someone added sub-tasks to is kept. It deletes nothing else on your site.
 
 ## What Margin stores in its own storage
 

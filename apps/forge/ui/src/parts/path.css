@@ -26,6 +26,14 @@
 .node-NEEDS_MOC .symbol {
   stroke: var(--amber-ink);
 }
+.node-tag,
+.node-word {
+  /* A paper halo, so the revision cloud or an edge never strikes through a label. */
+  paint-order: stroke;
+  stroke: var(--sheet);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
 .node-tag {
   font: 600 11px var(--font-mono);
   fill: var(--ink);
