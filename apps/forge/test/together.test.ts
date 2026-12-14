@@ -27,11 +27,11 @@ describe("a change checked together with the approved ones", () => {
     expect(run("MOC-4", demo("change-4"), [SUCTION]).assessment.status).toBe("BLOCK");
   });
 
-  it("the refusal says it passes alone, names the approved change and shows the arithmetic", () => {
+  it("the refusal says it is allowed alone, names the approved change and shows the arithmetic", () => {
     const a = run("MOC-8", demo("change-8"), [IMPELLER]).assessment;
     const m = refusalMessage(a);
     expect(m.split("\n")[0]).toBe(
-      "Refused by Margin: P-101's change passes alone, but together with MOC-4, already approved, it exceeds E-101 design pressure, 10.24 barg against 10.00 barg. Do not approve both.",
+      "Refused by Margin: P-101's change is allowed alone, but together with MOC-4, already approved, it exceeds E-101 design pressure, 10.24 barg against 10.00 barg. Do not approve both.",
     );
     expect(m).toContain("C2 on P-101: MOC-4 NEEDS_MOC, MOC-8 NEEDS_MOC alone, BLOCK together.");
     expect(m.split("\n").find((l) => /^[A-Z]+\d? [A-Z_]+( \(estimate\))?:$/.test(l))).toBe("B7 BLOCK:"); // the reason leads, so it is never what a long message loses

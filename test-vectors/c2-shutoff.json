@@ -1,6 +1,6 @@
 {
   "check": "C2",
-  "formulaVersion": "C2-1.4.0",
+  "formulaVersion": "C2-1.4.1",
   "tolerance": {
     "relative": 1e-06
   },

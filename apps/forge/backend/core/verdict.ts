@@ -210,9 +210,9 @@ export function refusalLead(a: Assessment): string {
     const others = (a.together ?? []).join(" and ");
     const hit = a.limits.find((l) => l.checkId === "B7");
     if (hit) {
-      return `Refused by Margin: ${who} passes alone, but together with ${others}, already approved, it exceeds ${hit.name}, ${hit.value.toFixed(2)} ${hit.unit} against ${hit.limit.toFixed(2)} ${hit.unit}. Do not approve both.`;
+      return `Refused by Margin: ${who} is allowed alone, but together with ${others}, already approved, it exceeds ${hit.name}, ${hit.value.toFixed(2)} ${hit.unit} against ${hit.limit.toFixed(2)} ${hit.unit}. Do not approve both.`;
     }
-    return `Refused by Margin: ${who} passes alone, but cannot be approved together with ${others}, already approved. The reason is below.`;
+    return `Refused by Margin: ${who} is allowed alone, but cannot be approved together with ${others}, already approved. The reason is below.`;
   }
   if (a.status === "NEEDS_DATA") {
     return `Refused by Margin: ${who} cannot be confirmed with the data on record. Add the missing data in the Margin panel, then try again.`;

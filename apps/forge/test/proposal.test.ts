@@ -55,6 +55,11 @@ describe("buildChange", () => {
     });
   });
 
+  it("refuses a negative flow at relieving pressure, which no pump delivers", () => {
+    expect(() => buildChange({ assetTag: "P-101", flowAtRelievingPressureM3h: "-5" })).toThrow(/cannot deliver a negative flow \(-5\)/);
+    expect(buildChange({ assetTag: "P-101", flowAtRelievingPressureM3h: "0" })["newSpec"]).toEqual({ flowAtRelievingPressure: { value: 0, unit: "m3/h", source: "VENDOR" } });
+  });
+
   it("marks a typed shutoff head as a vendor value", () => {
     const c = buildChange({ assetTag: "P-101", shutoffHeadM: 100 });
     expect(c["newSpec"]).toEqual({ shutoffHead: { value: 100, unit: "m", source: "VENDOR" } });

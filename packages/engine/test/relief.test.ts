@@ -71,6 +71,18 @@ describe("relief rule, row by row", () => {
     expect(relief(plantWith(), { ...VENDOR_260, flowAtRelievingPressure: m(0, "m3/h", "VENDOR") }).status).toBe("PASS");
   });
 
+  it("a flow given below the record, on a change that only raises the flow, is not credited (C5-1.2.1)", () => {
+    // Record 18 m3/h. A 1.8 typed for 18 would pass a 17 m3/h valve; the record is the lower bound.
+    const slip = { ...VENDOR_260, flowAtRelievingPressure: m(1.8, "m3/h", "VENDOR") };
+    expect(relief(plantWith(), slip)).toMatchObject({ status: "NEEDS_DATA", staleFlow: true, note: expect.stringContaining("nothing in this change lowers it") });
+    expect(relief(plantWith({ setPressure: m(10, "barg"), ratedCapacity: m(17, "m3/h") }), slip).status).toBe("BLOCK");
+    // A change that also lowers a flow field (a lighter liquid) may bring the flow below the record.
+    const mixed = { ...VENDOR_260, densityMax: m(700, "kg/m3", "USER"), flowAtRelievingPressure: m(15, "m3/h", "VENDOR") };
+    expect(relief(plantWith({ setPressure: m(10, "barg"), ratedCapacity: m(17, "m3/h") }), mixed).status).toBe("PASS");
+    // At or above the record, the given flow is used as it is.
+    expect(relief(plantWith(), { ...VENDOR_260, flowAtRelievingPressure: m(19, "m3/h", "VENDOR") }).status).toBe("PASS");
+  });
+
   it("the recorded flow is only a lower bound when the change raises the flow: never enough, but enough to refuse", () => {
     const up = [VENDOR_260, { impellerDiameter: m(260, "mm", "USER") }, { speed: m(3000, "rpm", "USER") }, { shutoffHead: m(110, "m", "VENDOR") }, { suctionPressureMax: m(3, "barg", "USER") }, { densityMax: m(851, "kg/m3", "USER") }];
     for (const spec of up) {
