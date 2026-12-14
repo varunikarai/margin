@@ -5,6 +5,7 @@
  *   npm run mutation                  # the engine (packages/engine/src)
  *   npm run mutation -- --gate        # the approval gate (the files in GATE below)
  *   npm run mutation -- c2 relief     # only files whose name contains these; writes nothing
+ *   MUTATION_WORKERS=3 npm run mutation   # fewer at once (default: all cores but two), slower and cooler
  *
  * The engine is tested in the two stages CI runs on every PR: its own tests,
  * then, for a bug they miss, the differentials against the independent Python
@@ -178,7 +179,8 @@ async function worker() {
 }
 
 console.error(`${all.length} mutants in ${files.length} files`);
-const ran = await Promise.allSettled(Array.from({ length: Math.max(1, cpus().length - 2) }, worker));
+const WORKERS = Number(process.env.MUTATION_WORKERS) || Math.max(1, cpus().length - 2);
+const ran = await Promise.allSettled(Array.from({ length: WORKERS }, worker));
 const broken = ran.find((r) => r.status === "rejected");
 if (broken) throw broken.reason;
 survivors.sort((a, b) => a.i - b.i);
