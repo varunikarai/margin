@@ -353,7 +353,7 @@ plant sentence below drifts from what its command gives.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/numbers-dark.svg">
-  <img src="docs/img/readme/numbers-light.svg" width="100%" alt="Margin, measured. Red team: 0 of 120 attacks got past the gate. Benchmark, 42 pre-registered cases: false approvals of 17 unsafe changes, 1 for Margin, 16 for a status-only gate and 14 for a checklist gate. Tests: 1,842 in CI, 413 engine, 1,056 Forge app and 373 independent Python verifier. Demo plant: 16 of 40 invented changes refused at Approve, 9 BLOCK and 7 NEEDS_DATA; 16 to MOC review, 8 pass.">
+  <img src="docs/img/readme/numbers-light.svg" width="100%" alt="Margin, measured. Red team: 0 of 120 attacks got past the gate. Benchmark, 42 pre-registered cases: false approvals of 17 unsafe changes, 1 for Margin, 16 for a status-only gate and 14 for a checklist gate. Tests: 1,846 in CI, 413 engine, 1,060 Forge app and 373 independent Python verifier. Demo plant: 16 of 40 invented changes refused at Approve, 9 BLOCK and 7 NEEDS_DATA; 16 to MOC review, 8 pass.">
 </picture>
 
 **Red team.** 120 attacks across 8 categories, 0 got past. Each attack runs
@@ -397,7 +397,7 @@ The plant and the requests are made up for the demo, so this shows what the
 engine decides on a realistic mix, not a real-world rate. Every change and
 its verdict: [docs/MEASURED.md](docs/MEASURED.md).
 
-**Tests.** 413 engine, 1,056 Forge app and 373 independent Python verifier
+**Tests.** 413 engine, 1,060 Forge app and 373 independent Python verifier
 tests, plus the playground's 25 and the benchmark's 11. Every check has a
 second implementation in Python, written from the engineering basis; both run the
 shared vectors in [`test-vectors/`](test-vectors/), and a differential test
