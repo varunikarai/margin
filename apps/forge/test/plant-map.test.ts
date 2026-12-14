@@ -109,6 +109,26 @@ describe("NEEDS_DATA shows its state", () => {
     expect(m.line).toBe("P-101 at shutoff can reach 9.76 barg (estimate); E-101 is rated 10.00 barg, too close to confirm on an estimate.");
   });
 
+  it("over the limit with the valve's flow not given: the sentence names the valve, not an estimate", () => {
+    const { a, map } = run({ assetTag: "P-601", type: "permanent", newSpec: { densityMax: { value: 2000, unit: "kg/m3" } } });
+    expect(a.status).toBe("NEEDS_DATA");
+    expect(node(map!, "V-601").word).toBe("NOT CONFIRMED");
+    expect(map!.line).toBe("P-601 at shutoff can reach 8.05 barg; V-601 is rated 8.00 barg, and PSV-601 is not confirmed to carry the flow with this change in.");
+  });
+
+  it("over the limit on an estimate, with a valve sized for it: the pressure is what is missing", () => {
+    // P-101's valve, given the basis and the capacity this case needs.
+    const p = plant.map((e) => {
+      if (e.tag === "E-101") return { ...e, reliefBasis: { ...e.reliefBasis!, scenariosCovered: ["blocked outlet: P-101"] } };
+      if (e.tag === "PSV-101") return { ...e, design: { ...e.design, ratedCapacity: { value: 500, unit: "m3/h", source: "VENDOR" as const } } };
+      return e;
+    });
+    const newSpec = { impellerDiameter: { value: 260, unit: "mm" }, flowAtRelievingPressure: { value: 120, unit: "m3/h", source: "VENDOR", ref: "vendor curve" } };
+    const { a, map } = run({ assetTag: "P-101", type: "permanent", newSpec }, p);
+    expect(a.status).toBe("NEEDS_DATA");
+    expect(map!.line).toBe("P-101 at shutoff can reach 10.80 barg (estimate); E-101 is rated 10.00 barg, and PSV-101 covers that only once the shutoff pressure is confirmed.");
+  });
+
   it("an item with no design pressure on record reads NO DATA, never green", () => {
     const p = plant.map((e) => (e.tag === "P-102" ? { ...e, downstream: ["E-102", "E-999"] } : e));
     const { map } = run(demo("change-2"), p);
