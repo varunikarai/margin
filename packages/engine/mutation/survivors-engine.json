@@ -232,17 +232,38 @@
  },
  {
   "file": "packages/engine/src/checks/relief.ts",
-  "line": 86,
+  "line": 92,
   "what": "condition",
   "from": "rec",
   "to": "true"
  },
  {
   "file": "packages/engine/src/checks/relief.ts",
-  "line": 86,
+  "line": 92,
   "what": "boolean",
   "from": "false",
   "to": "true"
+ },
+ {
+  "file": "packages/engine/src/checks/relief.ts",
+  "line": 98,
+  "what": "condition",
+  "from": "!(k in change.newSpec)",
+  "to": "false"
+ },
+ {
+  "file": "packages/engine/src/checks/relief.ts",
+  "line": 102,
+  "what": "condition",
+  "from": "!next || !rec || typeof next.value !== \"number\"",
+  "to": "false"
+ },
+ {
+  "file": "packages/engine/src/checks/relief.ts",
+  "line": 102,
+  "what": "operator",
+  "from": "||",
+  "to": "&&"
  },
  {
   "file": "packages/engine/src/index.ts",

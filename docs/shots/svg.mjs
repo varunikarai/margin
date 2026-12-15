@@ -399,13 +399,13 @@ function numbers(t) {
   const body = `
 ${cell(0, "RED TEAM · npm run redteam", "0/120", t.ink, "", ["attacks got past the gate:", "injection, forged verdicts, unit", "tricks, lookalike Unicode tags"])}
 ${cell(1, "BENCHMARK · 42 PRE-REGISTERED", "1", t.ink, "vs 16 and 14", ["false approvals of 17 unsafe", "changes: Margin, a status-only", "gate, a checklist gate"])}
-${cell(2, "TESTS · CI ON EVERY PR", "1,846", t.ink, "", ["413 engine · 1,060 Forge app", "373 independent Python verifier", "3,000 random cases per check"])}
+${cell(2, "TESTS · CI ON EVERY PR", "1,848", t.ink, "", ["415 engine · 1,060 Forge app", "373 independent Python verifier", "3,000 random cases per check"])}
 ${cell(3, "DEMO PLANT · 40 CHANGES", "16/40", t.red, "", ["refused at Approve: 9 BLOCK,", "7 NEEDS_DATA; 16 to MOC review,", "8 pass (invented data)"])}`;
   return doc({
     w: W,
     h: H,
     title: "Margin, measured",
-    desc: "Red team: 0 of 120 attacks got past. Benchmark, 42 pre-registered cases: false approvals of 17 unsafe changes, 1 for Margin, 16 for a status-only gate, 14 for a checklist gate. Tests: 413 engine, 1,060 Forge app, 373 Python verifier. Demo plant: 16 of 40 invented changes refused at Approve (9 BLOCK, 7 NEEDS_DATA), 16 to MOC review, 8 pass.",
+    desc: "Red team: 0 of 120 attacks got past. Benchmark, 42 pre-registered cases: false approvals of 17 unsafe changes, 1 for Margin, 16 for a status-only gate, 14 for a checklist gate. Tests: 415 engine, 1,060 Forge app, 373 Python verifier. Demo plant: 16 of 40 invented changes refused at Approve (9 BLOCK, 7 NEEDS_DATA), 16 to MOC review, 8 pass.",
     css: css.join("\n"),
     body,
   });
