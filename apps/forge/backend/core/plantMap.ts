@@ -109,6 +109,14 @@ function itemTone(line: string): Status {
   return "NEEDS_DATA";
 }
 
+/** Why an item is not confirmed, from its own C2 line: the relief valve's flow, a pressure that is not firm, or an estimate too close to the limit. */
+type Doubt = "flow" | "firm" | "band";
+function itemDoubt(line: string): Doubt {
+  if (/→ cannot confirm the relief carries it$/.test(line)) return "flow";
+  if (/ but p_max is not firm → /.test(line)) return "firm";
+  return "band";
+}
+
 /** A relief valve's part in C5's line for the item it protects, when the line names it. */
 function reliefDecision(line: string): { tone: Status; word: string } {
   if (/relief basis invalidated\.?$/.test(line)) return { tone: "BLOCK", word: "BASIS INVALID" };
@@ -116,6 +124,15 @@ function reliefDecision(line: string): { tone: Status; word: string } {
   if (/set pressure must not exceed design pressure/.test(line)) return { tone: "BLOCK", word: "SET ABOVE DESIGN" };
   if (/→ OK\.?$/.test(line)) return { tone: "PASS", word: "COVERS IT" };
   return { tone: "NEEDS_DATA", word: "NO DATA" };
+}
+
+interface PathItem {
+  tag: string;
+  tone: MapTone;
+  design?: number;
+  unit?: string;
+  relief?: MapNode;
+  doubt?: Doubt;
 }
 
 /** The pump path for C2 (and C5 on the same pump): pump → discharge → items → relief valves. */
@@ -131,7 +148,7 @@ function pumpMap(a: Assessment, plant: Equipment[]): PlantMap | null {
 
   const nodes: MapNode[] = [];
   const edges: MapEdge[] = [];
-  const items: { tag: string; tone: MapTone; design?: number; unit?: string; relief?: MapNode }[] = [];
+  const items: PathItem[] = [];
   const isOther = (name: string) => downstream.some((t) => name.startsWith(`${t}.`));
 
   downstream.forEach((tag, row) => {
@@ -203,6 +220,7 @@ function pumpMap(a: Assessment, plant: Equipment[]): PlantMap | null {
       tone: node.tone,
       ...(design ? { design: Number(design.value), unit: design.unit } : {}),
       ...(relief ? { relief } : {}),
+      ...(own && node.tone === "NEEDS_DATA" ? { doubt: itemDoubt(own) } : {}),
     });
   });
 
@@ -238,7 +256,7 @@ function pumpLine(
   c2: CheckLine,
   pMax: { value: number; unit: string } | undefined,
   est: string,
-  items: { tag: string; tone: MapTone; design?: number; unit?: string; relief?: MapNode }[],
+  items: PathItem[],
 ): string {
   // No shutoff pressure: the engine's own first line says what is missing.
   if (!pMax) return c2.arithmetic[0] ?? `${pump}: the shutoff pressure cannot be worked out with the data on record.`;
@@ -247,8 +265,14 @@ function pumpLine(
   const head = `${pump} at shutoff can reach ${f2(pMax.value)} ${pMax.unit}${est}`;
   let text: string;
   if (focus.design === undefined) text = `${head}; ${focus.tag} has no design pressure on record, so it cannot be confirmed.`;
-  else if (focus.tone === "NEEDS_DATA") text = `${head}; ${focus.tag} is rated ${f2(focus.design)} ${focus.unit}, too close to confirm on an estimate.`;
-  else text = `${head}; ${focus.tag} is rated ${f2(focus.design)} ${focus.unit}.`;
+  else {
+    const why: Record<Doubt, string> = {
+      flow: `, and ${focus.relief?.tag ?? "its relief valve"} is not confirmed to carry the flow with this change in`,
+      firm: `, and ${focus.relief?.tag ?? "its relief valve"} covers that only once the shutoff pressure is confirmed`,
+      band: ", too close to confirm on an estimate",
+    };
+    text = `${head}; ${focus.tag} is rated ${f2(focus.design)} ${focus.unit}${focus.doubt ? why[focus.doubt] : ""}.`;
+  }
   const refused = items.find((i) => i.relief?.failing);
   if (refused?.relief) {
     const r = refused.relief;
