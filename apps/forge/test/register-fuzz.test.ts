@@ -59,5 +59,6 @@ describe("a register that imports never breaks a check", () => {
     expect(problems).toEqual([]);
     expect(refused).toBeGreaterThan(0);
     expect(imported).toBeGreaterThan(0);
-  });
+    // About 4.5 s on an idle laptop, so vitest's 5 s limit failed it whenever the machine was busy.
+  }, 60_000);
 });
