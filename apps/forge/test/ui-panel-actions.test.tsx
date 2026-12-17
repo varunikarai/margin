@@ -1,5 +1,8 @@
 // @vitest-environment jsdom
 /** The panel's actions in Custom UI: the change form (as a datasheet) and the MOC package. */
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadPlant } from "../backend/core/plant.ts";
@@ -30,6 +33,12 @@ afterEach(cleanup);
 describe("ChangeForm", () => {
   it("offers every field the backend reads", () => {
     for (const f of PROPOSAL_FIELDS) expect(FIELDS.map((x) => x.key)).toContain(f.key);
+  });
+
+  it("sets its placeholders in the muted ink, not the browser's own grey", () => {
+    // ui-tokens.test.ts holds --muted at 4.5:1 or better on the sheet, light and dark.
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../ui/src/screens/form.css"), "utf8");
+    expect(css).toMatch(/\.change-form input::placeholder \{\s*color: var\(--muted\);\s*opacity: 1;/);
   });
 
   it("warns while typing, with the same words as before", () => {

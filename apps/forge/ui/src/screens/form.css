@@ -38,6 +38,11 @@
   border-radius: 2px;
   width: 100%;
 }
+/* The browser's own placeholder grey reads below 4.5:1 on the sheet, in light and dark. */
+.change-form input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
 .change-form input[type="radio"] {
   width: auto;
   min-height: 0;
