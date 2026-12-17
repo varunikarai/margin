@@ -56,8 +56,10 @@ flowchart LR
   formula and its version, every arithmetic step and the citations. The panel
   shows all of it ("show the maths").
 - **Two implementations, one truth.** Shared JSON vectors in `test-vectors/`
-  bind the TypeScript engine and the independent Python verifiers in
-  `verification/`, which also run a differential test against the engine.
+  bind the TypeScript engine and the Python verifiers in `verification/`, which
+  also run a differential test against the engine. Which rules are still waiting
+  for the second author's sign-off is listed
+  [there](../verification/README.md).
 
 ## The engine
 | Status | Meaning | Approval gate |
@@ -98,6 +100,9 @@ also checked together with the approved changes on the same pressure path (B7).
 | Plant data (default) | `demo-plant/plant.json`, bundled into the app | `demo-plant/build_plant.py` |
 | Plant data (`MARGIN_PLANT_SOURCE=sql`) | Forge SQL table `equipment`, plus a register state in `@forge/kvs` (ready or importing, with the plant hash). Both are per installation, so each import is also written to the Jira app property `margin.register.current`, and the Confluence installation (where MCP tools run) checks against that copy | seeded at install; replaced from the admin page's CSV import |
 | Verdict history | Jira app properties: one per run, `margin.run.<key>.<time>.<id>`; each plant data set once under `margin.plant.<sha256>`. Older runs stay readable in the Custom Entity Store entity `verdict` | every engine run on a work item, from either installation (only the app can write it) |
+| In-force ledger (which approved changes B7 counts) | Jira app property per work item, `margin.inforce.<key>` (pending, approved or closed) | the *Approve* and *Close* checks (only the app can write it) |
+| Searchable verdict | Issue property `margin`, indexed for JQL: a copy of the latest verdict, not the record | every stored run, and the daily C4 clock, as the app |
+| Setup records | Project properties `margin.setup`, `margin.demo` and `margin.records`; `margin.sample` on each sample item | setup |
 | Register import history | Jira app properties: one per import, `margin.import.<time>.<id>` (account, time, plant hash before and after, tags added, changed and removed) | the admin page's CSV import (only the app can write it) |
 | C4 clock flags | Jira app property `margin.clock`: the last run's time, how many open temporary changes it checked, the overdue ones with C4's line, the ones with no end date | the daily scheduled trigger (only the app can write it); read by the plant explorer and the panel |
 | MOC package link | Jira app property `margin.package.<key>` | panel button, `draft_moc_package` |
@@ -158,7 +163,10 @@ setup trigger and its queue consumer, and the daily scheduled trigger.
 | `apps/forge/src/frontend` | Pure logic the Custom UI imports: next steps, limit bars, history groups, the wording of statuses and errors (the MOC package uses the limit bars too) |
 | `apps/forge/ui` | Custom UI (React, built with Vite to `static/ui`): the issue panel, the context panel, the register page, the plant explorer and their shared parts |
 | `apps/forge/skills` | The Rovo skill (`SKILL.md`) |
-| `verification` | Independent Python verifiers and differential tests |
-| `test-vectors` | Shared vectors, one file per check |
+| `apps/playground` | The engine and the app's check path in one static page |
+| `verification` | Python verifiers and differential tests |
+| `test-vectors` | Shared vectors, one file per check, plus the input guard and B7 |
+| `benchmark` | 42 pre-registered cases against three gates |
+| `replay` | Four changes from published incident reports ([REAL-CASE-REPLAY.md](REAL-CASE-REPLAY.md)) |
 | `demo-plant` | The invented 50-item plant, 40 invented changes, the register CSV and the measured run ([MEASURED.md](MEASURED.md)) |
 | `docs` | Engineering basis, architecture, Teamwork Graph queries, measured results |

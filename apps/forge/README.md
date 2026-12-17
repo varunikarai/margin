@@ -168,12 +168,15 @@ extensions, which Forge's own TypeScript loader cannot emit.
 npm install                 # from the repo root (workspaces)
 npm test --workspace @margin/forge
 npm run typecheck --workspace @margin/forge
-npm run lint --workspace @margin/forge      # build, then forge lint
+npm run lint --workspace @margin/forge      # build, offline manifest and UI checks, then forge lint (needs a Forge login)
 ```
 
 Forge CLI 16 needs Node 24.22.1+ (or 22.23.4+).
 
 ## Deploy and install
+
+Needs the Forge CLI and a Forge login. A copy of your own needs its own app id
+first (`forge register`, see [INSTALL.md](INSTALL.md#1-install)).
 
 ```bash
 cd apps/forge
@@ -196,9 +199,11 @@ second app id with the same code: see [listing/README.md](listing/README.md).
 On install the app looks for a project with key `MOC` (set the
 `MARGIN_PROJECT_KEY` variable to use another). If there is none it creates a
 company-managed one named *Plant Changes*, led by the admin in the install or
-upgrade event. It then creates the eight demo work items and attaches the
-validator to the workflow. Check `forge logs` for the `setup:` lines. For a
-site admin installing cold, see [INSTALL.md](INSTALL.md).
+upgrade event. A `MOC` project Margin did not make is left alone, and the next
+free key of `PMOC`, `MGNMOC` and `MARGINMOC` is used. It then creates the eight
+demo work items and the plant records around them, and puts the project on the
+Margin MOC workflow with both checks. Check `forge logs` for the `setup:`
+lines. For a site admin installing cold, see [INSTALL.md](INSTALL.md).
 
 In a development environment, `forge variables set -e development MARGIN_SELFTEST on`
 makes the install also try both approvals as the app and log Jira's answers.

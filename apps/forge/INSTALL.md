@@ -92,8 +92,8 @@ Margin's setup runs once, right after the install, as the app:
 5. **Margin's checks on it.**
    - *Approve* (Hazard review → Approved) carries the *Margin design-limit
      check*: BLOCK and NEEDS_DATA are refused with the arithmetic.
-   - *Close* (Implemented → Closed) carries the *Margin temporary-change close
-     check*: a temporary change past its approved end (check C4), or with no
+   - *Close* (Implemented → Closed) carries the *Margin close check*: a
+     temporary change past its approved end (check C4), or with no
      end on record, is refused. The person records a decision instead:
      *Close: temporary change removed* once it is out and the plant restored,
      or *Extend: new review*, which sends it back to Technical review, where
@@ -408,7 +408,10 @@ than falling back to the bundled plant. Unset the variable to go back.
 
 Jira settings → Apps → **Margin equipment register** (Jira administrators
 only: on every call the app also asks Jira whether you hold **Administer
-Jira**, and refuses if not). Paste the register as CSV, one row per value:
+Jira**, and refuses if not). On an install that reads the bundled demo plant
+(the default), **Check** works and **Import** is off until
+`MARGIN_PLANT_SOURCE=sql` is set as above. Paste the register as CSV, one row
+per value:
 
 ```
 tag,kind,name,field,value,unit,source,ref

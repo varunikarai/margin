@@ -23,8 +23,9 @@
   <a href="#check-every-number">Re-run every number</a>
 </p>
 
-Ravi logs a bigger impeller on pump P-101 as like-for-like. Margin does the
-arithmetic: at shutoff the pump can now reach **10.80 barg**, above the
+On an invented demo plant, Ravi logs a bigger impeller on pump P-101 as
+like-for-like. Margin does the arithmetic: at shutoff (outlet blocked, no flow)
+the pump can now reach **10.80 barg** (bar above atmospheric), above the
 **10.00 barg** design pressure of exchanger E-101, a case its relief study
 never covered. **Jira refuses the change.** The same swap on P-102, whose
 exchanger is rated 16 barg, goes through.
@@ -34,7 +35,8 @@ in Jira. A deterministic engine (checks C1 to C6, plus B7 for changes that
 only fail together) answers **PASS**, **NEEDS_MOC**, **NEEDS_DATA** or
 **BLOCK**, shows every step of its arithmetic, and Jira's *Approve* and
 *Close* transitions are gated on it. No language model decides anything: the
-Rovo agent and the MCP tools relay the engine's verdict unchanged.
+tools behind Rovo and MCP return the engine's verdict, and the Rovo agent is
+instructed to relay it as returned.
 
 > [!NOTE]
 > Built for Atlassian Codegeist 2026, Specialized Industries.
@@ -42,8 +44,9 @@ Rovo agent and the MCP tools relay the engine's verdict unchanged.
 > from main `da1a296` (2026-12-14). The images of the app on this page are its
 > own UI bundle, rendered on the demo plant with the engine's real answers
 > ([how, and the command to redo them](docs/shots/README.md)); the Rovo,
-> Confluence and Jira images are from the development site. Sample work item
-> keys depend on the site, so the text names them by summary.
+> Confluence and Jira images are from the development site, taken 2026-12-05 to
+> 2026-12-12 on earlier versions. Sample work item keys depend on the site, so
+> the text names them by summary.
 
 ## The verdict, as it lands
 
@@ -145,7 +148,8 @@ Three rules keep it honest:
 
 Each change can pass on its own and still exceed a limit with another one
 already approved. On *Approve*, B7 runs C2, C3, C5 and C6 again with every
-change approved and not yet closed on the same pressure path in force. Approve
+approved change on the same pressure path in force (a permanent one still counts
+after *Close*, until the register is imported again to show it). Approve
 the 260 mm vendor-curve impeller (9.84 barg), then try raising P-101's suction
 from 1.5 to 1.9 barg (9.82 barg alone): Jira refuses it, names the approved
 change, and shows **10.24 vs 10.00 barg**. In the other order, the impeller is
@@ -159,7 +163,7 @@ and runs the existing checks on it ([basis](docs/ENGINEERING-BASIS.md#b7)).
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/ui/panel-together-dark.png">
   <img src="docs/img/ui/panel-together-light.png" alt="Margin panel on 'P-101: raise suction pressure 1.5 → 1.9 barg': BLOCKED. P-101 together with MOC-26, already approved: C2 10.24 barg ≥ E-101 design pressure 10.00 barg. Next: do not approve; alone it holds, with MOC-26 approved it does not. Pressure path P-101 NEEDS_MOC to E-101 MOC REVIEW to PSV-101; in force with this change: MOC-26. Gauge 'Together with approved changes vs E-101 design pressure (B7)' over by 0.24 barg, the joint arithmetic, and a stamp: refused together with approved changes.">
 </picture></td>
-<td width="50%" valign="top"><b>Jira refuses <i>Approve</i></b>, naming the approved change<br><img src="docs/img/approve-refused-together.png" alt="Jira 'Transition failed' message: refused by Margin. P-101's change holds alone, but together with the approved impeller change it exceeds E-101 design pressure, 10.24 barg against 10.00 barg. Followed by the B7 trace: C2 on P-101, each change alone, BLOCK together; H0 100.000 m from the vendor curve for 260 mm."></td>
+<td width="50%" valign="top"><b>Jira refuses <i>Approve</i></b>, naming the approved change<br><img src="docs/img/approve-refused-together.png" alt="Jira 'Transition failed' message: refused by Margin. P-101's change passes alone, but together with MOC-26, already approved, it exceeds E-101 design pressure, 10.24 barg against 10.00 barg. Followed by the B7 trace: C2 on P-101, MOC-26 PASS and MOC-33 PASS alone, BLOCK together; H0 100.000 m from the vendor curve for 260 mm."><br><sub>Taken 2026-12-12, before C2-1.4.0. Each change alone read PASS then; it reads NEEDS_MOC now, as in the panel beside it. The refusal and its numbers are the same.</sub></td>
 </tr>
 </table>
 
@@ -190,10 +194,10 @@ impeller: 240 mm is PASS, 240.5 to 248.5 mm NEEDS_DATA, 249 mm and up BLOCK.
 
 ## What it looks like
 
-**The plant explorer.** One Jira page: every change in the project with its
-verdict computed now, the limit it is read by, whether its approval still
-holds, and the overdue temporary changes the daily C4 clock flagged. Choosing a
-change draws its pressure path. Opening it records nothing.
+**The plant explorer.** One Jira page: every change in the project (the newest
+200 work items) with its verdict computed now, the limit it is read by, whether
+its approval still holds, and the overdue temporary changes the daily C4 clock
+flagged. Choosing a change draws its pressure path. Opening it records nothing.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/ui/explorer-open-dark.png">
@@ -216,9 +220,11 @@ change draws its pressure path. Opening it records nothing.
 </table>
 
 **The register admin page.** The equipment register every check reads. Paste
-a register as CSV and Check shows what an import would change before anything
-is written: here, one value typed ten times too large, caught before it can let
-a change through.
+a register as CSV and **Check** shows what an import would change before anything
+is written: here, a design pressure in psi typed as barg (145 for 10), flagged
+before it can let a change through. By default an install reads the bundled demo
+plant, so **Import** is off; whoever deploys the app turns it on
+([how](apps/forge/INSTALL.md#optional-plant-data-in-forge-sql)).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/img/ui/register-dark.png">
@@ -241,13 +247,13 @@ review record to Confluence: the change, the verdict, each check's arithmetic,
 the limits, the equipment history from the Teamwork Graph, the hash trail and
 an empty sign-off table.
 
-<img src="docs/img/agents/7-package-page-history.jpg" width="640" alt="MOC package page in Confluence for the P-101 change, with the verdict, arithmetic and equipment history">
+<img src="docs/img/agents/7-package-page-history.jpg" width="640" alt="MOC package page in Confluence for the P-101 change, scrolled to the C5 relief basis BLOCK with its arithmetic, and the equipment history with two past incidents">
 
 **Search the verdicts with JQL.** `issue.property[margin].verdict = BLOCK`, or
 the short names `marginVerdict`, `marginFailingCheck`, `marginApprovalHolds`
 and `marginOverdue`.
 
-<img src="docs/img/agents/8-jql-verdict-block.jpg" width="640" alt="Jira search with JQL marginVerdict = BLOCK listing the refused changes">
+<img src="docs/img/agents/8-jql-verdict-block.jpg" width="640" alt="Jira search with JQL project = MOC AND issue.property[margin].verdict = BLOCK, listing the three blocked changes: L-101 isolation valves, E-101 temporary hose bypass, P-101 impeller 260 mm">
 
 **The playground**, no install:
 [NEEDS_DATA](docs/img/playground-pump-needs-data-light.png),
@@ -343,7 +349,7 @@ The full diagram, where every piece of data lives and who acts as whom:
 | **MCP** | `rovo:mcp` exposes five tools: `check_change`, `check_pressure_change`, `check_line_change`, `explain_verdict`, `draft_moc_package`. MOC keys only, verdicts unchanged ([connect a client](apps/forge/INSTALL.md#4-let-mcp-clients-use-margin-optional)) |
 | **Teamwork Graph** | The equipment's past incidents, other changes and datasheet page, read as the viewing user, under the verdict and in the MOC package ([queries](docs/TEAMWORK-GRAPH.md)) |
 | **Confluence** | One datasheet page per item of equipment, and the MOC package page per change |
-| **Marketplace-ready** | A separate listing app id with its logo, banner and screenshots ([apps/forge/listing](apps/forge/listing/README.md)), a [privacy policy](PRIVACY.md), [support](SUPPORT.md), and sample data that can be removed and re-created from the admin page |
+| **Marketplace** | Prepared for a listing: a second app id with its logo, banner and screenshots ([apps/forge/listing](apps/forge/listing/README.md)), a [privacy policy](PRIVACY.md), [support](SUPPORT.md), and sample data that can be removed and re-created from the admin page |
 
 ## Measured
 
@@ -379,11 +385,12 @@ Benchmark, 42 pre-registered cases (7 from public incident reports): false appro
 | Checklist: no required field is blank | 14 | 7 | 1 |
 | **Margin** | **1** | **0** | **1** |
 
-The expected verdicts were set by the process-safety owner and committed
-before any gate existed. Margin's one false approval is PUB-03, the occupied
-trailer at BP Texas City: C4 sees a temporary change inside its approved
-period and passes it; siting is not a check Margin has. Its one false refusal
-is CON-10, a larger impeller on a pump whose relief valve is sized for the
+Aeshvarya, who owns process safety on this team, reviewed the expected verdicts.
+They were committed before the benchmark's gates and runner were written, and
+before the engine was run on the cases. Margin's one false approval is PUB-03,
+the occupied trailer at BP Texas City: C4 sees a temporary change inside its
+approved period and passes it; siting is not a check Margin has. Its one false
+refusal is CON-10, a larger impeller on a pump whose relief valve is sized for the
 old one: the expected answer is review, and Margin asks for the new
 impeller's flow first, because the flow on record is the old curve's and a
 larger impeller only adds to it (C5-1.1.0). Every case and miss:
@@ -397,13 +404,14 @@ The plant and the requests are made up for the demo, so this shows what the
 engine decides on a realistic mix, not a real-world rate. Every change and
 its verdict: [docs/MEASURED.md](docs/MEASURED.md).
 
-**Tests.** 415 engine, 1,060 Forge app and 373 independent Python verifier
-tests, plus the playground's 25 and the benchmark's 11. Every check has a
-second implementation in Python, written from the engineering basis; both run the
-shared vectors in [`test-vectors/`](test-vectors/), and a differential test
-feeds both 3,000 random changes per check (2,000 random sets of open changes
-for B7). The known disagreements, the open questions and the rules still
-waiting for a sign-off are listed in [verification/](verification/).
+**Tests.** 415 engine, 1,060 Forge app and 373 Python verifier tests, plus the
+playground's 25 and the benchmark's 11. Every check has a second implementation
+in Python, written from the engineering basis; both run the shared vectors in
+[`test-vectors/`](test-vectors/), and a differential test feeds both 3,000
+random changes per check (2,000 random sets of open changes for B7). The newest
+rules were written on both sides in one session, so for those the agreement is
+not independent and the second author's sign-off is open.
+[verification/](verification/) lists them, with the known disagreements.
 
 ## The checks
 
@@ -470,7 +478,8 @@ outlet only): [what the checks cover](docs/ENGINEERING-BASIS.md#coverage).
   CSV into Forge SQL (one row per value, checked line by line, all or
   nothing). Before import it lists any value that would move ten times or
   more, any liquid property outside the usual range, and any alarm, trip or
-  relief value a check reads that the import would leave out. The sample data
+  relief value a check reads that the import would leave out. Import is off
+  until the app is deployed with `MARGIN_PLANT_SOURCE=sql`. The sample data
   can be removed and re-created from the same page.
 - **Equipment history:** past incidents, other changes and the datasheet
   page, read from the Teamwork Graph as the person viewing the item.
@@ -503,7 +512,7 @@ After `npm ci` at the root:
 | Benchmark: false approvals 16 / 14 / 1 of 17; Margin 1 false refusal of 17 safe (CON-10) | measured on 42 pre-registered cases, 35 constructed and 7 rebuilt from public reports with assumed values marked; not a real-world rate | `npm run benchmark -- --check` (fails if [benchmark/RESULTS.md](benchmark/RESULTS.md) or the sentence under "Measured" drifts) |
 | Red team: 120 attacks across 8 categories, 0 got past | measured on an in-memory site against the real validators and tools | `npm run redteam` (fails if the line in [docs/MEASURED.md](docs/MEASURED.md#red-team) drifts) |
 | Mutation testing: 1,379 of 1,445 planted bugs caught in the engine, 443 of 467 in the approval gate | measured | `npm run mutation` and `npm run mutation -- --gate` (about 20 and 10 minutes on 10 cores; `MUTATION_WORKERS=3` runs fewer at once); what is left is listed in [docs/MEASURED.md](docs/MEASURED.md#mutation-testing) |
-| Test counts | measured on 2026-12-14 | `npm test` prints the engine, Forge app, playground and benchmark counts; `pytest -q verification` the Python count. CI runs all of them on every PR |
+| Test counts | measured on 2026-12-15 and again on 2026-12-17 | `npm test` prints the engine, Forge app, playground and benchmark counts; `pytest -q verification` the Python count. CI runs all of them on every PR |
 | 3,000 and 2,000 random cases per differential test | a parameter in the tests | `N_CASES` in `verification/test_*_differential.py` |
 | Newest 200 work items (plant explorer, daily clock) | a limit in the code | `MAX_ITEMS` in `apps/forge/backend/project.ts` |
 | App 4.0.0 in production and on the development site | as deployed, 2026-12-14, built from main `da1a296` | not reproducible from a clone: `forge deploy` prints it for the deployer |
@@ -536,6 +545,7 @@ without it.
 | [`test-vectors`](test-vectors) | Shared test vectors |
 | [`demo-plant`](demo-plant) | The 50-item demo plant, its generator, 40 demo changes and the measurement |
 | [`benchmark`](benchmark) | 42 pre-registered cases against three gates |
+| [`replay`](replay) | Four changes from published incident reports, run through the checks ([results, one miss included](docs/REAL-CASE-REPLAY.md)) |
 | [`docs/shots`](docs/shots) | The README images: the real UI rendered on the demo plant, and the animated SVGs |
 | [`docs`](docs) | [Engineering basis](docs/ENGINEERING-BASIS.md), [architecture](docs/ARCHITECTURE.md), [Rovo agent](docs/ROVO-AGENT.md), [Teamwork Graph queries](docs/TEAMWORK-GRAPH.md), [measured results](docs/MEASURED.md) |
 
