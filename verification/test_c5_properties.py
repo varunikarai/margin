@@ -204,6 +204,16 @@ def test_a_negative_pump_flow_is_refused_where_it_is_compared(pump, it, flow):
         verify(case(pump, [it], flow))
 
 
+@pytest.mark.parametrize("flow", [250, "250 m3/h", None, {"value": "250", "unit": "m3/h"}, {"value": 250}, {"value": float("nan"), "unit": "m3/h"}, {"value": 250, "unit": "furlong3/h"}])
+@given(pump=PUMPS, it=COVERING)
+def test_a_flow_that_cannot_be_read_is_refused_not_replaced_by_the_record(flow, pump, it):
+    c = case(pump, [it], None)
+    c["plant"][0]["design"]["flowAtRelievingPressure"] = _m(1, "m3/h", "VENDOR")
+    c["change"]["newSpec"]["flowAtRelievingPressure"] = flow
+    with pytest.raises(Rejected):
+        verify(c)
+
+
 @given(pump=PUMPS, it=COVERING)
 def test_zero_pump_flow_is_valid_and_within_any_positive_capacity(pump, it):
     assert verify(case(pump, [it], 0.0)).status == "PASS"

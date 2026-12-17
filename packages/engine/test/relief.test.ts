@@ -4,7 +4,7 @@
  * these rows held only by the Python verifiers.
  */
 import { describe, expect, it } from "vitest";
-import { type Change, type Equipment, type Measured, C5, DEFAULT_CONFIG } from "../src/index.ts";
+import { type Change, type Equipment, type Measured, C5, DEFAULT_CONFIG, EngineInputError } from "../src/index.ts";
 import { atOrAbove, blockedOutletRelief, coversBlockedOutlet, raisesFlow, toQ } from "../src/checks/relief.ts";
 import { q } from "../src/units.ts";
 
@@ -52,6 +52,14 @@ describe("relief rule, row by row", () => {
     const neither = plantWith({ setPressure: m(10, "barg") });
     delete neither[0]!.design["flowAtRelievingPressure"];
     expect(relief(neither).line).toMatch(/missing PSV-1\.ratedCapacity and P-1 flow at relieving pressure\.$/);
+  });
+
+  // 250 with no unit on a 20 m3/h valve was dropped, and the 18 m3/h on record credited in its place.
+  it("a flow the change gives that cannot be read is refused, never replaced by the record's", () => {
+    for (const bad of [250, "250 m3/h", null, { value: "250", unit: "m3/h" }, { value: 250 }, m(Number.NaN, "m3/h"), m(1100, "gpm")]) {
+      expect(() => relief(plantWith(), { suctionPressureMax: m(1.5, "barg"), flowAtRelievingPressure: bad }), JSON.stringify(bad)).toThrow(EngineInputError);
+      expect(() => relief(plantWith(), { ...VENDOR_260, flowAtRelievingPressure: bad }), JSON.stringify(bad)).toThrow("P-1: new flowAtRelievingPressure");
+    }
   });
 
   it("anything but a volume flow on either side cannot be compared: NEEDS_DATA", () => {
