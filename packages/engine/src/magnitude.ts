@@ -15,6 +15,13 @@ export const MAGNITUDE_ID = "UNITS";
 export const MAGNITUDE_VERSION = "M-1.0.0";
 /** How many times off the record counts as a unit slip. */
 export const MAGNITUDE_FACTOR = 10;
+/**
+ * Ten times exactly counts, and the conversion to SI must not decide it: 21 mm
+ * to 210 mm is 9.999999999999998 in floating point. Same one part in 10^9 as the checks.
+ */
+const REL_TOL = 1e-9;
+const tenTimesUp = (ratio: number): boolean => ratio >= MAGNITUDE_FACTOR * (1 - REL_TOL);
+const tenTimesDown = (ratio: number): boolean => ratio <= (1 / MAGNITUDE_FACTOR) * (1 + REL_TOL);
 
 const GAUGE_UNITS: ReadonlySet<string> = new Set(["barg", "kPag", "psig"]);
 /** Gauge fields where a lower value lowers the pressure a check computes (C2 suction, C6 closed in). */
@@ -36,8 +43,8 @@ function gaugeShift(field: string, a: Measured, b: Measured, qa: Quantity, qb: Q
   const gb = qb.si - ATM_PA;
   if (ga < 1e5 || gb <= 0) return undefined;
   const g = gb / ga;
-  if (g >= MAGNITUDE_FACTOR) return `about ${Math.round(g)} times larger as gauge pressure`;
-  if (g <= 1 / MAGNITUDE_FACTOR && LOWER_IS_RISKIER.has(field)) return `about ${Math.round(1 / g)} times smaller as gauge pressure`;
+  if (tenTimesUp(g)) return `about ${Math.round(g)} times larger as gauge pressure`;
+  if (tenTimesDown(g) && LOWER_IS_RISKIER.has(field)) return `about ${Math.round(1 / g)} times smaller as gauge pressure`;
   return undefined;
 }
 
@@ -54,8 +61,8 @@ export function magnitudeShift(field: string, record: unknown, next: unknown): s
   }
   if (!sameDim(qa.dim, qb.dim) || qa.si <= 0 || qb.si <= 0) return undefined;
   const ratio = qb.si / qa.si;
-  if (ratio >= MAGNITUDE_FACTOR) return `about ${Math.round(ratio)} times larger`;
-  if (ratio <= 1 / MAGNITUDE_FACTOR) return `about ${Math.round(1 / ratio)} times smaller`;
+  if (tenTimesUp(ratio)) return `about ${Math.round(ratio)} times larger`;
+  if (tenTimesDown(ratio)) return `about ${Math.round(1 / ratio)} times smaller`;
   return gaugeShift(field, record, next, qa, qb);
 }
 

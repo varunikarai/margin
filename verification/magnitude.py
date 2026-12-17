@@ -23,6 +23,7 @@ from quantities import P_ATM, dimension, to_si
 
 FORMULA_VERSION = "M-1.0.0"
 FACTOR = 10.0
+REL = 1e-9  # exactly ten times counts, whatever the unit conversion rounds to
 GAUGE = ("barg", "kPag", "psig")
 LOWER_IS_RISKY = ("suctionPressureMax", "blockedInPressure")
 _SPELLING = {"psia": "psi"}  # the one spelling pint does not know here
@@ -42,6 +43,14 @@ def _read(v: Any) -> tuple[float, str, str] | None:
         return None
 
 
+def _up(ratio: float) -> bool:
+    return ratio >= FACTOR * (1 - REL)
+
+
+def _down(ratio: float) -> bool:
+    return ratio <= (1 + REL) / FACTOR
+
+
 def suspect(field: str, record: Any, new: Any) -> bool:
     old, now = _read(record), _read(new)
     if old is None or now is None or old[1] != now[1]:
@@ -49,12 +58,12 @@ def suspect(field: str, record: Any, new: Any) -> bool:
     a, b = old[0], now[0]
     if a <= 0 or b <= 0:
         return False
-    if b / a >= FACTOR or b / a <= 1 / FACTOR:
+    if _up(b / a) or _down(b / a):
         return True
     if old[2] in GAUGE and now[2] in GAUGE:
         ga, gb = a - P_ATM, b - P_ATM
         if ga >= 1e5 and gb > 0:
-            return gb / ga >= FACTOR or (field in LOWER_IS_RISKY and gb / ga <= 1 / FACTOR)
+            return _up(gb / ga) or (field in LOWER_IS_RISKY and _down(gb / ga))
     return False
 
 

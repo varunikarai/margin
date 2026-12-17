@@ -54,6 +54,29 @@ describe("how far off counts", () => {
     expect(shift("speed", [3000, "rpm"], [301, "rpm"])).toBeUndefined();
   });
 
+  // 0.21 m / 0.021 m is 9.999999999999998 in floating point, so a decimal point one place out went through.
+  it("ten times exactly counts whatever the rounding in the unit conversion", () => {
+    for (const [field, from, to, unit] of [
+      ["impellerDiameter", 21, 210, "mm"],
+      ["impellerDiameter", 355, 35.5, "mm"],
+      ["speed", 250, 2500, "rpm"],
+      ["ratedCapacity", 10, 100, "m3/h"],
+      ["designPressure", 8.8, 88, "barg"],
+      ["suctionPressureMax", 4.1, 0.41, "barg"],
+    ] as const) expect(shift(field, [from, unit], [to, unit]), `${field} ${from} → ${to} ${unit}`).toMatch(/^about 10 times/);
+  });
+
+  it("every one-decimal value moved one decimal place is caught", () => {
+    const missed: string[] = [];
+    for (let i = 10; i <= 1000; i++) {
+      for (const [field, unit] of [["impellerDiameter", "mm"], ["speed", "rpm"], ["densityMax", "kg/m3"], ["shutoffHead", "m"], ["ratedCapacity", "m3/h"], ["suctionPressureMax", "barg"]] as const) {
+        if (!shift(field, [i / 10, unit], [i, unit])) missed.push(`${field} ${i / 10} → ${i}`);
+        if (!shift(field, [i, unit], [i / 10, unit])) missed.push(`${field} ${i} → ${i / 10}`);
+      }
+    }
+    expect(missed).toEqual([]);
+  });
+
   it("the same value in another unit is not a slip; a value in another dimension, at zero or below is not compared", () => {
     expect(shift("impellerDiameter", [240, "mm"], [0.24, "m"])).toBeUndefined();
     expect(shift("designPressure", [10, "bar"], [10, "m"])).toBeUndefined();
