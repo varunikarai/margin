@@ -31,6 +31,7 @@ import { readChangeProperty, writeChangeProperty } from "../backend/jira.ts";
 import { saveRecord } from "../backend/store.ts";
 import { PROPOSAL_FIELDS, buildChange, equipmentOptions, fieldsNotFor, misnamedInputs, overStored, proposalFromChange, temperatureOrderError } from "../backend/core/proposal.ts";
 import { ChangeDataError, parseChange } from "../backend/core/change.ts";
+import { assessRaw } from "../backend/check.ts";
 import { checkRaw } from "../backend/core/run.ts";
 import { magnitudeWarning } from "../src/frontend/magnitude.ts";
 import { shutoffHeadHelper } from "../src/frontend/next.ts";
@@ -326,6 +327,20 @@ describe("a highest temperature below the closed-in one", () => {
     // A closed-in temperature in the change itself (over REST) is compared instead, in SI.
     const raw = { assetTag: "L-101", newSpec: { maxTemperature: { value: 300, unit: "K", source: "USER" }, blockedInTemperature: { value: 40, unit: "degC", source: "USER" } } };
     expect(temperatureOrderError(raw, plant)).toContain("(40 °C in this change)");
+  });
+
+  // Only a change written over REST can set the closed-in temperature. With 50 °C against L-101's
+  // 30 °C highest on record, C6 read no warming and the gate allowed the line it blocks at 36.82 barg.
+  it("is named when the change raises the closed-in temperature above the highest one on record", () => {
+    const plant = loadPlant();
+    const at = (value: number) => ({ assetTag: "L-101", type: "permanent", newSpec: { canBeBlockedIn: true, blockedInTemperature: { value, unit: "degC", source: "USER" } } });
+    expect(checkRaw("MOC-X", at(50), plant).allowed).toBe(true);
+    expect(temperatureOrderError(at(50), plant)).toBe(
+      "L-101: highest liquid temperature 30 °C on record is below the temperature it is closed in at (50 °C in this change). The highest temperature includes that one, so the check would read no warming. Correct the value, or give the new highest temperature too.",
+    );
+    expect(assessRaw("MOC-X", at(50), plant)).toMatchObject({ status: "NEEDS_DATA", allowed: false });
+    expect(temperatureOrderError(at(30), plant)).toBeNull();
+    expect(temperatureOrderError(at(20), plant)).toBeNull();
   });
 
   it("is refused by the panel save instead of being stored", async () => {

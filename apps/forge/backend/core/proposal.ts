@@ -257,7 +257,8 @@ const shownUnit = (u: string) => (u === "degC" ? "°C" : u);
  * highest temperature typed as 20 °C, instead of BLOCK at 36.82 barg. The
  * highest temperature includes the closed-in one, so the pair is refused
  * (equal is fine: closed in at its hottest). The register refuses the same
- * pair on import; this covers the panel save and `check_change`.
+ * pair on import; this covers the panel save and `check_change`, and, through
+ * the gate, a stored change that sets either one of the two.
  */
 export function temperatureOrderError(change: Record<string, unknown>, plant: Equipment[]): string | null {
   const item = plant.find((e) => e.tag === change["assetTag"]);
@@ -266,11 +267,12 @@ export function temperatureOrderError(change: Record<string, unknown>, plant: Eq
   const spec = newSpec as Record<string, unknown>;
   const asMeasured = (v: unknown) =>
     typeof v === "object" && v !== null && typeof (v as Measured).value === "number" && typeof (v as Measured).unit === "string" ? (v as Measured) : undefined;
-  const t1 = asMeasured(spec["maxTemperature"]);
-  if (!t1) return null;
+  const newMax = asMeasured(spec["maxTemperature"]);
   const inChange = asMeasured(spec["blockedInTemperature"]);
+  if (!newMax && !inChange) return null;
+  const t1 = newMax ?? asMeasured(item.design["maxTemperature"]);
   const t0 = inChange ?? asMeasured(item.design["blockedInTemperature"]);
-  if (!t0) return null;
+  if (!t1 || !t0) return null;
   let k0: number;
   let k1: number;
   try {
@@ -281,10 +283,11 @@ export function temperatureOrderError(change: Record<string, unknown>, plant: Eq
   }
   if (!(k1 < k0)) return null;
   const where = inChange ? "in this change" : "on record";
+  const fix = !newMax ? ", or give the new highest temperature too" : inChange ? "" : ", or the closed-in temperature in the register";
   return (
-    `${item.tag}: highest liquid temperature ${t1.value} ${shownUnit(t1.unit)} is below the temperature it is closed in at ` +
+    `${item.tag}: highest liquid temperature ${t1.value} ${shownUnit(t1.unit)}${newMax ? "" : " on record"} is below the temperature it is closed in at ` +
     `(${t0.value} ${shownUnit(t0.unit)} ${where}). The highest temperature includes that one, so the check would read no warming. ` +
-    `Correct the value${inChange ? "" : ", or the closed-in temperature in the register"}.`
+    `Correct the value${fix}.`
   );
 }
 
