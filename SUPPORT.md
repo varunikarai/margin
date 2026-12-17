@@ -33,8 +33,9 @@ Most questions are answered in the install guide,
   only when Margin is also installed in Confluence on the same site; the rest
   of the history works without it.
 - **Jira refused an approval.** That is Margin doing its job: the panel shows
-  which limit was exceeded and the arithmetic. Change the proposal or add the
-  missing design data, save it in the panel, then move the item again.
+  the limit that was exceeded, the data that is missing, or the approved change
+  it conflicts with, and the arithmetic. Change the proposal or add the missing
+  design data, save it in the panel, then move the item again.
 
 ## What Margin does not do
 
