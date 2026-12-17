@@ -2,7 +2,9 @@
 
 Every check in the engine is written here first: the physics, every
 assumption, every limit, and its source. Code follows this document, never
-the other way round. Each section is signed off by both authors.
+the other way round. Each section needs both authors' sign-off; the table says
+what is written, and [verification](../verification/README.md) which rules are
+still waiting for one.
 
 Units: SI internally. Pressures are stored absolute; gauge values use the
 standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
@@ -10,10 +12,10 @@ standard atmosphere, 101 325 Pa. Display units are bar(g), m, mm, kg/m³.
 | Check | Status | Author | Verifier |
 |---|---|---|---|
 | [C1 Replacement in kind](#c1) | written, engine done (C1-1.1.0), vectors c1-001..013; verifier written, open G1 and G2 for the author ([verification](../verification/README.md)) | Aeshvarya | Varunika |
-| [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.4.0), vectors c2-001..016; verifier done and agrees; the C2-1.3.2 relief rule and the C2-1.4.0 review band await both sign-offs ([verification](../verification/README.md)) | Varunika | Aeshvarya |
+| [C2 Pump shutoff pressure](#c2) | written, engine done (C2-1.4.1), vectors c2-001..016; verifier done and agrees; the relief rule (C2-1.3.2, C2-1.4.1) and the C2-1.4.0 review band await both sign-offs ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C3 Setpoint ordering](#c3) | written, engine done (C3-1.3.0), vectors c3-001..014; verifier written and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [C4 Temporary-change clock](#c4) | written, engine done (C4-1.2.0 on top of C4-1.1.0), vectors c4-001..013; verifier written and agrees ([verification](../verification/README.md)); C4-1.2.0 time zone rules await Varunika's sign-off | Aeshvarya | Varunika |
-| [C5 Relief basis](#c5) | written, engine done (C5-1.2.1) except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..017; verifier written and agrees on what the engine does ([verification](../verification/README.md)) | Aeshvarya | Varunika |
+| [C5 Relief basis](#c5) | written, engine done (C5-1.2.1) except the MAWP, 105% and 110% set-pressure rule, vectors c5-001..017; verifier written and agrees on what the engine does ([verification](../verification/README.md)); the sign-off on C5-1.2.0 and C5-1.2.1 is open | Aeshvarya | Varunika |
 | [C6 Trapped-liquid thermal expansion](#c6) | written, engine done (C6-1.3.0), vectors c6-001..012; verifier written and agrees ([verification](../verification/README.md)) | Varunika | Aeshvarya |
 | [Input guard](#input-guard) (values ten times off the record, on every change) | written (M-1.0.0, 2026-12-12), engine done, vectors m-001..010; verifier written and agrees; not signed off | Varunika | Aeshvarya |
 | [B7 Compounding](#b7) (a wrapper over C2, C3, C5, C6) | written (J-1.3.0, 2026-12-12), engine done, vectors j-001..013; mirror written and agrees; runs on Approve; not signed off | Varunika | Aeshvarya |
@@ -43,9 +45,11 @@ checked; **partial** says what is left out):
 <a id="c2"></a>
 ## C2: Pump shutoff pressure vs downstream design pressure
 
-**Version:** C2-1.4.0 (relief rule and review band awaiting both sign-offs)
+**Version:** C2-1.4.1 (relief rule and review band awaiting both sign-offs)
 
-**Changes:** C2-1.4.0 (2026-12-13): a firm p_max that a change leaves below the
+**Changes:** C2-1.4.1 (2026-12-14): takes the [C5-1.2.1](#c5) rule on a flow
+given below the record, through the relief rule the two checks share.
+C2-1.4.0 (2026-12-13): a firm p_max that a change leaves below the
 limit but inside the 10% band is NEEDS_MOC, so the review confirms the shutoff
 head ([below](#c2-close)). Before, it was PASS beside a P(exceed) of up to 50%.
 It refuses nothing new: only PASS becomes NEEDS_MOC, and Approve allows both.
@@ -701,9 +705,12 @@ outside source. OSHA 3918 pages are its printed page numbers.
 <a id="c5"></a>
 ## C5: Relief basis
 
-**Version:** C5-1.2.0 (draft, awaiting verifier sign-off)
+**Version:** C5-1.2.1 (draft, awaiting verifier sign-off)
 
-**Changes:** C5-1.2.0 (2026-12-12): a higher suction pressure or a denser liquid
+**Changes:** C5-1.2.1 (2026-12-14): on a change that only raises the flow, a
+flow given above zero but below the one on record is not credited (the row in
+the verdict table below; vectors c5-016 and c5-017).
+C5-1.2.0 (2026-12-12): a higher suction pressure or a denser liquid
 counts as raising the flow too. At the relieving pressure P_r the pump makes up
 a head of (P_r − P_s) / (ρ g); raising P_s or ρ lowers that head, so the pump
 runs further out on the same curve and delivers more. Before, only the impeller,
@@ -1079,7 +1086,7 @@ physics of C2, C3, C5 and C6; only their inputs change. A new check id would
 copy those formulas and need its own verifier for each of them, and the two
 copies could drift. So B7 builds the combined state and runs the existing
 checks on it, unchanged: each run carries the inner check's own id, formula,
-version (`C2-1.1.1`, ...) and verdict rules (the 1e-9 limit rule, the
+version (`C2-1.4.1`, ...) and verdict rules (the 1e-9 limit rule, the
 estimate band, NEEDS_DATA for a missing limit, refused input). B7's version,
 J-1.3.0, covers only the composition rules below. Every check's single-change
 arithmetic and verdict are unchanged; the existing vectors prove it.
@@ -1196,8 +1203,9 @@ replay reproduces the refusal. Close does not run it.
 ### Reference cases (test vectors j-001..013, `test-vectors/b7-joint.json`)
 P-101 (1.5 barg suction, 850 kg/m³, H₀ 95 m at 240 mm) feeds E-101 (design
 10 barg). MOC-201 raises the suction to 1.9 barg: p_max = 1.9 + 7.9216 =
-9.8216 barg, PASS. MOC-202 fits a 245 mm impeller with a vendor H₀ of 99 m:
-p_max = 1.5 + 8.2551 = 9.7551 barg, PASS. Together: 1.9 + 850 × 9.81 × 99 Pa
+9.8216 barg. MOC-202 fits a 245 mm impeller with a vendor H₀ of 99 m:
+p_max = 1.5 + 8.2551 = 9.7551 barg. Each alone is below the limit but inside
+the 10% band, so NEEDS_MOC, which Approve allows. Together: 1.9 + 850 × 9.81 × 99 Pa
 = 1.9 + 8.2551 = 10.1551 barg ≥ 10 barg, **BLOCK** (C2), and C5 BLOCKs too
 (E-101's relief basis does not list a blocked outlet of P-101).
 
@@ -1207,12 +1215,12 @@ p_max = 1.5 + 8.2551 = 9.7551 barg, PASS. Together: 1.9 + 850 × 9.81 × 99 Pa
 | j-002 | the only other open change is on P-102's path | PASS, no runs |
 | j-003 | two changes fit 245 mm and 250 mm impellers | NEEDS_DATA (1 conflict) |
 | j-004 | E-101 derated to 9.8 barg (C3 PASS alone) with MOC-201: 9.8216 ≥ 9.8 | BLOCK (C2, C5) |
-| j-005 | two changes set the same suction | PASS |
+| j-005 | two changes set the same suction | NEEDS_MOC |
 | j-006 | affinity-law 245 mm impeller with MOC-201, E-101 at 11 barg: 10.1551 barg within 10% on an estimate | NEEDS_DATA |
 | j-007 | j-001 with the candidate also listed as open | BLOCK, counted once |
 | j-008 | the sample pair: a 260 mm impeller on its vendor curve (H₀ 100 m), then suction 1.9 barg: 1.9 + 8.3385 = 10.2385 barg | BLOCK (C2, C5) |
-| j-009 | a like-for-like 240 mm impeller beside the 245 mm one | PASS |
-| j-010 | two changes with different notes and suppliers | PASS |
+| j-009 | a like-for-like 240 mm impeller beside the 245 mm one | NEEDS_MOC |
+| j-010 | two changes with different notes and suppliers | NEEDS_MOC |
 | j-011 | proposed setpoints on two items: E-101's high alarm to 9.5 barg, PSV-101's set pressure to 9 barg | BLOCK (C3) |
 | j-012 | E-101's high alarm set to 9 barg by one change and proposed at 9.5 barg by another | NEEDS_DATA (1 conflict) |
 | j-013 | j-001 with PSV-101 (30 m³/h) covering the blocked outlet and 22 m³/h given for the 245 mm impeller alone | NEEDS_DATA (C2, C5) |
