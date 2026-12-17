@@ -127,7 +127,7 @@ function ChangeRow({ row, site, chosen, onChoose, wide }: { row: ExplorerRow; si
       <td>
         <ItemLink row={row} site={site} />
       </td>
-      <td className="explorer-wide-col num">{row.tag ?? "-"}</td>
+      <td className="explorer-wide-col explorer-tag num">{row.tag ?? "-"}</td>
       <td className="explorer-change">
         {row.summary}
         <span className="explorer-note">

@@ -175,6 +175,12 @@ section > .explorer-table {
   white-space: nowrap;
 }
 
+/* A tag may be 64 characters long: it breaks inside its column, and a usual one never does. */
+.explorer-tag {
+  min-width: 88px;
+  overflow-wrap: anywhere;
+}
+
 .explorer-limit {
   min-width: 160px;
 }
