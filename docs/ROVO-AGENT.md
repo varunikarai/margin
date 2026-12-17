@@ -185,9 +185,9 @@ Approval may not proceed.", "P-101: C2 10.80 barg ≥ E-101 design pressure
 
 # Earlier: a Rovo Studio agent using Margin's skill
 
-Margin ships one `rovo:skill` (`review-plant-change`) and five actions
+Margin ships one `rovo:skill` (`review-plant-change`) and six actions
 (`check_change`, `check_pressure_change`, `check_line_change`,
-`explain_verdict`, `draft_moc_package`). Any Rovo agent can add the skill and
+`explain_verdict`, `draft_moc_package`, `post_verdict_comment`). Any Rovo agent can add the skill and
 get the actions as tools. This page records one such agent, built in Rovo
 Studio on the dev site (app 36fdee43, environment development, version 8.7.0)
 on 2026-12-05 UTC, when Margin had three of them (`check_change`,
