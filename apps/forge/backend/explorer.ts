@@ -2,20 +2,20 @@
  * Backend for the Plant Explorer (jira:globalPage): every work item of the MOC
  * project with its change, the verdict computed now, and its approval state.
  *
- * Verdicts go through getPlant() and checkRaw like every other surface, and
+ * Verdicts go through getPlant() and assessRaw, as the gate's do, and
  * are never recorded: opening the page writes nothing. The project search and
  * the change properties are read as the viewing user, so a person sees only
  * the items Jira lets them browse.
  */
 
 import Resolver from "@forge/resolver";
+import { assessRaw } from "./check.ts";
 import { lastClockRun } from "./clock.ts";
 import { overdueFlag } from "./core/clock.ts";
 import { approvedOf } from "./approved.ts";
 import { type ExplorerRow, countRows, explorerRow, sortRows } from "./core/explorer.ts";
 import { type ApprovalState, approvalState, changeHash, hashOf } from "./core/history.ts";
 import { plantMapOrNull } from "./core/plantMap.ts";
-import { checkRaw } from "./core/run.ts";
 import { withApproved } from "./core/together.ts";
 import { type Assessment, inputProblem } from "./core/verdict.ts";
 import { getPlant } from "./plantSource.ts";
@@ -45,7 +45,7 @@ export async function getExplorer(now?: Date) {
     // failing the whole page (a value near 1e308 overflows to Infinity in the engine).
     let assessment: Assessment;
     try {
-      assessment = withApproved(checkRaw(issue.key, raw, plant, now), raw, approvedOf(items, issue.key), plant).assessment;
+      assessment = withApproved(assessRaw(issue.key, raw, plant, now), raw, approvedOf(items, issue.key), plant).assessment;
     } catch (err) {
       console.error(`explorer ${issue.key}: the check could not run: ${message(err)}`);
       const tag = typeof (raw as { assetTag?: unknown })?.assetTag === "string" ? (raw as { assetTag: string }).assetTag : "?";
