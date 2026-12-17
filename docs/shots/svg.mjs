@@ -443,7 +443,7 @@ function terminal() {
 <rect width="${W}" height="${H}" rx="12" fill="${bg}"/>
 <rect width="${W}" height="36" rx="12" fill="#1d201d"/><rect y="24" width="${W}" height="12" fill="#1d201d"/>
 <circle cx="26" cy="18" r="6" fill="#ff5f57"/><circle cx="46" cy="18" r="6" fill="#febc2e"/><circle cx="66" cy="18" r="6" fill="#28c840"/>
-<text class="m" x="640" y="23" font-size="13" text-anchor="middle" fill="${dim}">margin — the red team runs the real validators against an in-memory Jira</text>
+<text class="m" x="640" y="23" font-size="13" text-anchor="middle" fill="${dim}">margin: the red team runs the real validators against an in-memory Jira</text>
 <g class="${L}">
 <text class="m" x="40" y="76" font-size="16" fill="${ok}">$</text>
 ${typed(tl, { x: 60, y: 76, size: 16, text: "npm run redteam", t0: 0.4, t1: 1.6, fill: fg, cover: bg, caretFill: fg })}
