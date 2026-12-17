@@ -54,6 +54,14 @@ def make_vector(d_old=240.0, d_new=260.0, h0=95.0, rho=850.0, ps=1.5,
     }
 
 
+@pytest.mark.parametrize("change", [{"n_new": 0.0}, {"n_new": -2950.0}, {"d_new": 0.0, "n_new": 2950.0}, {"d_new": -245.0, "n_new": 2950.0}])
+def test_an_impossible_diameter_or_speed_is_refused_with_no_speed_on_record(change):
+    """No reference speed, so the vendor head is not cross-checked; the values are still refused."""
+    assert verify(make_vector(d_new=245.0, n_old=None, n_new=2950.0, vendor_h=96.0, design_p=20.0)).status == "PASS"
+    with pytest.raises(Rejected):
+        verify(make_vector(**{"d_new": 245.0, "n_old": None, "vendor_h": 96.0, "design_p": 20.0, **change}))
+
+
 # Physics ------------------------------------------------------------------
 
 @given(d=diam, h=head, k=factor)

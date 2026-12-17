@@ -248,6 +248,17 @@ export const C2: Check = {
     if (nNewSpec && !nRef && !vendorH0) missing.push(`${pump.tag}.speed (reference for the new ${nNewSpec.value} ${nNewSpec.unit})`);
     if (!suction || !density || !h0Ref || !dRef || missing.length > 0) return needsData(change, missing, inputs);
 
+    // Refused here, not only where the affinity law reads them: with a vendor
+    // head and no reference speed nothing scales, and a speed of 0 rpm passed.
+    for (const [name, v] of [
+      ["impellerDiameter on record", dRef],
+      ["speed on record", nRef],
+      ["new impellerDiameter", dNewSpec],
+      ["new speed", nNewSpec],
+    ] as const) {
+      if (v && toQ(v).si <= 0) throw new EngineInputError(`${pump.tag}: ${name} must be positive, got ${v.value} ${v.unit}`);
+    }
+
     const dNew = dNewSpec ?? dRef;
     const nNew = nNewSpec ?? nRef;
     inputs["impellerDiameter.new"] = dNew;

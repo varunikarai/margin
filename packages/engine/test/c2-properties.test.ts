@@ -138,6 +138,25 @@ describe("C2 verdict rules", () => {
     );
   });
 
+  // With no speed on record the cross-check of a vendor head is skipped, and it was the only
+  // place a diameter or speed of zero or less was refused: 0 rpm passed on the vendor head.
+  it("refuses a diameter or speed of zero or less, new or on record, whichever way H0 is found", () => {
+    const noSpeed = plantWithLimit(20);
+    const at = (field: string, value: number, unit: string) => {
+      const plant = plantWithLimit(20);
+      plant[0]!.design[field] = { value, unit, source: "VENDOR" };
+      return plant;
+    };
+    const vendor = { shutoffHead: { value: 96, unit: "m", source: "VENDOR" } };
+    const rpm = (value: number) => ({ speed: { value, unit: "rpm", source: "USER" } });
+    expect(C2.run(swap(245, { ...vendor, ...rpm(2950) }), noSpeed, cfg).status).toBe("PASS");
+    for (const bad of [0, -2950]) expect(() => C2.run(swap(245, { ...vendor, ...rpm(bad) }), noSpeed, cfg), `${bad} rpm`).toThrow("P-1: new speed must be positive");
+    for (const bad of [0, -245]) expect(() => C2.run(swap(bad, { ...vendor, ...rpm(2950) }), noSpeed, cfg), `${bad} mm`).toThrow("P-1: new impellerDiameter must be positive");
+    const suctionOnly = { ...swap(240), newSpec: { suctionPressureMax: { value: 1.6, unit: "barg", source: "USER" } } };
+    expect(() => C2.run(suctionOnly, at("impellerDiameter", -240, "mm"), cfg)).toThrow("P-1: impellerDiameter on record must be positive");
+    expect(() => C2.run(suctionOnly, at("speed", 0, "rpm"), cfg)).toThrow("P-1: speed on record must be positive");
+  });
+
   it("refuses an impeller larger than the casing accepts", () => {
     expect(() => C2.run(swap(280), plantWithLimit(10), cfg)).toThrow(EngineInputError);
   });
