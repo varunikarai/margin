@@ -64,6 +64,6 @@ def verify(vector: dict[str, Any]) -> list[str]:
     asset = next((e for e in vector["plant"] if e["tag"] == change["assetTag"]), None)
     if asset is None:
         return []
-    given = {**(change.get("newSpec") or {}), **(change.get("proposedSetpoints") or {})}
+    given = [*(change.get("newSpec") or {}).items(), *(change.get("proposedSetpoints") or {}).items()]
     design = asset.get("design", {})
-    return sorted(k for k, v in given.items() if k in design and suspect(k, design[k], v))
+    return sorted({k for k, v in given if k in design and suspect(k, design[k], v)})
