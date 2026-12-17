@@ -61,9 +61,9 @@ const REFUSES: Record<Status, boolean> = { BLOCK: true, NEEDS_DATA: true, NEEDS_
 /** "cannot be confirmed with the data on record: approval refused" */
 export const statusMeaning = (status: Status) => `${STATUS[status].meaning}: ${approvalText(!REFUSES[status])}`;
 
-/** The kind of change: "Permanent", "Temporary, until 2026-12-01" or that it could not be read. */
+/** The kind of change: "Permanent", "Temporary, until 2026-12-01", "Temporary, no end date" or that it could not be read. */
 export const typeText = (r: ExplorerRow) =>
-  r.changeType === "temporary" ? `Temporary, until ${r.expiry ?? "no end date"}` : r.changeType === "permanent" ? "Permanent" : "Not readable";
+  r.changeType === "temporary" ? (r.expiry?.trim() ? `Temporary, until ${r.expiry}` : "Temporary, no end date") : r.changeType === "permanent" ? "Permanent" : "Not readable";
 
 const APPROVAL: Record<Approval, string> = {
   approved: "Approved",
