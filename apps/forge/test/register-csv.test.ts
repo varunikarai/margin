@@ -93,6 +93,8 @@ describe("readRegister", () => {
       /tag "E-1" differs from "e-1" on line 2 only in letter case/,
     ],
     ["a short row", csv("P-1,pump,,speed"), /expected 8 columns/],
+    ["a value with no field name (it was dropped, and C3 then took V-1's alarm as absent)", csv("V-1,vessel,,,11,barg,DATASHEET,alarm list"), /V-1: the value 11 barg has no field name/],
+    ["a unit with no field name", csv("V-1,vessel,,,,barg,,"), /V-1: the unit barg has no field name/],
     ["no equipment", csv(""), /no equipment/],
     ["a design pressure in a length unit", csv("E-1,exchanger,,designPressure,10,m,,"), /E-1\.designPressure: "m" is not a pressure unit/],
     ["a shutoff head in a pressure unit", csv("P-1,pump,,shutoffHead,9,barg,VENDOR,"), /"barg" is not a length unit/],

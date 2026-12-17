@@ -21,7 +21,7 @@
  *   fact (for example canBeBlockedIn); a field a check reads as a number
  *   cannot be a yes/no.
  * - `downstream` and `reliefBasis.scenarios` take a list separated by ";".
- * - A row with no field only declares the item.
+ * - A row with no field only declares the item, so it carries no value or unit.
  *
  * Reading fails closed: any bad row is reported with its line number and
  * nothing is imported, so a half-read register never reaches the checks.
@@ -293,7 +293,11 @@ export function readRegister(text: string): RegisterRead {
       if (item.name !== undefined && item.name !== name) return fail(line, `${tag}: name "${name}" contradicts "${item.name}"`);
       item.name = name;
     }
-    if (!field) return;
+    if (!field) {
+      // Only a row with nothing to record declares the item; a value here would be lost without a word.
+      if (value || unit) return fail(line, `${tag}: ${value ? `the value ${[value, unit].filter(Boolean).join(" ")}` : `the unit ${unit}`} has no field name; name the field, or leave the value and the unit blank to only declare the item`);
+      return;
+    }
     const key = `${tag}\u0000${field}`;
     if (seen.has(key)) return fail(line, `${tag}.${field} is given twice`);
     seen.add(key);
