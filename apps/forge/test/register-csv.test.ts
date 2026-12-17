@@ -177,6 +177,33 @@ describe("readRegister", () => {
     }
   });
 
+  // An unclosed quote reads every later row as text of that one cell. V-201's alarm and trip rows went
+  // into the reference of its design pressure, the import said nothing, and C3 took both as absent.
+  describe("a broken quote", () => {
+    const psv = "PSV-1,psv,,setPressure,14,barg,DATASHEET,";
+    const vessel = (ref: string, last = "alarm list") =>
+      csv(psv, "V-1,vessel,,reliefBasis.psvTag,PSV-1,,,", `V-1,vessel,,designPressure,14,barg,DATASHEET,${ref}`, `V-1,vessel,,alarmHigh,11,barg,DATASHEET,${last}`);
+
+    it("refuses one that never closes, with the line it opens on", () => {
+      expect(readRegister(vessel("nameplate")).items.find((e) => e.tag === "V-1")!.design["alarmHigh"]).toMatchObject({ value: 11 });
+      const r = readRegister(vessel('"nameplate'));
+      expect(r.items).toEqual([]);
+      expect(r.errors).toEqual([{ line: 4, message: expect.stringContaining("never closed") }]);
+    });
+
+    it("refuses one that a later quoted cell closes by accident", () => {
+      const r = readRegister(vessel('"nameplate', '"alarm list, rev 3"'));
+      expect(r.items).toEqual([]);
+      expect(r.errors).toEqual([{ line: 4, message: expect.stringContaining("text after its closing quote") }]);
+    });
+
+    it("still reads spaces after a closing quote, and a quote mark inside an unquoted cell", () => {
+      const r = readRegister(csv('P-1,pump,"Pump, feed" ,speed,2950,rpm,VENDOR,4" flange'));
+      expect(r.errors).toEqual([]);
+      expect(r.items[0]).toMatchObject({ name: "Pump, feed", design: { speed: { ref: '4" flange' } } });
+    });
+  });
+
   it("reports the line of the bad row", () => {
     const r = readRegister(csv(PSV, "P-1,pump,,speed,fast,rpm,,"));
     expect(r.errors).toEqual([{ line: 3, message: 'P-1.speed: "fast" is not a number' }]);

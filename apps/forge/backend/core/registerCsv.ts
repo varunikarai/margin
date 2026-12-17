@@ -168,12 +168,19 @@ function belowFloor(kind: Kind, x: units.Quantity): string | null {
   return null;
 }
 
-/** Split CSV text into rows of cells (RFC 4180: quotes, doubled quotes, CRLF). */
-export function parseCsv(text: string): string[][] {
+/**
+ * Split CSV text into rows of cells (RFC 4180: quotes, doubled quotes, CRLF), and name the first
+ * broken quote: one that never closes, or one with text after its closing quote. Either way the rows
+ * after it have been read as text of one cell, so nothing in the file can be trusted.
+ */
+function splitCsv(text: string): { rows: string[][]; fault?: RegisterError } {
   const rows: string[][] = [];
   let row: string[] = [];
   let cell = "";
   let quoted = false;
+  /** The row the cell's quote opened on; undefined in a cell with no quote. */
+  let opened: number | undefined;
+  let fault: RegisterError | undefined;
   let i = 0;
   const src = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text; // drop a spreadsheet's BOM
   while (i < src.length) {
@@ -190,24 +197,39 @@ export function parseCsv(text: string): string[][] {
       i++;
       continue;
     }
-    if (ch === '"' && cell === "") quoted = true;
-    else if (ch === ",") {
+    if (ch === '"' && cell === "" && opened === undefined) {
+      quoted = true;
+      opened = rows.length + 1;
+    } else if (ch === ",") {
       row.push(cell);
       cell = "";
+      opened = undefined;
     } else if (ch === "\n" || ch === "\r") {
       row.push(cell);
       rows.push(row);
       row = [];
       cell = "";
+      opened = undefined;
       if (ch === "\r" && src[i + 1] === "\n") i++;
-    } else cell += ch;
+    } else {
+      if (opened !== undefined && ch.trim() !== "") {
+        fault ??= { line: opened, message: 'a quoted cell that opens on this line has text after its closing quote; close the quote where the cell ends, and write "" for a quote mark inside it' };
+      }
+      cell += ch;
+    }
     i++;
   }
+  if (quoted) fault ??= { line: opened!, message: "a quoted cell opens on this line and is never closed, so every row after it would be read as part of that cell; close the quote" };
   if (cell !== "" || row.length) {
     row.push(cell);
     rows.push(row);
   }
-  return rows;
+  return fault ? { rows, fault } : { rows };
+}
+
+/** The rows of cells in CSV text. */
+export function parseCsv(text: string): string[][] {
+  return splitCsv(text).rows;
 }
 
 function list(s: string): string[] {
@@ -223,7 +245,7 @@ export function readRegister(text: string): RegisterRead {
   const fail = (line: number, message: string) => {
     if (errors.length < 50) errors.push({ line, message });
   };
-  const rows = parseCsv(text);
+  const { rows, fault } = splitCsv(text);
   if (rows.length === 0) return { items: [], errors: [{ line: 1, message: "the file is empty" }] };
   const header = rows[0]!.map((h) => h.trim().toLowerCase());
   if (header.join(",") !== REGISTER_COLUMNS.join(",")) {
@@ -235,6 +257,8 @@ export function readRegister(text: string): RegisterRead {
   if (rows.length - 1 > MAX_REGISTER_ROWS) {
     return { items: [], errors: [{ line: MAX_REGISTER_ROWS + 2, message: `more than ${MAX_REGISTER_ROWS} rows` }] };
   }
+
+  if (fault) return { items: [], errors: [fault] };
 
   const byTag = new Map<string, Equipment & { line: number }>();
   // Tags that differ only in letter case would import as two items, splitting
