@@ -36,6 +36,31 @@ const NEXT: Record<Status, string> = {
   BLOCK: "The approval is refused. Change the proposal, or resolve the limit (for example a relief review) and run the check again.",
 };
 
+/**
+ * Said instead when the approval is refused for something other than a design
+ * limit the change passes on its own: the first that holds is used.
+ */
+const BLOCK_WORDS: Record<string, { meaning: string; next: string }> = {
+  C3: {
+    meaning: "The change puts the protection layers out of order.",
+    next: "Put the setpoints back in order and run the check again.",
+  },
+  C4: {
+    meaning: "The temporary change is past its approved end.",
+    next: "Take the temporary change out, or renew it through a new MOC with a new end date.",
+  },
+  C5: {
+    meaning: "The relief basis on record does not cover the change.",
+    next: "Change the proposal, or review the relief basis and run the check again.",
+  },
+};
+
+/** Said instead when the data is there but cannot be relied on: nothing is missing. */
+const UNITS_WORDS = {
+  meaning: "The change sets a value ten times or more off the plant record, so its unit may be wrong. An unconfirmed value is never treated as a pass.",
+  next: "Correct the value or its unit as stated above, then run the check again.",
+};
+
 /** Said instead when a design pressure is passed and a relief valve carries it (C2-1.3.0). */
 const MEANING_RELIEF =
   "The change needs a management-of-change review. It goes past a design pressure and relies on a relief valve on record that is set and sized for it; the review must confirm that relief basis.";
@@ -44,9 +69,40 @@ const MEANING_RELIEF =
 const UNREADABLE = "The change as recorded could not be read, so no check ran. An unreadable change is never treated as a pass.";
 const UNREADABLE_NEXT = "Correct or complete the change as stated above, then run the check again.";
 
+/** What the verdict means and what to do next, from the check that decided it. */
+function wording(a: Assessment): { meaning: string; next: string } {
+  const decided = new Set(a.checks.filter((c) => c.status === a.status).map((c) => c.checkId));
+  const usual = { meaning: MEANING[a.status], next: NEXT[a.status] };
+  const others = (a.together ?? []).join(" and ");
+  if (a.status === "BLOCK") {
+    if (decided.has("B7")) {
+      return {
+        meaning: `The change may be approved alone, but not together with ${others}, already approved.`,
+        next: `The approval is refused. Change the proposal so both hold, or take ${others} out of force first, and run the check again.`,
+      };
+    }
+    if (a.limits.some((l) => l.exceeded && !l.carriedBy)) return usual;
+    const id = Object.keys(BLOCK_WORDS).find((k) => decided.has(k));
+    if (!id) return usual;
+    return { meaning: BLOCK_WORDS[id]!.meaning, next: `The approval is refused. ${BLOCK_WORDS[id]!.next}` };
+  }
+  if (a.status === "NEEDS_DATA") {
+    if (decided.has("UNITS")) return UNITS_WORDS;
+    if (decided.has("B7")) {
+      return {
+        meaning: `The change may be approved alone, but it could not be confirmed together with ${others}, already approved. That is never treated as a pass.`,
+        next: `Settle this change with ${others} as stated above, then run the check again.`,
+      };
+    }
+  }
+  if (a.status === "NEEDS_MOC" && a.limits.some((l) => l.carriedBy)) return { ...usual, meaning: MEANING_RELIEF };
+  return usual;
+}
+
 export function explain(a: Assessment): string[] {
   const unreadable = a.checks.length > 0 && a.checks.every((c) => c.checkId === "INPUT");
-  const lines = [`Verdict for ${a.changeId} (${a.assetTag}): ${a.status}. ${unreadable ? UNREADABLE : a.limits.some((l) => l.carriedBy) && a.status === "NEEDS_MOC" ? MEANING_RELIEF : MEANING[a.status]}`];
+  const { meaning, next } = unreadable ? { meaning: UNREADABLE, next: UNREADABLE_NEXT } : wording(a);
+  const lines = [`Verdict for ${a.changeId} (${a.assetTag}): ${a.status}. ${meaning}`];
   for (const l of a.limits) {
     const verb = l.exceeded ? "reaches or exceeds" : "stays below";
     lines.push(
@@ -58,10 +114,11 @@ export function explain(a: Assessment): string[] {
     if (c.status === "PASS") continue;
     const name = CHECK_NAMES[c.checkId] ?? c.checkId;
     lines.push(`${name} (${c.checkId}) returned ${c.status}${c.estimate ? ", based on an estimate" : ""}.`);
-    // An input problem has no notes: its reason is its one arithmetic line.
-    if (c.checkId === "INPUT") for (const r of c.arithmetic) lines.push(`  ${r}`);
+    // These name the value or the contradiction only in their arithmetic, never in a note or a limit line.
+    const unsaid = c.checkId === "INPUT" || c.checkId === "UNITS" || (c.checkId === "B7" && c.status === "NEEDS_DATA");
+    if (unsaid) for (const r of c.arithmetic) lines.push(`  ${r}`);
     for (const n of c.notes) lines.push(`  ${n}`);
   }
-  lines.push(unreadable ? UNREADABLE_NEXT : NEXT[a.status]);
+  lines.push(next);
   return lines;
 }
