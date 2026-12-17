@@ -85,6 +85,38 @@ describe("ChangeForm", () => {
   });
 });
 
+describe("ChangeForm end date", () => {
+  const until = { assetTag: "P-101", changeType: "temporary", expiry: "2027-01-31" };
+  const save = () => act(async () => void fireEvent.click(screen.getByRole("button", { name: "Save and check" })));
+
+  it("leaves the hidden end date out when the change becomes permanent, and keeps it for a change of mind", async () => {
+    bridge.invoke.mockResolvedValue({ error: "not saved, so the form stays" });
+    render(<ChangeForm equipment={equipment} initial={until} onSaved={() => undefined} />);
+    fireEvent.click(screen.getByLabelText("Permanent"));
+    await save();
+    expect(bridge.invoke).toHaveBeenLastCalledWith("saveChange", { proposal: { assetTag: "P-101", changeType: "permanent" } });
+    fireEvent.click(screen.getByLabelText("Temporary (needs an end date)"));
+    expect((screen.getByLabelText("Approved until") as HTMLInputElement).value).toBe("2027-01-31");
+    await save();
+    expect(bridge.invoke).toHaveBeenLastCalledWith("saveChange", { proposal: until });
+  });
+
+  it("shows an end date recorded with a time, and saves it as recorded unless it is changed", async () => {
+    const expiry = "2026-12-31T17:00:00+05:30";
+    bridge.invoke.mockResolvedValue({ error: "not saved, so the form stays" });
+    render(<ChangeForm equipment={equipment} initial={{ ...until, expiry }} onSaved={() => undefined} />);
+    const field = screen.getByLabelText("Approved until") as HTMLInputElement;
+    expect(field.value).toBe("2026-12-31");
+    expect(screen.getByText(`Recorded now: ${expiry}`)).toBeTruthy();
+    await save();
+    expect(bridge.invoke).toHaveBeenLastCalledWith("saveChange", { proposal: { ...until, expiry } });
+    fireEvent.change(field, { target: { value: "2027-01-15" } });
+    expect(screen.queryByText(/^Recorded now: 2026/)).toBeNull();
+    await save();
+    expect(bridge.invoke).toHaveBeenLastCalledWith("saveChange", { proposal: { ...until, expiry: "2027-01-15" } });
+  });
+});
+
 describe("Panel after a save", () => {
   it("shows savedNote's words", async () => {
     const before = MOC23();

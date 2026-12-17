@@ -39,10 +39,13 @@ export function ChangeForm({
   const fields = FIELDS.filter((f) => f.kinds.includes(eq?.kind ?? "pump"));
 
   const save = async () => {
+    // A permanent change has no end date: the field is hidden, so a date typed before is not sent.
+    const { expiry, ...rest } = p;
+    const proposal: Proposal = p.changeType === "temporary" && expiry !== undefined ? p : rest;
     setSaving(true);
     setError(undefined);
     try {
-      const r = await api.saveChange(p);
+      const r = await api.saveChange(proposal);
       if (r.error) setError(plainError(r.error));
       else onSaved(r);
     } catch (e) {
@@ -99,7 +102,9 @@ export function ChangeForm({
           <label className="label" htmlFor="margin-expiry">
             Approved until
           </label>
-          <input id="margin-expiry" type="date" value={p.expiry ?? ""} onChange={(e) => set("expiry", e.target.value || undefined)} />
+          <input id="margin-expiry" type="date" value={(p.expiry ?? "").slice(0, 10)} onChange={(e) => set("expiry", e.target.value || undefined)} />
+          {/* A date field cannot show a time, so an end date recorded with one is said in full. */}
+          {p.expiry && p.expiry.length > 10 ? <p className="muted">{`Recorded now: ${p.expiry}`}</p> : null}
         </div>
       ) : null}
 
