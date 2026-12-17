@@ -40,7 +40,7 @@ function editorHtml(s: State): string {
     const opts = DEMO_CHANGES.map(
       (x) => `<label class="demo-opt"><input type="radio" name="demo" value="${esc(x.slot)}"${x.slot === s.demo ? " checked" : ""}> ${esc(x.summary)}</label>`,
     ).join("");
-    return `<fieldset class="demos"><legend>Seven seeded changes</legend>${opts}</fieldset><p class="demo-desc">${esc(d.description)}</p>`;
+    return `<fieldset class="demos"><legend>Eight seeded changes</legend>${opts}</fieldset><p class="demo-desc">${esc(d.description)}</p>`;
   }
   const mode = s.mode;
   const e = s[mode];
