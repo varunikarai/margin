@@ -38,7 +38,7 @@ import {
   EngineInputError,
   STATUS_SEVERITY,
 } from "../contracts.ts";
-import { atOrAbove, blockedOutletRelief, toQ } from "./relief.ts";
+import { above, atOrAbove, blockedOutletRelief, toQ } from "./relief.ts";
 import {
   type Dim,
   type Quantity,
@@ -256,7 +256,7 @@ export const C2: Check = {
     inputs["g"] = config.g;
 
     const casingMax = d["impellerDiameterMaxForCasing"];
-    if (casingMax && compare(toQ(dNew), toQ(casingMax)) > 0) {
+    if (casingMax && above(toQ(dNew), toQ(casingMax))) {
       throw new EngineInputError(
         `${pump.tag}: new impeller ${dNew.value} ${dNew.unit} exceeds casing maximum ${casingMax.value} ${casingMax.unit}`,
       );

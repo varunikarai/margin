@@ -142,6 +142,25 @@ describe("C2 verdict rules", () => {
     expect(() => C2.run(swap(280), plantWithLimit(10), cfg)).toThrow(EngineInputError);
   });
 
+  // 286 × 0.001 is 0.28600000000000003, so 286 mm in a 0.286 m casing was refused as too large.
+  it("accepts an impeller exactly at the casing maximum, whatever unit either is written in", () => {
+    const casing = (value: number, unit: string) => {
+      const plant = plantWithLimit(60);
+      plant[0]!.design["impellerDiameterMaxForCasing"] = { value, unit, source: "VENDOR" };
+      return plant;
+    };
+    const refused: number[] = [];
+    for (let mm = 200; mm <= 400; mm++) {
+      try {
+        C2.run(swap(mm), casing(mm / 1000, "m"), cfg);
+      } catch {
+        refused.push(mm);
+      }
+      expect(() => C2.run(swap(mm + 0.01), casing(mm / 1000, "m"), cfg), `${mm}.01 mm`).toThrow("exceeds casing maximum");
+    }
+    expect(refused).toEqual([]);
+  });
+
   it("missing design data gives NEEDS_DATA, not a guess", () => {
     const plant = plantWithLimit(10);
     delete plant[0]!.design["densityMax"];
