@@ -44,13 +44,17 @@ const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
  * `floor` is the least value a field can physically take, checked in SI after
  * the unit is read: a pressure below absolute zero, a temperature at or below
  * 0 K, or a negative length, density, speed or flow is refused with its line.
+ * "positive" refuses zero too. Exports write 0 for a blank: P-101's shutoff
+ * head imported as 0 m put the estimate for a 260 mm impeller at 1.50 barg and
+ * allowed it, where 95 m blocks at 10.80, and a zero density or speed left every
+ * check on the pump at NEEDS_DATA. A flow or a relief capacity may be zero.
  * The checks would otherwise compute with it: C5 reads a pump flow of
  * -250 m3/h at relieving pressure as within a 200 m3/h relief valve, where
  * +250 blocks.
  */
-type Kind = { dim: units.Dim; name: string; example: string; floor?: "pressure" | "temperature" | "zero" };
+type Kind = { dim: units.Dim; name: string; example: string; floor?: "pressure" | "temperature" | "zero" | "positive" };
 const PRESSURE: Kind = { dim: units.DIM.pressure, name: "pressure", example: "barg", floor: "pressure" };
-const LENGTH: Kind = { dim: units.DIM.length, name: "length", example: "m", floor: "zero" };
+const LENGTH: Kind = { dim: units.DIM.length, name: "length", example: "m", floor: "positive" };
 const TEMPERATURE: Kind = { dim: units.DIM.temperature, name: "temperature", example: "degC", floor: "temperature" };
 const FLOW: Kind = { dim: units.DIM.volumeFlow, name: "volume flow", example: "m3/h", floor: "zero" };
 
@@ -66,18 +70,18 @@ export const FIELD_KINDS: Readonly<Record<string, Kind | "yes/no">> = {
   alarmHigh: PRESSURE,
   tripHighHigh: PRESSURE,
   blockedInPressure: PRESSURE,
-  bulkModulus: { dim: units.DIM.pressure, name: "pressure", example: "MPa", floor: "zero" },
+  bulkModulus: { dim: units.DIM.pressure, name: "pressure", example: "MPa", floor: "positive" },
   shutoffHead: LENGTH,
   impellerDiameter: LENGTH,
   impellerDiameterMaxForCasing: LENGTH,
-  densityMax: { dim: units.DIM.density, name: "density", example: "kg/m3", floor: "zero" },
-  speed: { dim: units.DIM.frequency, name: "rotational speed", example: "rpm", floor: "zero" },
+  densityMax: { dim: units.DIM.density, name: "density", example: "kg/m3", floor: "positive" },
+  speed: { dim: units.DIM.frequency, name: "rotational speed", example: "rpm", floor: "positive" },
   ratedCapacity: FLOW,
   flowAtRelievingPressure: FLOW,
   blockedInTemperature: TEMPERATURE,
   maxTemperature: TEMPERATURE,
   thermalExpansionCoeff: { dim: units.DIM.perKelvin, name: "thermal expansion coefficient", example: "1/K" },
-  compressibility: { dim: units.DIM.perPascal, name: "compressibility", example: "1/Pa", floor: "zero" },
+  compressibility: { dim: units.DIM.perPascal, name: "compressibility", example: "1/Pa", floor: "positive" },
   canBeBlockedIn: "yes/no",
 };
 
@@ -164,7 +168,8 @@ function oneEditApart(a: string, b: string): boolean {
 function belowFloor(kind: Kind, x: units.Quantity): string | null {
   if (kind.floor === "pressure") return x.si < 0 ? "is below absolute zero pressure" : null;
   if (kind.floor === "temperature") return x.si <= 0 ? "is at or below absolute zero" : null;
-  if (kind.floor === "zero") return x.si < 0 ? "cannot be negative" : null;
+  if ((kind.floor === "zero" || kind.floor === "positive") && x.si < 0) return "cannot be negative";
+  if (kind.floor === "positive" && x.si === 0) return "must be more than zero; if the value is not known, leave the row out";
   return null;
 }
 

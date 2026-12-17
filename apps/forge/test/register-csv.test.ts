@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { hashOf } from "../backend/core/history.ts";
 import { loadPlant } from "../backend/core/plant.ts";
 import { checkRaw } from "../backend/core/run.ts";
@@ -110,6 +111,13 @@ describe("readRegister", () => {
     ["a negative density", csv("P-1,pump,,densityMax,-850,kg/m3,DATASHEET,"), /cannot be negative/],
     ["a negative impeller diameter", csv("P-1,pump,,impellerDiameter,-240,mm,VENDOR,"), /cannot be negative/],
     ["a negative bulk modulus", csv("L-1,line,,bulkModulus,-1100,MPa,DATASHEET,"), /cannot be negative/],
+    ["a shutoff head of 0 (an export's blank: P-101's 260 mm change then read 1.50 barg and was allowed)", csv("P-1,pump,,shutoffHead,0,m,VENDOR,"), /P-1\.shutoffHead: 0 m must be more than zero; if the value is not known, leave the row out/],
+    ["a density of 0", csv("P-1,pump,,densityMax,0,kg/m3,DATASHEET,"), /must be more than zero/],
+    ["a speed of 0", csv("P-1,pump,,speed,0,rpm,DATASHEET,"), /must be more than zero/],
+    ["an impeller diameter of 0", csv("P-1,pump,,impellerDiameter,0,mm,DATASHEET,"), /must be more than zero/],
+    ["a casing maximum of 0", csv("P-1,pump,,impellerDiameterMaxForCasing,0,mm,DATASHEET,"), /must be more than zero/],
+    ["a compressibility of 0", csv("L-1,line,,compressibility,0,1/Pa,DATASHEET,"), /must be more than zero/],
+    ["a bulk modulus of 0", csv("L-1,line,,bulkModulus,0,MPa,DATASHEET,"), /must be more than zero/],
     ["a pressure below absolute zero", csv("P-1,pump,,suctionPressureMax,-1.5,barg,DATASHEET,"), /-1\.5 barg is below absolute zero pressure/],
     ["a temperature at absolute zero", csv("L-1,line,,maxTemperature,-273.15,degC,USER,"), /is at or below absolute zero/],
     ["a temperature below absolute zero", csv("L-1,line,,maxTemperature,-300,degC,USER,"), /is at or below absolute zero/],
@@ -224,6 +232,14 @@ describe("readRegister", () => {
     const raw = { assetTag: "P-101", type: "permanent", newSpec: { impellerDiameter: { value: 260, unit: "mm" } } };
     expect(checkRaw("X", raw, asVessel).allowed).toBe(true);
     expect(checkRaw("X", raw, loadPlant()).status).toBe("BLOCK");
+  });
+
+  it("never lets a zeroed shutoff head turn P-101's BLOCK into an allowed change", () => {
+    const change = DEMO_CHANGES.find((d) => d.slot === "change-1")!.change;
+    const zeroed = loadPlant().map((e) => (e.tag === "P-101" ? { ...e, design: { ...e.design, shutoffHead: { ...e.design["shutoffHead"]!, value: 0 } } } : e));
+    expect(checkRaw("MOC-1", change, loadPlant()).allowed).toBe(false);
+    expect(checkRaw("MOC-1", change, zeroed).allowed).toBe(true);
+    expect(readRegister(writeRegister(zeroed)).items).toEqual([]);
   });
 
   it("says why a spreadsheet's CSV is refused: semicolons between columns, a decimal comma, headings as field names", () => {
