@@ -98,6 +98,9 @@ function stem(name: string): string {
     .replace(/max|min/g, "");
 }
 
+/** Other names for the end date (endDate, expiryDate, expires, "approved until"), squashed. Whole names only, so a platform key such as expiresAt is left alone. */
+const END_DATE = /^expir(es|y|ation)(date|on)?$|^end(s|son|date)$|until$/;
+
 /**
  * Inputs whose name is a near miss of a field the tool reads (densityKgM3,
  * shutoffHead, impellerdiametermm, set_pressure, speed_rpm), each with the name it meant. Such a value
@@ -109,7 +112,7 @@ export function misnamedInputs(payload: Record<string, unknown>): { given: strin
   for (const given of Object.keys(payload)) {
     if (given === "context" || INPUT_NAMES.includes(given) || blank(payload[given])) continue;
     const meant = INPUT_NAMES.find(
-      (k) => squash(k) === squash(given) || (stem(given).length >= 4 && stem(k) === stem(given)),
+      (k) => squash(k) === squash(given) || (stem(given).length >= 4 && stem(k) === stem(given)) || (k === "expiry" && END_DATE.test(squash(given))),
     );
     if (meant) out.push({ given, meant });
   }
@@ -119,7 +122,7 @@ export function misnamedInputs(payload: Record<string, unknown>): { given: strin
 /** Words that name a design quantity or its unit; an input named with one is a value meant to be checked. */
 const QUANTITY_WORDS = [
   "density", "gravity", "pressure", "head", "temperature", "impeller", "diameter", "shutoff", "speed", "rpm", "flow", "capacity",
-  "setpoint", "alarm", "relief", "barg", "bara", "psig", "psia", "kgm3", "degc", "degf", "blockedin", "closedin",
+  "setpoint", "suction", "alarm", "relief", "barg", "bara", "psig", "psia", "kgm3", "degc", "degf", "blockedin", "closedin",
 ];
 /** Whole names (squashed) too short to look for inside others. */
 const QUANTITY_NAMES = new Set(["sg", "trip", "psi", "kpa", "mpa", "temp"]);
@@ -135,7 +138,7 @@ export function unreadQuantityInputs(payload: Record<string, unknown>): string[]
   return Object.keys(payload).filter((given) => {
     if (given === "context" || INPUT_NAMES.includes(given) || near.has(given) || blank(payload[given])) return false;
     const s = squash(given);
-    return QUANTITY_NAMES.has(s) || QUANTITY_WORDS.some((w) => s.includes(w));
+    return QUANTITY_NAMES.has(s) || QUANTITY_NAMES.has(stem(given)) || QUANTITY_WORDS.some((w) => s.includes(w));
   });
 }
 

@@ -337,8 +337,24 @@ describe("check_change action / MCP tool", () => {
       expect(await checkChange({ issueKey: "MOC-4", [given]: 300 } as never)).toMatchObject({ verdict: "ERROR", allowedOnApproval: false });
     }
     // The platform's own keys still pass.
-    expect(await checkChange({ assetTag: "P-601", impellerDiameterMm: 160, cloudId: "x", installContext: "ari:cloud:jira::site/x", accountId: "a" } as never)).toMatchObject({ verdict: "PASS" });
+    expect(await checkChange({ assetTag: "P-601", impellerDiameterMm: 160, cloudId: "x", installContext: "ari:cloud:jira::site/x", accountId: "a", expiresAt: 1797500000 } as never)).toMatchObject({ verdict: "PASS" });
     expect(read).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("refuses an end date, a suction or a temperature given under another name, instead of checking without it", async () => {
+    // The end date was dropped and the change checked as permanent: allowed, where its real end date is BLOCK (C4).
+    expect(await checkChange({ assetTag: "P-102", impellerDiameterMm: 250, changeType: "temporary", expiry: "2020-01-01" })).toMatchObject({ verdict: "BLOCK" });
+    for (const given of ["endDate", "expiryDate", "expires", "end_date", "approved until"]) {
+      const out = (await checkChange({ assetTag: "P-102", impellerDiameterMm: 250, [given]: "2020-01-01" } as never)) as { verdict: string; error?: string };
+      expect(out).toMatchObject({ verdict: "ERROR", allowedOnApproval: false });
+      expect(out.error).toContain(`"${given}" is not an input; the field is "expiry"`);
+    }
+    for (const given of ["suction", "maxTemp", "tempC"]) {
+      const out = (await checkChange({ assetTag: "P-102", impellerDiameterMm: 250, [given]: 9 } as never)) as { verdict: string; error?: string };
+      expect(out).toMatchObject({ verdict: "ERROR", allowedOnApproval: false });
+      expect(out.error).toContain(`"${given}": not an input of this tool, so not checked`);
+    }
     expect(save).not.toHaveBeenCalled();
   });
 
