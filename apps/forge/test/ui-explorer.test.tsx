@@ -182,6 +182,10 @@ describe("the change table", () => {
     expect(typeText({ ...row("MOC-5", 5), expiry: "2026-12-01" })).toBe("Temporary, until 2026-12-01");
   });
 
+  it("counts one change in the singular", () => {
+    expect(words(draw({ page: pageOf([row("MOC-1", 1)]) }))).toContain("Verdicts now: 1 of 1 work item carries a change");
+  });
+
   it("draws 25 rows, then offers the rest", () => {
     const many = draw({ page: pageOf(Array.from({ length: 30 }, (_, i) => row(`MOC-${i + 1}`, 1))) });
     expect(many.match(/data-row=/g)).toHaveLength(25);

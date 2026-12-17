@@ -345,7 +345,7 @@ export function ExplorerView({ page, error, loading, filter, onFilter, onLoad, s
       ))}
       {page.rows.length > 0 ? (
         <section>
-          <h2>{`Verdicts now: ${checked} of ${page.rows.length} work item${page.rows.length === 1 ? "" : "s"} carry a change`}</h2>
+          <h2>{`Verdicts now: ${checked} of ${page.rows.length} work item${page.rows.length === 1 ? "" : "s"} ${checked === 1 ? "carries" : "carry"} a change`}</h2>
           <ul className="explorer-tally">
             {tally(page.rows.map((r) => r.verdict?.status)).map(({ status, count }) => (
               <li key={status} data-status={status} data-zero={count === 0 || undefined}>
