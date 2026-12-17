@@ -12,6 +12,8 @@ import { explain } from "../backend/core/explain.ts";
 import { parseChange } from "../backend/core/change.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import { loadPlant } from "../backend/core/plant.ts";
+import { checkRaw } from "../backend/core/run.ts";
+import { type ApprovedChange, withApproved } from "../backend/core/together.ts";
 import { assess, inputProblem } from "../backend/core/verdict.ts";
 
 const read = vi.mocked(readChangeProperty);
@@ -58,6 +60,48 @@ describe("explain", () => {
     ]);
     const bad = explain(inputProblem("MOC-9", "E-101", new Error('type must be "permanent" or "temporary"')));
     expect(bad).toContain('  type must be "permanent" or "temporary"');
+  });
+
+  describe("says what decided the verdict, not a general reason", () => {
+    const now = new Date("2026-12-12T09:00:00Z");
+    const of = (id: string, raw: unknown, approved: ApprovedChange[] = []) => explain(withApproved(checkRaw(id, raw, loadPlant(), now), raw, approved, loadPlant()).assessment);
+    const barg = (value: number) => ({ value, unit: "barg", source: "USER" });
+
+    it("an overdue temporary change passes no design limit", () => {
+      const lines = of("MOC-5", demo("change-5"));
+      expect(lines[0]).toBe("Verdict for MOC-5 (E-101): BLOCK. The temporary change is past its approved end.");
+      expect(lines.at(-1)).toBe("The approval is refused. Take the temporary change out, or renew it through a new MOC with a new end date.");
+    });
+
+    it("an alarm above its trip is an order, not a design limit", () => {
+      const lines = of("MOC-6", { assetTag: "E-101", type: "permanent", newSpec: { alarmHigh: barg(9.5), tripHighHigh: barg(7) }, oldSpec: { alarmHigh: barg(8), tripHighHigh: barg(9) } });
+      expect(lines[0]).toBe("Verdict for MOC-6 (E-101): BLOCK. The change puts the protection layers out of order.");
+      expect(lines.at(-1)).toBe("The approval is refused. Put the setpoints back in order and run the check again.");
+    });
+
+    it("a change refused only together with an approved one says so and names it", () => {
+      const lines = of("MOC-8", demo("change-8"), [{ id: "MOC-4", change: demo("change-4") }]);
+      expect(lines[0]).toBe("Verdict for MOC-8 (P-101): BLOCK. The change may be approved alone, but not together with MOC-4, already approved.");
+      expect(lines.at(-1)).toBe("The approval is refused. Change the proposal so both hold, or take MOC-4 out of force first, and run the check again.");
+    });
+
+    it("a contradiction with an approved change is not missing data", () => {
+      const raw = { assetTag: "P-101", type: "permanent", newSpec: { impellerDiameter: { value: 245, unit: "mm" }, shutoffHead: { value: 90, unit: "m", source: "USER" } } };
+      const lines = of("MOC-9", raw, [{ id: "MOC-4", change: demo("change-4") }]);
+      expect(lines[0]).toBe(
+        "Verdict for MOC-9 (P-101): NEEDS_DATA. The change may be approved alone, but it could not be confirmed together with MOC-4, already approved. That is never treated as a pass.",
+      );
+      expect(lines.join("\n")).toContain("P-101.impellerDiameter: MOC-4 sets 260 mm, MOC-9 sets 245 mm");
+      expect(lines.at(-1)).toBe("Settle this change with MOC-4 as stated above, then run the check again.");
+    });
+
+    it("a value with the wrong unit is named, and is not called missing", () => {
+      const lines = of("MOC-9", { assetTag: "P-101", type: "permanent", newSpec: { densityMax: { value: 0.85, unit: "kg/m3", source: "USER" } } });
+      expect(lines[0]).toContain("so its unit may be wrong");
+      expect(lines.join("\n")).not.toContain("missing");
+      expect(lines.join("\n")).toContain("P-101.densityMax: 850 kg/m3 on record → 0.85 kg/m3");
+      expect(lines.at(-1)).toBe("Correct the value or its unit as stated above, then run the check again.");
+    });
   });
 
   it("never uses the forbidden failure words", () => {
