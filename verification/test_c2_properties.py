@@ -350,3 +350,12 @@ def test_an_estimate_just_inside_the_pass_side_of_the_band_has_p_exceed_zero(ps)
     r = verify(make_vector(d_new=260.0, ps=ps, design_p=limit))
     assert r.estimate and r.status == "PASS"
     assert r.exceed_probability == 0.0
+
+
+def test_a_speed_on_record_per_second_is_the_same_pump_as_in_rpm():
+    v = make_vector(d_new=240.0, n_new=2950.0)
+    same = copy.deepcopy(v)
+    same["plant"][0]["design"]["speed"] = {"value": 2950 / 60, "unit": "1/s", "source": "VENDOR"}
+    a, b = verify(v), verify(same)
+    assert b.shutoff_head_m == pytest.approx(a.shutoff_head_m)
+    assert b.shutoff_pressure_barg == pytest.approx(a.shutoff_pressure_barg)

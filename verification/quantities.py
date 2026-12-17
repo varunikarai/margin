@@ -24,7 +24,7 @@ ALIASES = {
     "bara": "bar",
     "kg/m3": "kg/m**3",
     "m/s2": "m/s**2",
-    "rpm": "revolution/minute",
+    "rpm": "1/minute",  # turns, as "1/s" is: pint's revolution is 2 pi radians
     "m3/h": "m**3/hour",
     "m3/s": "m**3/s",
 }

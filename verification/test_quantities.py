@@ -25,6 +25,13 @@ def test_known_conversions():
     assert to_si(1, "psi") == pytest.approx(6894.757, rel=1e-6)
 
 
+def test_rotational_speed_in_rpm_and_per_second_agree():
+    """pint reads a revolution as 2 pi radians, so 2950 rpm came back as 308.9 and not 49.2 per second."""
+    assert to_si(2950, "rpm") == pytest.approx(2950 / 60)
+    assert to_si(2950, "rpm") == pytest.approx(to_si(2950 / 60, "1/s"))
+    assert from_si(to_si(2950, "rpm"), "rpm") == pytest.approx(2950)
+
+
 def test_dimensions_differ_where_they_should():
     assert dimension("barg") == dimension("Pa")
     assert dimension("m") != dimension("Pa")
