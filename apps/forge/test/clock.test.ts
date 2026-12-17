@@ -171,6 +171,14 @@ describe("runClock (the scheduled trigger)", () => {
   });
 });
 
+describe("the Explorer's verdict", () => {
+  it("is the gate's: a highest temperature below the closed-in one is refused", async () => {
+    h.issues = [searchIssue("MOC-30", { assetTag: "L-101", type: "permanent", newSpec: { canBeBlockedIn: true, maxTemperature: { value: 20, unit: "degC", source: "USER" } } })];
+    const p = await getExplorer(NOW);
+    expect(p.rows[0]!.verdict).toMatchObject({ status: "NEEDS_DATA", allowed: false });
+  });
+});
+
 describe("overdue in the Explorer and the panel", () => {
   it("the Explorer shows the flag on the row and the last run above the table", async () => {
     h.issues = [searchIssue("MOC-5", overdue), searchIssue("MOC-6", inPeriod)];

@@ -7,7 +7,7 @@
 import Resolver from "@forge/resolver";
 import type { Equipment } from "@margin/engine";
 import { approvedChanges } from "./approved.ts";
-import { type Recorded, checkAndRecordRaw, together } from "./check.ts";
+import { type Recorded, assessRaw, checkAndRecordRaw, together } from "./check.ts";
 import { lastClockRun } from "./clock.ts";
 import { overdueFlag } from "./core/clock.ts";
 import { clockLine } from "./core/explorer.ts";
@@ -145,7 +145,7 @@ export async function getPanel(key: string, context: unknown = {}) {
       recordError = r.recordError;
       records = withNewest(records, r.recordError ? undefined : r.record);
     } else {
-      const own = checkRaw(key, raw, plant);
+      const own = assessRaw(key, raw, plant);
       assessment = approved.error ? own : (await together(key, own, raw, plant, approved.changes)).assessment;
     }
   }
@@ -280,7 +280,7 @@ export async function glanceStatus(key: string) {
   const raw = await readChangeProperty(key, "app");
   if (raw === undefined) return { label: "No change recorded", type: "default" as const };
   const plant = await getPlant();
-  const a = (await together(key, checkRaw(key, raw, plant), raw, plant)).assessment;
+  const a = (await together(key, assessRaw(key, raw, plant), raw, plant)).assessment;
   const records = await pending;
   const state = approvalState(records, changeHash(raw), hashOf(plant));
   if (state.approved && state.changeEdited) return { label: "Edited after approval", type: "removed" as const };

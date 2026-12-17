@@ -246,6 +246,17 @@ describe("glance", () => {
     property = undefined;
     expect(await glanceStatus("MOC-1")).toEqual({ label: "No change recorded", type: "default" });
   });
+
+  // Written over REST: 20 °C highest against L-101's 25 °C closed in. The gate refused it, while the
+  // glance and every panel load after the first said it may be approved.
+  it("refuses what the gate refuses: a highest temperature below the closed-in one", async () => {
+    property = { assetTag: "L-101", type: "permanent", newSpec: { canBeBlockedIn: true, maxTemperature: { value: 20, unit: "degC", source: "USER" } } };
+    expect(await validate({ issue: { key: "MOC-30" } })).toMatchObject({ result: false });
+    for (let load = 0; load < 2; load++) {
+      expect((await getPanel("MOC-30", ctx)).assessment).toMatchObject({ status: "NEEDS_DATA", allowed: false });
+    }
+    expect(await glanceStatus("MOC-30")).toEqual({ label: "NEEDS_DATA · approval refused", type: "moved" });
+  });
 });
 
 describe("glance when the check cannot run", () => {
