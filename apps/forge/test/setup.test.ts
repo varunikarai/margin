@@ -263,12 +263,12 @@ describe("setup on a site with no MOC project", () => {
 describe("one setup per site", () => {
   it("leaves the Confluence installation's event to the Jira one", async () => {
     h.responder.fn = () => ({});
-    const context = { installContext: "ari:cloud:confluence::site/f595a1d4" };
+    const context = { installContext: "ari:cloud:confluence::site/00000000" };
     expect(isConfluenceInstall(context)).toBe(true);
     await run({ eventType: "avi:forge:upgraded:app", upgraderAccountId: "admin-1" }, context);
     expect(calls).toHaveLength(0);
     expect(q.pushed).toHaveLength(0);
-    expect(isConfluenceInstall({ installContext: "ari:cloud:jira::site/f595a1d4" })).toBe(false);
+    expect(isConfluenceInstall({ installContext: "ari:cloud:jira::site/00000000" })).toBe(false);
     expect(isConfluenceInstall(undefined)).toBe(false);
   });
 });
