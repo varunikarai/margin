@@ -122,7 +122,7 @@ project.
 
 ## Checked on dev
 
-Site one-atlas-odht, app 9.0.0 then 9.2.0 from this branch, 2026-12-12 UTC.
+The development site, app 9.0.0 then 9.2.0 from this branch, 2026-12-12 UTC.
 
 **JQL.** Setup's clock run on the upgrade logged `search property refreshed
 on 6`. In Jira's search:
