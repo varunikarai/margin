@@ -131,7 +131,7 @@ impeller 240 mm → 260 mm* through Technical review and Hazard review, then
 impeller goes through. The temporary bypass on *E-101* was approved until 2026-12-01;
 now that it is past that date C4 gives BLOCK, so *Approve* refuses it, and on
 an item already implemented *Close* refuses it until someone records a
-decision (MOC-17 on the demo site shows this).
+decision.
 
 To try a check yourself, create a work item in the `MOC` project and use
 **Propose a change** in its Margin panel. For the trapped-liquid check (C6):
