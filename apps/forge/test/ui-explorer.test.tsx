@@ -21,7 +21,7 @@ import { loadPlant } from "../backend/core/plant.ts";
 import { plantMapOrNull } from "../backend/core/plantMap.ts";
 import { checkRaw } from "../backend/core/run.ts";
 import { Explorer, ExplorerView, type ExplorerViewProps } from "../ui/src/screens/Explorer";
-import { approvalView, headline, pathCallout } from "../ui/src/screens/explorerView";
+import { approvalView, headline, pathCallout, typeText } from "../ui/src/screens/explorerView";
 
 const NOW = new Date("2026-12-05T06:00:00Z");
 const plant = loadPlant();
@@ -175,6 +175,15 @@ describe("the change table", () => {
 
   it("marks an overdue temporary change, with the clock's flag in the panel's words", () => {
     expect(rowOf(html, "MOC-5")).toMatch(/Temporary, until 2026-12-01 Overdue The daily check flagged it on 2026-12-05 04:00 UTC\./);
+  });
+
+  it("says a temporary change has no end date, whether it was left out or saved blank", () => {
+    for (const expiry of [null, "", " "]) expect(typeText({ ...row("MOC-5", 5), expiry })).toBe("Temporary, no end date");
+    expect(typeText({ ...row("MOC-5", 5), expiry: "2026-12-01" })).toBe("Temporary, until 2026-12-01");
+  });
+
+  it("counts one change in the singular", () => {
+    expect(words(draw({ page: pageOf([row("MOC-1", 1)]) }))).toContain("Verdicts now: 1 of 1 work item carries a change");
   });
 
   it("draws 25 rows, then offers the rest", () => {
