@@ -42,6 +42,9 @@ Work item keys depend on your site, so the items are named by summary.
 
 ## 3. Where to look (about 10 minutes)
 
+The Margin panel is in the right-hand column of every work item, under
+**Apps** → **Margin** (*Design-limit check*): click it to open it.
+
 - **The refusal.** Open *P-101: replace impeller 240 mm → 260 mm*, move it
   to *Technical review*, then *Hazard review*, then choose *Approve*. Jira
   refuses it with the numbers. *P-102* with the same impeller goes through.
