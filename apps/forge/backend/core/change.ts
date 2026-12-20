@@ -57,6 +57,45 @@ function specValue(field: string, raw: unknown): unknown {
   throw new ChangeDataError(`${field} must be a number, a string or {value, unit}, got ${JSON.stringify(raw)}`);
 }
 
+/**
+ * Every newSpec field a check reads. C1 counts any other name as design-relevant
+ * (default-deny), so "material" is right to stay NEEDS_MOC; only a near-miss of
+ * one of these is refused below.
+ */
+const CHECKED_FIELDS: readonly string[] = [
+  "impellerDiameter", "impellerDiameterMaxForCasing", "speed", "shutoffHead", "suctionPressureMax", "densityMax",
+  "flowAtRelievingPressure", "operatingPressureMax", "alarmHigh", "tripHighHigh", "designPressure", "setPressure",
+  "ratedCapacity", "reliefBasis", "blockedInPressure", "blockedInTemperature", "maxTemperature", "canBeBlockedIn",
+  "thermalExpansionCoeff", "bulkModulus", "compressibility",
+];
+
+const plain = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+function editDistance(a: string, b: string): number {
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j]! + 1, row[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = row;
+  }
+  return prev[b.length]!;
+}
+
+/**
+ * The checked field a newSpec name almost spells, if any. A misspelt one is
+ * never read: P-101 at "impellorDiameter" 300 mm came back NEEDS_MOC, allowed,
+ * with C2 never run. Same letters in another case or with _ - or spaces, or one
+ * letter off (two in a name of eight or more), counts as a near miss.
+ */
+export function nearMiss(name: string): string | undefined {
+  if (CHECKED_FIELDS.includes(name)) return undefined;
+  const p = plain(name);
+  return CHECKED_FIELDS.find((f) => {
+    const q = plain(f);
+    return p === q || editDistance(p, q) <= (Math.min(p.length, q.length) >= 8 ? 2 : 1);
+  });
+}
+
 function spec(name: string, raw: unknown): Record<string, unknown> {
   if (raw === undefined) return {};
   if (!isPlainObject(raw)) throw new ChangeDataError(`${name} must be an object of field → value`);
@@ -89,6 +128,12 @@ export function parseChange(id: string, raw: unknown): Change {
   if (t !== "permanent" && t !== "temporary") throw new ChangeDataError(`type must be "permanent" or "temporary"`);
   const newSpec = spec("newSpec", raw["newSpec"]);
   if (Object.keys(newSpec).length === 0) throw new ChangeDataError("newSpec is empty: the change sets nothing");
+  for (const k of Object.keys(newSpec)) {
+    const meant = nearMiss(k);
+    if (meant) {
+      throw new ChangeDataError(`newSpec has ${JSON.stringify(k.slice(0, 60))}, which no check reads. Did you mean ${meant}? Correct the field name`);
+    }
+  }
   // Notes alone would be checked against nothing and a permanent change would PASS ("within the
   // limits checked"), whatever they say. The panel and check_change refuse it in buildChange; this
   // covers a change written over REST. A temporary one still has its end date checked (C4).
