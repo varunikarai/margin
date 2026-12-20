@@ -78,7 +78,10 @@ export function magnitudeSuspects(change: Change, plant: Equipment[]): Magnitude
   const asset = plant.find((e) => e.tag === change.assetTag);
   if (!asset) return [];
   const out: MagnitudeSuspect[] = [];
-  for (const [field, v] of Object.entries({ ...change.newSpec, ...(change.proposedSetpoints ?? {}) })) {
+  // Both places, each value on its own: C2 and C6 read newSpec, C3 takes the setpoint first, so
+  // neither may hide the other. A field off in both is named once.
+  for (const [field, v] of [...Object.entries(change.newSpec), ...Object.entries(change.proposedSetpoints ?? {})]) {
+    if (out.some((s) => s.field === field)) continue;
     const record = Object.hasOwn(asset.design, field) ? asset.design[field] : undefined;
     const how = magnitudeShift(field, record, v);
     if (how) out.push({ field, record: record!, proposed: v as Measured, how });

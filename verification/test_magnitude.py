@@ -51,3 +51,12 @@ def test_engine_and_verifier_agree_on_random_jumps_on_the_demo_plant():
             bad.append((c["id"], want, named, c["change"]["newSpec"]))
     assert flagged > 500
     assert not bad, f"{len(bad)} disagree; first 3: {bad[:3]}"
+
+
+@pytest.mark.parametrize("spec, setpoint, want", [(0.85, 850, ["densityMax"]), (850, 0.85, ["densityMax"]), (0.85, 0.9, ["densityMax"]), (850, 860, [])])
+def test_a_field_given_in_both_places_is_read_in_both(spec, setpoint, want):
+    """The checks read newSpec, so a good value under proposedSetpoints must not hide it."""
+    m = lambda v: {"value": v, "unit": "kg/m3", "source": "USER"}  # noqa: E731
+    plant = [{"tag": "P-1", "kind": "pump", "design": {"densityMax": m(850)}}]
+    change = {"id": "c", "assetTag": "P-1", "type": "permanent", "oldSpec": {}, "newSpec": {"densityMax": m(spec)}, "proposedSetpoints": {"densityMax": m(setpoint)}}
+    assert verify({"plant": plant, "change": change}) == want

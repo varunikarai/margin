@@ -106,6 +106,16 @@ describe("how far off counts", () => {
     expect(shift("suctionPressureMax", [1.5, "barg"], [1.16, "bar"])).toBeUndefined();
   });
 
+  // C2 reads newSpec, so a good value under proposedSetpoints must not hide the one it computes with.
+  it("reads a field given in both places in both, and names it once", () => {
+    const pump: Equipment = { tag: "P-1", kind: "pump", design: { densityMax: m(850, "kg/m3") } };
+    const given = (a: number, b: number) => magnitudeSuspects({ ...change("P-1", { densityMax: m(a, "kg/m3") }), proposedSetpoints: { densityMax: m(b, "kg/m3") } }, [pump]).map((s) => [s.field, s.proposed.value]);
+    expect(given(0.85, 850)).toEqual([["densityMax", 0.85]]);
+    expect(given(850, 0.85)).toEqual([["densityMax", 0.85]]);
+    expect(given(0.85, 0.9)).toEqual([["densityMax", 0.85]]);
+    expect(given(850, 860)).toEqual([]);
+  });
+
   it("reads setpoints as well, and says nothing about equipment it does not have", () => {
     const line: Equipment = { tag: "L-1", kind: "line", design: { highAlarm: m(5, "barg") } };
     const c = { ...change("L-1", {}), proposedSetpoints: { highAlarm: m(72, "barg") } };
