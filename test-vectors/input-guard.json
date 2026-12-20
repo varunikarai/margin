@@ -430,6 +430,94 @@
           "tripHighHigh"
         ]
       }
+    },
+    {
+      "id": "m-011",
+      "description": "Relief valve capacity 100 m3/h for 10: exactly ten times, 9.999999999999998 in floating point",
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "plant": [
+        {
+          "tag": "X-1",
+          "kind": "psv",
+          "design": {
+            "ratedCapacity": {
+              "value": 10,
+              "unit": "m3/h",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-m-011",
+        "assetTag": "X-1",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "ratedCapacity": {
+            "value": 100,
+            "unit": "m3/h",
+            "source": "USER"
+          }
+        }
+      },
+      "expected": {
+        "status": "NEEDS_DATA",
+        "fields": [
+          "ratedCapacity"
+        ]
+      }
+    },
+    {
+      "id": "m-012",
+      "description": "Suction 0.41 barg for 4.1: exactly a tenth as gauge, a rounding error above it in floating point",
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "plant": [
+        {
+          "tag": "X-1",
+          "kind": "pump",
+          "design": {
+            "suctionPressureMax": {
+              "value": 4.1,
+              "unit": "barg",
+              "source": "DATASHEET"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-m-012",
+        "assetTag": "X-1",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "suctionPressureMax": {
+            "value": 0.41,
+            "unit": "barg",
+            "source": "USER"
+          }
+        }
+      },
+      "expected": {
+        "status": "NEEDS_DATA",
+        "fields": [
+          "suctionPressureMax"
+        ]
+      }
     }
   ]
 }
