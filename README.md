@@ -551,6 +551,10 @@ without it.
 
 Privacy: [PRIVACY.md](PRIVACY.md). Help: [SUPPORT.md](SUPPORT.md).
 
+Licence: [Apache-2.0](LICENSE), copyright 2026 Aeshvarya Awasthi and Varunika
+Rai ([NOTICE](NOTICE)). The name "Margin" is not licensed. Outside pull
+requests are not taken yet: [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## Team
 
 Aeshvarya Awasthi (Chemical Engineering) and Varunika Rai (Engineering
