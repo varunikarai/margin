@@ -40,8 +40,8 @@ instructed to relay it as returned.
 
 > [!NOTE]
 > Built for Atlassian Codegeist 2026, Specialized Industries.
-> **Status:** app 4.0.0 in production and on the development Jira site, built
-> from main `da1a296` (2026-12-14). The images of the app on this page are its
+> **Status:** app 4.1.0 in production (development 9.22.0), built from main
+> `e51cbd3` (2026-12-21). The images of the app on this page are its
 > own UI bundle, rendered on the demo plant with the engine's real answers
 > ([how, and the command to redo them](docs/shots/README.md)); the Rovo,
 > Confluence and Jira images are from the development site, taken 2026-12-05 to
@@ -515,7 +515,7 @@ After `npm ci` at the root:
 | Test counts | measured on 2026-12-21 | `npm test` prints the engine, Forge app, playground and benchmark counts; `pytest -q verification` the Python count. CI runs all of them on every PR |
 | 3,000 and 2,000 random cases per differential test | a parameter in the tests | `N_CASES` in `verification/test_*_differential.py` |
 | Newest 200 work items (plant explorer, daily clock) | a limit in the code | `MAX_ITEMS` in `apps/forge/backend/project.ts` |
-| App 4.0.0 in production and on the development site | as deployed, 2026-12-14, built from main `da1a296` | not reproducible from a clone: `forge deploy` prints it for the deployer |
+| App 4.1.0 in production, 9.22.0 on the development site | as deployed, 2026-12-21, built from main `e51cbd3` | not reproducible from a clone: `forge deploy` prints it for the deployer |
 | The app images on this page | the UI bundle rendered on the demo plant with the engine's answers | `docs/shots/` ([README](docs/shots/README.md)): `fixtures.ts`, then `capture.mjs`; the animated SVGs with `node docs/shots/svg.mjs` |
 
 ```bash
