@@ -21,7 +21,7 @@ export function atOrAbove(value: Quantity, limit: Quantity): boolean {
   return value.si >= limit.si * (1 - LIMIT_REL_TOL);
 }
 
-function above(value: Quantity, limit: Quantity): boolean {
+export function above(value: Quantity, limit: Quantity): boolean {
   compare(value, limit);
   return value.si > limit.si * (1 + LIMIT_REL_TOL);
 }
