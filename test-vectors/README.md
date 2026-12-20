@@ -14,7 +14,7 @@ its verifier before it is merged.
 | `c2-shutoff.json` | C2 pump shutoff pressure | 16 |
 | `c3-setpoints.json` | C3 setpoint ordering | 14 |
 | `c4-clock.json` | C4 temporary-change clock | 13 |
-| `c5-relief.json` | C5 relief basis | 15 |
+| `c5-relief.json` | C5 relief basis | 17 |
 | `c6-thermal.json` | C6 trapped-liquid thermal expansion | 12 |
 | `input-guard.json` | Input guard: a value ten times off the record (lists the fields refused) | 10 |
 | `b7-joint.json` | B7 compounding: joint evaluation of the open changes on one pressure path (also carries `openChanges`) | 13 |
