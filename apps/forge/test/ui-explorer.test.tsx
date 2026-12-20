@@ -128,7 +128,7 @@ describe("what the page says about itself", () => {
 
   it("tallies the four statuses, and says NEEDS_DATA is refused", () => {
     expect(text).toContain("Verdicts now: 6 of 7 work items carry a change");
-    expect(text).toMatch(/Blocked 3 exceeds a design limit: approval refused/);
+    expect(text).toMatch(/Blocked 3 breaks a design limit or rule: approval refused/);
     expect(text).toMatch(/Data needed 1 cannot be confirmed with the data on record: approval refused/);
     expect(text).toMatch(/MOC review 1 .*?: may be approved/);
     expect(text).toMatch(/Within limits 1 within the limits checked: may be approved/);

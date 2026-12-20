@@ -169,7 +169,7 @@ describe("what the approver reads", () => {
     expect(nextStep(verdict("BLOCK", ["C6"]))).toContain("add thermal relief");
     expect(nextStep(verdict("BLOCK", ["C2", "C6"]))).toContain("Change the proposal so it stays below the limit");
     expect(nextStep(verdict("BLOCK", ["C2"]))).not.toContain("estimate");
-    expect(nextStep(verdict("BLOCK", ["C2"], {}, true))).toContain("the estimate is conservative");
+    expect(nextStep(verdict("BLOCK", ["C2"], {}, true))).toContain("this verdict rests on an estimate");
     expect(nextStep(verdict("NEEDS_DATA", ["B7"], { together: ["MOC-4", "MOC-5"] }))).toContain("Settle this change with MOC-4 and MOC-5");
     expect(nextStep(verdict("NEEDS_DATA", ["C2"]))).toContain("Add the missing data");
   });
