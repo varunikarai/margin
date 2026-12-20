@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Equipment } from "@margin/engine";
-import { checkRaw } from "../backend/core/run.ts";
+import { assessRaw, checkRaw } from "../backend/core/run.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import {
   type VerdictRecord,
@@ -269,5 +269,23 @@ describe("describeChange", () => {
     expect(describeChange({ assetTag: "P-101", newSpec: { toString: { value: 1, unit: "m" }, constructor: { value: 2, unit: "m" } } })).toBe(
       "P-101 permanent: toString 1 m, constructor 2 m",
     );
+  });
+});
+
+describe("replay uses the gate's check", () => {
+  // Written over REST: the gate refuses this pair (highest temperature below the closed-in one),
+  // where the engine alone reads it as no warming and gives NEEDS_MOC, allowed.
+  const stored = { assetTag: "L-101", type: "permanent", newSpec: { canBeBlockedIn: true, maxTemperature: { value: 20, unit: "degC" } } };
+  const at = new Date("2026-12-03T10:00:00Z");
+
+  it("a gate refusal for an out-of-order temperature replays as the same refusal", () => {
+    const assessment = assessRaw("MOC-30", stored, plant, at);
+    expect(assessment.status).toBe("NEEDS_DATA");
+    expect(checkRaw("MOC-30", stored, plant, at).status).not.toBe("NEEDS_DATA");
+    const rec = buildRecord({ issueKey: "MOC-30", surface: "validator", actor: { accountId: "acc-1" }, raw: stored, plant, assessment });
+    const r = replay(rec, plant, at);
+    expect(r.differences).toEqual([]);
+    expect(r.reproduced).toBe(true);
+    expect(r.replayed.status).toBe("NEEDS_DATA");
   });
 });
