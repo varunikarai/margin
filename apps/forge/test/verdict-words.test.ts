@@ -29,7 +29,7 @@ describe("an overdue temporary change (demo change 5)", () => {
 });
 
 describe("a temporary change with no end date (demo change 2, made temporary)", () => {
-  const raw = { ...demo("change-2"), type: "temporary" };
+  const raw: Record<string, unknown> = { ...demo("change-2"), type: "temporary" };
   delete raw["expiry"];
   const a = checkRaw("MOC-2", raw, plant, now);
 

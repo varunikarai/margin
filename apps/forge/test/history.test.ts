@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Equipment } from "@margin/engine";
-import { assessRaw, checkRaw } from "../backend/core/run.ts";
+import { assessRaw } from "../backend/core/assess.ts";
+import { checkRaw } from "../backend/core/run.ts";
 import { DEMO_CHANGES } from "../backend/core/demo.ts";
 import {
   type VerdictRecord,

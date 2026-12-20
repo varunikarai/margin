@@ -8,7 +8,8 @@
 import type { Equipment } from "@margin/engine";
 import { approvedChanges } from "./approved.ts";
 import { type Actor as Who, type Surface, type VerdictRecord, buildRecord } from "./core/history.ts";
-import { assessRaw, checkRaw } from "./core/run.ts";
+import { assessRaw } from "./core/assess.ts";
+import { checkRaw } from "./core/run.ts";
 import { type ApprovedChange, type Together, withApproved } from "./core/together.ts";
 import type { Assessment } from "./core/verdict.ts";
 import { type Actor, readChangeProperty } from "./jira.ts";

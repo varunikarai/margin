@@ -15,7 +15,7 @@ import type { Equipment, Status } from "@margin/engine";
 import { parseChange } from "./change.ts";
 import { BLOCKABLE_FIELD, PROPOSAL_FIELDS } from "./proposal.ts";
 import { FIELD_LABELS } from "./records.ts";
-import { assessRaw } from "./run.ts";
+import { assessRaw } from "./assess.ts";
 import { type ApprovedChange, withApproved } from "./together.ts";
 import type { Assessment, LimitLine } from "./verdict.ts";
 
