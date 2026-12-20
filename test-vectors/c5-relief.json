@@ -2583,6 +2583,127 @@
         "status": "BLOCK",
         "estimate": false
       }
+    },
+    {
+      "id": "c5-018",
+      "description": "P-201A as on record (p_max 16.13 barg) against E-201 derated to 16.0 barg, PSV-202 rated 200 m3/h covers it: a flow at relieving pressure of 250 given with no unit is refused as input, never replaced by the 180 m3/h on record (which would PASS)",
+      "plant": [
+        {
+          "tag": "P-201A",
+          "kind": "pump",
+          "name": "Crude charge pump P-201A",
+          "design": {
+            "suctionPressureMax": {
+              "value": 2.0,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "upstream vessel PSV set + max liquid level"
+            },
+            "densityMax": {
+              "value": 900,
+              "unit": "kg/m3",
+              "source": "DATASHEET",
+              "ref": "process datasheet, minimum operating temperature"
+            },
+            "shutoffHead": {
+              "value": 160.0,
+              "unit": "m",
+              "source": "VENDOR",
+              "ref": "vendor curve, 300 mm impeller"
+            },
+            "impellerDiameter": {
+              "value": 300,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "impellerDiameterMaxForCasing": {
+              "value": 330,
+              "unit": "mm",
+              "source": "VENDOR"
+            },
+            "speed": {
+              "value": 2950,
+              "unit": "rpm",
+              "source": "VENDOR"
+            },
+            "flowAtRelievingPressure": {
+              "value": 180,
+              "unit": "m3/h",
+              "source": "VENDOR",
+              "ref": "vendor curve at relieving pressure"
+            }
+          },
+          "downstream": [
+            "E-201"
+          ]
+        },
+        {
+          "tag": "E-201",
+          "kind": "exchanger",
+          "name": "Crude preheat exchanger E-201",
+          "design": {
+            "designPressure": {
+              "value": 16.0,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "nameplate"
+            }
+          },
+          "reliefBasis": {
+            "psvTag": "PSV-202",
+            "scenariosCovered": [
+              "fire",
+              "blocked outlet: P-201A",
+              "blocked outlet: P-201B"
+            ]
+          }
+        },
+        {
+          "tag": "PSV-202",
+          "kind": "psv",
+          "design": {
+            "setPressure": {
+              "value": 16.0,
+              "unit": "barg",
+              "source": "DATASHEET",
+              "ref": "PSV datasheet"
+            },
+            "ratedCapacity": {
+              "value": 200,
+              "unit": "m3/h",
+              "source": "DATASHEET",
+              "ref": "PSV datasheet, certified capacity"
+            }
+          }
+        }
+      ],
+      "change": {
+        "id": "CHG-518",
+        "assetTag": "P-201A",
+        "type": "permanent",
+        "oldSpec": {},
+        "newSpec": {
+          "speed": {
+            "value": 2950,
+            "unit": "rpm",
+            "source": "USER"
+          },
+          "flowAtRelievingPressure": 250
+        }
+      },
+      "config": {
+        "g": {
+          "value": 9.81,
+          "unit": "m/s2",
+          "source": "USER"
+        },
+        "estimateBand": 0.1
+      },
+      "expected": {
+        "status": "NEEDS_DATA",
+        "rejected": true,
+        "estimate": false
+      }
     }
   ]
 }

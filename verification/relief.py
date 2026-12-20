@@ -8,10 +8,11 @@ above its design pressure (C2-1.3.0).
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass
 
-from quantities import P_ATM, si, ureg
+from quantities import P_ATM, dimension, si, ureg
 
 AT_LIMIT_REL = 1e-9
 
@@ -58,6 +59,24 @@ def lowers_flow(new_spec: dict, pump_design: dict) -> bool:
     return False
 
 
+# A flow the change gives that is not a finite number with a known unit. Refused where
+# it is compared, never replaced by the record's, as C2 refuses its other fields.
+UNREADABLE: dict = {"unreadable": True}
+
+
+def _readable(field) -> bool:
+    if not isinstance(field, dict) or not isinstance(field.get("unit"), str):
+        return False
+    value = field.get("value")
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return False
+    try:
+        dimension(field["unit"])
+    except Exception:  # pint: unknown unit
+        return False
+    return True
+
+
 def pump_flow(new_spec: dict, pump_design: dict) -> tuple[dict | None, bool]:
     """The pump flow at relieving pressure, and whether it is only a lower bound.
 
@@ -65,6 +84,8 @@ def pump_flow(new_spec: dict, pump_design: dict) -> tuple[dict | None, bool]:
     the change raises the flow; then it is a lower bound, which can show
     the valve undersized but never large enough (C5-1.2.0, C2-1.3.2).
     """
+    if "flowAtRelievingPressure" in new_spec and not _readable(new_spec["flowAtRelievingPressure"]):
+        return UNREADABLE, False
     fresh = new_spec.get("flowAtRelievingPressure")
     rec = pump_design.get("flowAtRelievingPressure")
     if fresh:
@@ -122,6 +143,8 @@ def blocked_outlet_relief(plant: dict, item: dict, pump_tag: str, d_abs: float, 
         return ItemResult(tag, "BLOCK", "set pressure above design pressure")
     if not covers_blocked_outlet(basis.get("scenariosCovered", []), pump_tag):
         return ItemResult(tag, "BLOCK", "relief basis invalidated")
+    if flow is UNREADABLE:
+        raise Rejected(f"{pump_tag}: the flow at relieving pressure given is not a number with a known unit")
     cap = psv.get("design", {}).get("ratedCapacity")
     if cap is None or flow is None:
         return ItemResult(tag, "NEEDS_DATA", "capacity or flow missing")

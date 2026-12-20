@@ -71,6 +71,26 @@ export function raisesFlow(change: Change, pump: Equipment): boolean {
 }
 
 /**
+ * The flow the change gives, if any. One that is not a finite number with a
+ * known unit is refused, as C2 refuses its other fields: dropped, the flow on
+ * record would be credited in its place (250 typed with no unit for 180).
+ */
+function givenFlow(change: Change, pump: Equipment): Measured | undefined {
+  const raw = change.newSpec["flowAtRelievingPressure"];
+  if (raw === undefined) return undefined;
+  const m = raw as Partial<Measured> | null;
+  if (m === null || typeof m !== "object" || typeof m.value !== "number" || typeof m.unit !== "string") {
+    throw new EngineInputError(`${pump.tag}: new flowAtRelievingPressure must be a number with a unit, got ${JSON.stringify(raw)}`);
+  }
+  try {
+    q(m.value, m.unit);
+  } catch (e) {
+    throw new EngineInputError(`${pump.tag}: new flowAtRelievingPressure: ${(e as Error).message}`);
+  }
+  return m as Measured;
+}
+
+/**
  * The pump's flow at the relieving pressure. The change's own value when it
  * gives one. Otherwise the value on record, which is an upper bound while the
  * change does not raise the flow (a trim, a lower speed, no hydraulic change)
@@ -78,9 +98,9 @@ export function raisesFlow(change: Change, pump: Equipment): boolean {
  * the valve undersized, never that it is large enough.
  */
 function flowInput(change: Change, pump: Equipment): { m?: Measured; lowerBound: boolean; given?: Measured } {
-  const fresh = change.newSpec["flowAtRelievingPressure"] as Measured | undefined;
+  const fresh = givenFlow(change, pump);
   const rec = pump.design["flowAtRelievingPressure"];
-  if (fresh && typeof fresh === "object" && typeof fresh.value === "number" && typeof fresh.unit === "string") {
+  if (fresh) {
     const given: Measured = { ...fresh, source: fresh.source ?? "USER" };
     // A change that only raises the flow cannot bring it below the record: a typed
     // 1.5 for 15 m3/h would be credited in full. The record stays the lower bound.
