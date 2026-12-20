@@ -1,7 +1,8 @@
 # Marketplace listing app
 
-Margin is listed on the Atlassian Marketplace as a free app under a **second
-Forge app id**, separate from the one in `manifest.yml`.
+Margin's Atlassian Marketplace listing, as a free app, is prepared under a
+**second Forge app id**, separate from the one in `manifest.yml`. It is not
+listed yet: the listing form has not been submitted.
 
 Why two: once an app is submitted for listing, Atlassian no longer lets it be
 shared by installation link ([Distribute your apps](https://developer.atlassian.com/platform/forge/distribute-your-apps/)).
