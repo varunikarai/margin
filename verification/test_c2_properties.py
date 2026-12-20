@@ -367,3 +367,44 @@ def test_a_speed_on_record_per_second_is_the_same_pump_as_in_rpm():
     a, b = verify(v), verify(same)
     assert b.shutoff_head_m == pytest.approx(a.shutoff_head_m)
     assert b.shutoff_pressure_barg == pytest.approx(a.shutoff_pressure_barg)
+
+
+# The basis's verdict table and E2, case by case (H-1217 §4.6).
+
+def test_new_impeller_with_none_on_record_is_needs_data():
+    v = make_vector(d_new=300.0, design_p=12.0)
+    del v["plant"][0]["design"]["impellerDiameter"]
+    del v["change"]["oldSpec"]  # nothing left to scale from
+    r = verify(v)
+    assert r.status == "NEEDS_DATA" and r.estimate is False
+
+
+def test_new_speed_with_none_on_record_and_no_vendor_head_is_needs_data():
+    v = make_vector(d_new=240.0, n_old=None, n_new=3500.0, design_p=12.0)
+    r = verify(v)
+    assert r.status == "NEEDS_DATA" and r.estimate is False
+
+
+def test_negative_vendor_head_is_rejected():
+    with pytest.raises(Rejected):
+        verify(make_vector(vendor_h=-9.0, design_p=12.0))
+
+
+@pytest.mark.parametrize("where", ["suctionPressureMax", "densityMax", "shutoffHead"])
+def test_estimate_mark_on_a_pump_input_is_read(where):
+    v = make_vector(d_new=240.0, design_p=40.0)  # same impeller: firm unless an input is marked
+    assert verify(v).estimate is False
+    v["plant"][0]["design"][where]["source"] = "ESTIMATE"
+    assert verify(v).estimate is True
+
+
+def test_estimate_mark_on_the_downstream_design_pressure_is_read():
+    v = make_vector(d_new=240.0, design_p=40.0)
+    v["plant"][1]["design"]["designPressure"]["source"] = "ESTIMATE"
+    assert verify(v).estimate is True
+
+
+def test_reference_head_does_not_count_when_a_vendor_head_is_given():
+    v = make_vector(d_new=240.0, vendor_h=95.0, design_p=40.0)
+    v["plant"][0]["design"]["shutoffHead"]["source"] = "ESTIMATE"
+    assert verify(v).estimate is False

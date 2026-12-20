@@ -5,7 +5,8 @@ own machine.
 
 ## 1. Install (about 3 minutes, then 1 to 2 minutes of setup)
 
-Use the installation link in [apps/forge/INSTALL.md](apps/forge/INSTALL.md#1-install).
+Use the installation link given with the Codegeist submission (steps in
+[apps/forge/INSTALL.md](apps/forge/INSTALL.md#1-install)).
 Install in Jira, then in Confluence on the same site. You need the Administer
 Jira permission.
 
@@ -62,9 +63,19 @@ Work item keys depend on your site, so the items are named by summary.
 - **The MCP tools.** Five tools (`check_change`, `check_pressure_change`,
   `check_line_change`, `explain_verdict`, `draft_moc_package`). An admin turns
   them on first: [INSTALL.md section 4](apps/forge/INSTALL.md#4-let-mcp-clients-use-margin-optional).
+- **The Rovo agent.** In Rovo chat, choose *Margin MOC reviewer* and ask it
+  about a work item by its key. It has six actions: check a change, a
+  pressure setpoint or a closed-in line, explain a verdict, write the MOC
+  package, and post the verdict as a comment when you ask.
+  [docs/ROVO-AGENT.md](docs/ROVO-AGENT.md).
 - **The Rovo skill.** In Rovo chat, ask it to check a plant change by its
   work item key. What it calls and when:
   [SKILL.md](apps/forge/skills/review-plant-change/SKILL.md).
+- **The equipment register.** Jira settings → **Apps** → **Margin equipment
+  register**: *Check* reads a register CSV and says what it would change.
+  *Import* is off on a default install, which reads the bundled demo plant;
+  [INSTALL.md](apps/forge/INSTALL.md#import-your-own-equipment-register) says
+  how to turn it on.
 
 ## 4. Remove the sample (under a minute)
 
@@ -107,8 +118,8 @@ Leave the date off to evaluate C4 against today.
 ```bash
 npm test
 ```
-About 5 s. Expected, among the lines: `Tests  415 passed (415)` (engine)
-and `Tests  1087 passed (1087)` (Forge app, which pins all eight verdicts in
+About 5 s. Expected, among the lines: `Tests  424 passed (424)` (engine)
+and `Tests  1098 passed (1098)` (Forge app, which pins all eight verdicts in
 `apps/forge/test/demo.test.ts`).
 
 ```bash
@@ -116,5 +127,5 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install -r verification/requirements.txt
 pytest -q verification
 ```
-About 20 s. Expected: `373 passed`. An independent Python version of each
+About 20 s. Expected: `401 passed`. An independent Python version of each
 check, compared with the engine on shared vectors.

@@ -74,7 +74,7 @@ const STATUS_WORDS: Record<Status, string> = {
   PASS: "within the limits checked",
   NEEDS_MOC: "not a replacement in kind; MOC review required",
   NEEDS_DATA: "cannot be confirmed with the data on record",
-  BLOCK: "exceeds a design limit",
+  BLOCK: "breaks a design limit or rule",
 };
 
 function round(x: number, dp = 2): string {
@@ -122,6 +122,14 @@ const BLOCK_WORDS: Record<string, string> = {
   C4: "temporary change past its approved end",
   C5: "relief basis does not cover this change",
   C6: "trapped liquid can pass design pressure",
+};
+
+/** The refusal's first line when a BLOCK passes no design pressure: what the check found. */
+const REFUSAL_WORDS: Record<string, string> = {
+  C3: "has its protection layers out of order",
+  C4: "is a temporary change past its approved end date",
+  C5: "is not covered by the relief basis on record",
+  C6: "can trap liquid that warms past design pressure",
 };
 
 function headlineFor(change: Change, v: Verdict, limits: LimitLine[]): string {
@@ -221,7 +229,10 @@ export function refusalLead(a: Assessment): string {
   if (over) {
     return `Refused by Margin: ${who} exceeds ${over.name}, ${over.value.toFixed(2)} ${over.unit} against ${over.limit.toFixed(2)} ${over.unit}. Do not approve.`;
   }
-  return `Refused by Margin: ${who} exceeds a design limit. Do not approve.`;
+  // No design pressure is passed: say what the refusing check found. An overdue
+  // temporary change or a broken setpoint order is not a design limit exceeded.
+  const why = a.checks.filter((c) => c.status === "BLOCK").map((c) => REFUSAL_WORDS[c.checkId]).filter((w): w is string => !!w);
+  return `Refused by Margin: ${who} ${why.length ? why.join(", and ") : "breaks a design limit or rule"}. Do not approve.`;
 }
 
 /** The text Jira shows when it refuses the transition: the plain first line, a blank line, then the trace. */
@@ -265,7 +276,7 @@ export function nextStep(a: Assessment): string {
         return "Do not approve. The temporary change is past its approved end date: take it out, or renew it through a new MOC with a new end date.";
       }
       if (worst.some((c) => c.estimate)) {
-        return "Do not approve. Change the proposal so it stays below the limit, or attach the vendor curve's shutoff head (the estimate is conservative), then save it again in the Margin panel.";
+        return "Do not approve. Change the proposal so it stays below the limit, or attach the vendor curve's shutoff head (this verdict rests on an estimate), then save it again in the Margin panel.";
       }
       return "Do not approve. Change the proposal so it stays below the limit, or take the limit itself through a design review, then save it again in the Margin panel.";
     case "NEEDS_DATA":
@@ -275,6 +286,11 @@ export function nextStep(a: Assessment): string {
       if (ids.has("INPUT")) return "Record or correct the change in the Margin panel (Edit change); it is checked again when saved.";
       if (ids.has("UNITS")) {
         return "Check the unit of the value named above and correct it in the Margin panel (Edit change). If it is right, correct the plant register first; the change is checked again when saved.";
+      }
+      if (worst.some((c) => c.checkId === "C4" && c.arithmetic.some((l) => l.includes("no expiry on record")))) {
+        return ids.size === 1
+          ? "Add the approved end date of this temporary change in the Margin panel (Edit change), then save; it is checked again when saved."
+          : "Add the approved end date of this temporary change, and the other missing data named above, in the Margin panel, then save; it is checked again when saved.";
       }
       return "Add the missing data in the Margin panel (for example the vendor shutoff head, or the vendor flow at relieving pressure), then save; it is checked again when saved.";
     case "NEEDS_MOC": {

@@ -1,9 +1,9 @@
 # Margin privacy policy
 
-Effective: [date of the first Marketplace listing]
+Effective: 22 December 2026
 
 This policy covers the Margin app for Jira ("Margin"), published by
-[publisher name] ("we"). It says what data Margin reads, what it writes, where
+Varunika Rai and Aeshvarya Awasthi ("we"). It says what data Margin reads, what it writes, where
 that data lives and how to reach us.
 
 ## Summary
@@ -50,6 +50,9 @@ On the Jira site where it is installed, through Atlassian's APIs:
   with one datasheet page per piece of demo equipment.
 - When someone saves a change in the Margin panel: that change, in the work
   item's `margin.change` property.
+- On the project setup created, `margin.setup`, and on each sample work item,
+  `margin.sample`: markers that say what Margin made, so it never takes over
+  or deletes anything else.
 - After each check on a work item, and once a day for the open ones: the latest
   verdict, in the work item's `margin` property, so that it can be searched
   with JQL.
@@ -75,7 +78,16 @@ holds:
   distinct data set), each with its SHA-256 hash;
 - the engine and formula versions, the verdict and the arithmetic.
 
-Margin also keeps, in the same places: the equipment register an administrator
+Margin also keeps, in the app's properties:
+
+- for each change that reaches *Approve*, `margin.inforce.<work item>`: the
+  change as checked, whether it is pending, approved or closed, when, and the
+  id of its approval's verdict record, so that a later approval on the same
+  equipment is checked together with it;
+- for each MOC package, `margin.package.<work item>`: which Confluence page
+  holds it.
+
+And, in the same places: the equipment register an administrator
 imports, with a record of each import (the account ID, the time, and which tags
 changed), and the result of the daily check on temporary changes.
 

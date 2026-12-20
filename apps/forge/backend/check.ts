@@ -8,17 +8,17 @@
 import type { Equipment } from "@margin/engine";
 import { approvedChanges } from "./approved.ts";
 import { type Actor as Who, type Surface, type VerdictRecord, buildRecord } from "./core/history.ts";
-import { temperatureOrderError } from "./core/proposal.ts";
+import { assessRaw } from "./core/assess.ts";
 import { checkRaw } from "./core/run.ts";
 import { type ApprovedChange, type Together, withApproved } from "./core/together.ts";
-import { type Assessment, inputProblem } from "./core/verdict.ts";
+import type { Assessment } from "./core/verdict.ts";
 import { type Actor, readChangeProperty } from "./jira.ts";
 import { getPlant } from "./plantSource.ts";
 import { clearPending, markPending } from "./ledger.ts";
 import { historyForIndex, indexVerdict } from "./search.ts";
 import { saveRecord } from "./store.ts";
 
-export { checkRaw };
+export { assessRaw, checkRaw };
 
 export interface Recorded {
   assessment: Assessment;
@@ -42,25 +42,6 @@ export interface RunContext {
   alone?: boolean;
   /** The project's approved changes, when the caller has already read them. */
   approved?: ApprovedChange[];
-}
-
-/**
- * A stored change whose highest liquid temperature is below the closed-in one
- * (written over REST; the panel save and check_change refuse it) would be read
- * by C6 as no warming and pass the line. Read by key, it is NEEDS_DATA instead,
- * so the Approve gate refuses it with the same message as the panel.
- */
-function storedOrderProblem(issueKey: string, raw: unknown, plant: Equipment[]): Assessment | undefined {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return undefined;
-  const change = raw as Record<string, unknown>;
-  const tag = typeof change["assetTag"] === "string" ? change["assetTag"].trim() : "";
-  const order = temperatureOrderError({ ...change, assetTag: tag }, plant);
-  return order ? inputProblem(issueKey, tag, order.replace(/\.$/, "")) : undefined;
-}
-
-/** The verdict the gate would give the stored change, at `now`: the stored-order problem first, then the engine. Records nothing. */
-export function assessRaw(issueKey: string, raw: unknown, plant: Equipment[], now?: Date): Assessment {
-  return storedOrderProblem(issueKey, raw, plant) ?? checkRaw(issueKey, raw, plant, now);
 }
 
 /**

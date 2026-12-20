@@ -15,7 +15,7 @@ import type { Equipment, Status } from "@margin/engine";
 import { parseChange } from "./change.ts";
 import { BLOCKABLE_FIELD, PROPOSAL_FIELDS } from "./proposal.ts";
 import { FIELD_LABELS } from "./records.ts";
-import { checkRaw } from "./run.ts";
+import { assessRaw } from "./assess.ts";
 import { type ApprovedChange, withApproved } from "./together.ts";
 import type { Assessment, LimitLine } from "./verdict.ts";
 
@@ -211,7 +211,7 @@ export function replay(
 ): ReplayResult {
   const raw = rec.change === null ? undefined : rec.change;
   // The approved changes that counted are part of the record, so they count again here.
-  const check = (p: Equipment[], at: Date) => withApproved(checkRaw(rec.issueKey, raw, p, at), raw, rec.together ?? [], p).assessment;
+  const check = (p: Equipment[], at: Date) => withApproved(assessRaw(rec.issueKey, raw, p, at), raw, rec.together ?? [], p).assessment;
   const replayed = check(snapshot, new Date(rec.at));
   const differences: string[] = [];
   if (hashOf(snapshot) !== rec.plantHash) differences.push("plant data: snapshot hash does not match the recorded hash");

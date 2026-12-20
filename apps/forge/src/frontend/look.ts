@@ -27,7 +27,7 @@ export interface StatusLook {
 }
 
 export const STATUS: Record<Status, StatusLook> = {
-  BLOCK: { appearance: "removed", isBold: true, label: "BLOCK", meaning: "exceeds a design limit" },
+  BLOCK: { appearance: "removed", isBold: true, label: "BLOCK", meaning: "breaks a design limit or rule" },
   NEEDS_DATA: { appearance: "moved", isBold: true, label: "NEEDS_DATA", meaning: "cannot be confirmed with the data on record" },
   NEEDS_MOC: { appearance: "inprogress", isBold: false, label: "NEEDS_MOC", meaning: "not a replacement in kind; MOC review required" },
   PASS: { appearance: "success", isBold: false, label: "PASS", meaning: "within the limits checked" },

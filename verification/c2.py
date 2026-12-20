@@ -112,6 +112,11 @@ def _field(new_spec: dict, design: dict, name: str):
     return new_spec.get(name) or design.get(name)
 
 
+def _marked(m: Any) -> bool:
+    """True for a value marked as an estimate in its own record (basis E2)."""
+    return isinstance(m, dict) and m.get("source") == "ESTIMATE"
+
+
 def _positive(name: str, value: float | None) -> None:
     if value is not None and value <= 0:
         raise Rejected(f"{name} must be positive, got {value}")
@@ -156,11 +161,21 @@ def verify(vector: dict[str, Any]) -> C2Result:
         _positive(name, value)
     if h_ref is not None and h_ref < 0:
         raise Rejected("shutoff head cannot be negative")
+    if h_vendor_new is not None and si(h_vendor_new) < 0:
+        raise Rejected("vendor shutoff head cannot be negative")
     if d_new is not None and d_max is not None and d_new > d_max * (1 + AT_LIMIT_REL):
         raise Rejected("new impeller is larger than the casing accepts")
 
     # Shutoff head of the impeller actually fitted.
     unconfirmed = False
+    scaled = False
+    if h_vendor_new is None:
+        # Missing design data, never a guess: a new impeller or speed with no
+        # reference on record has nothing to scale from (E3: nothing estimated).
+        if "impellerDiameter" in new and d_ref is None:
+            return C2Result("NEEDS_DATA", estimate=False)
+        if "speed" in new and n_ref is None:
+            return C2Result("NEEDS_DATA", estimate=False)
     if h_vendor_new is not None:
         h0, estimate = si(h_vendor_new), h_vendor_new.get("source") == "ESTIMATE"
         # Cross-check it against the affinity estimate from the reference
@@ -188,6 +203,7 @@ def verify(vector: dict[str, Any]) -> C2Result:
         else:
             h0 = shutoff_head(h_ref, d_ref, d_new, n_ref or 1.0, n_new or 1.0)
             estimate = True
+            scaled = True
 
     if p_s is None or rho is None or g is None:
         return C2Result("NEEDS_DATA", estimate=estimate, shutoff_head_m=h0,
@@ -195,6 +211,23 @@ def verify(vector: dict[str, Any]) -> C2Result:
 
     if p_s < 0:
         raise Rejected("maximum suction pressure is below absolute zero pressure")
+
+    # E2: an estimate also when an input the verdict rests on is marked ESTIMATE:
+    # suction, density, the H0 used (with the diameters and speeds when it is
+    # scaled), and the downstream design pressures. The reference H0 does not
+    # count when a vendor value is given.
+    used = [_field(new, design, "suctionPressureMax"), _field(new, design, "densityMax")]
+    if h_vendor_new is not None:
+        used.append(h_vendor_new)
+    else:
+        used.append(design.get("shutoffHead"))
+        if scaled:
+            used += [old.get("impellerDiameter") or design.get("impellerDiameter"), _field(new, design, "impellerDiameter")]
+            if n_ref is not None and n_new is not None:
+                used += [old.get("speed") or design.get("speed"), _field(new, design, "speed")]
+    used += [plant[t]["design"].get("designPressure") for t in pump.get("downstream", []) if t in plant and "design" in plant[t]]
+    if any(_marked(m) for m in used):
+        estimate = True
     p_abs = shutoff_pressure(p_s, rho, g, h0)
     p_barg = from_si(p_abs, "barg")
 
