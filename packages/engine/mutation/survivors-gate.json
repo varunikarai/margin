@@ -15,28 +15,28 @@
  },
  {
   "file": "apps/forge/backend/check.ts",
-  "line": 70,
+  "line": 51,
   "what": "boolean",
   "from": "false",
   "to": "true"
  },
  {
   "file": "apps/forge/backend/check.ts",
-  "line": 99,
+  "line": 80,
   "what": "condition",
   "from": "err instanceof Error",
   "to": "true"
  },
  {
   "file": "apps/forge/backend/check.ts",
-  "line": 105,
+  "line": 86,
   "what": "condition",
   "from": "recordError",
   "to": "true"
  },
  {
   "file": "apps/forge/backend/check.ts",
-  "line": 106,
+  "line": 87,
   "what": "condition",
   "from": "indexError",
   "to": "true"
@@ -84,6 +84,62 @@
   "to": "(1000 * 1.01)"
  },
  {
+  "file": "apps/forge/backend/core/change.ts",
+  "line": 75,
+  "what": "number",
+  "from": "1",
+  "to": "(1 * 1.01)"
+ },
+ {
+  "file": "apps/forge/backend/core/change.ts",
+  "line": 78,
+  "what": "number",
+  "from": "1",
+  "to": "(1 * 1.01)"
+ },
+ {
+  "file": "apps/forge/backend/core/change.ts",
+  "line": 78,
+  "what": "number",
+  "from": "1",
+  "to": "(1 * 1.01)"
+ },
+ {
+  "file": "apps/forge/backend/core/change.ts",
+  "line": 95,
+  "what": "condition",
+  "from": "Math.min(p.length, q.length) >= 8",
+  "to": "true"
+ },
+ {
+  "file": "apps/forge/backend/core/change.ts",
+  "line": 95,
+  "what": "operator",
+  "from": ">=",
+  "to": ">"
+ },
+ {
+  "file": "apps/forge/backend/core/change.ts",
+  "line": 95,
+  "what": "number",
+  "from": "8",
+  "to": "(8 * 1.01)"
+ },
+ {
+  "file": "apps/forge/backend/core/change.ts",
+  "line": 95,
+  "what": "number",
+  "from": "2",
+  "to": "(2 * 1.01)"
+ },
+ {
+  "file": "apps/forge/backend/core/change.ts",
+  "line": 95,
+  "what": "number",
+  "from": "1",
+  "to": "(1 * 1.01)"
+ },
+ {
   "file": "apps/forge/backend/core/verdict.ts",
   "line": 80,
   "what": "number",
@@ -127,17 +183,31 @@
  },
  {
   "file": "apps/forge/backend/core/verdict.ts",
-  "line": 132,
+  "line": 140,
   "what": "condition",
   "from": "v.status === \"BLOCK\"",
   "to": "true"
  },
  {
   "file": "apps/forge/backend/core/verdict.ts",
-  "line": 134,
+  "line": 142,
   "what": "condition",
   "from": "words.length",
   "to": "true"
+ },
+ {
+  "file": "apps/forge/backend/core/verdict.ts",
+  "line": 291,
+  "what": "operator",
+  "from": "===",
+  "to": "!=="
+ },
+ {
+  "file": "apps/forge/backend/core/verdict.ts",
+  "line": 291,
+  "what": "number",
+  "from": "1",
+  "to": "(1 * 1.01)"
  },
  {
   "file": "apps/forge/backend/core/together.ts",

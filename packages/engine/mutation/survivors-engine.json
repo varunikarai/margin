@@ -50,56 +50,56 @@
  },
  {
   "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 280,
+  "line": 291,
   "what": "operator",
   "from": "&&",
   "to": "||"
  },
  {
   "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 282,
+  "line": 293,
   "what": "condition",
   "from": "hAff.si > 0",
   "to": "true"
  },
  {
   "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 282,
+  "line": 293,
   "what": "operator",
   "from": ">",
   "to": ">="
  },
  {
   "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 297,
+  "line": 308,
   "what": "operator",
   "from": "&&",
   "to": "||"
  },
  {
   "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 345,
+  "line": 356,
   "what": "operator",
   "from": "&&",
   "to": "||"
  },
  {
   "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 377,
+  "line": 388,
   "what": "condition",
   "from": "relief.note",
   "to": "true"
  },
  {
   "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 392,
+  "line": 403,
   "what": "condition",
   "from": "relief.note",
   "to": "false"
  },
  {
   "file": "packages/engine/src/checks/c2-shutoff.ts",
-  "line": 424,
+  "line": 435,
   "what": "number",
   "from": "100",
   "to": "(100 * 1.01)"
@@ -232,38 +232,52 @@
  },
  {
   "file": "packages/engine/src/checks/relief.ts",
-  "line": 92,
+  "line": 82,
+  "what": "condition",
+  "from": "m === null || typeof m !== \"object\" || typeof m.value !== \"number\" || typeof m.unit !== \"s",
+  "to": "false"
+ },
+ {
+  "file": "packages/engine/src/checks/relief.ts",
+  "line": 112,
   "what": "condition",
   "from": "rec",
   "to": "true"
  },
  {
   "file": "packages/engine/src/checks/relief.ts",
-  "line": 92,
+  "line": 112,
   "what": "boolean",
   "from": "false",
   "to": "true"
  },
  {
   "file": "packages/engine/src/checks/relief.ts",
-  "line": 98,
+  "line": 118,
   "what": "condition",
   "from": "!(k in change.newSpec)",
   "to": "false"
  },
  {
   "file": "packages/engine/src/checks/relief.ts",
-  "line": 102,
+  "line": 122,
   "what": "condition",
   "from": "!next || !rec || typeof next.value !== \"number\"",
   "to": "false"
  },
  {
   "file": "packages/engine/src/checks/relief.ts",
-  "line": 102,
+  "line": 122,
   "what": "operator",
   "from": "||",
   "to": "&&"
+ },
+ {
+  "file": "packages/engine/src/checks/relief.ts",
+  "line": 143,
+  "what": "boolean",
+  "from": "false",
+  "to": "true"
  },
  {
   "file": "packages/engine/src/index.ts",
@@ -379,28 +393,49 @@
  },
  {
   "file": "packages/engine/src/magnitude.ts",
-  "line": 37,
+  "line": 22,
+  "what": "number",
+  "from": "1e-9",
+  "to": "(1e-9 * 1.01)"
+ },
+ {
+  "file": "packages/engine/src/magnitude.ts",
+  "line": 23,
+  "what": "operator",
+  "from": ">=",
+  "to": ">"
+ },
+ {
+  "file": "packages/engine/src/magnitude.ts",
+  "line": 24,
+  "what": "operator",
+  "from": "<=",
+  "to": "<"
+ },
+ {
+  "file": "packages/engine/src/magnitude.ts",
+  "line": 44,
   "what": "number",
   "from": "0",
   "to": "1"
  },
  {
   "file": "packages/engine/src/magnitude.ts",
-  "line": 46,
+  "line": 53,
   "what": "condition",
   "from": "!isMeasured(record) || !isMeasured(next)",
   "to": "false"
  },
  {
   "file": "packages/engine/src/magnitude.ts",
-  "line": 46,
+  "line": 53,
   "what": "operator",
   "from": "||",
   "to": "&&"
  },
  {
   "file": "packages/engine/src/magnitude.ts",
-  "line": 75,
+  "line": 85,
   "what": "condition",
   "from": "Object.hasOwn(asset.design, field)",
   "to": "true"
