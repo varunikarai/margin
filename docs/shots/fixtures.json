@@ -835,7 +835,7 @@
      ],
      "line": "P-101 at shutoff can reach 10.80 barg (estimate); E-101 is rated 10.00 barg. PSV-101's relief basis does not list a blocked outlet from P-101."
     },
-    "next": "Do not approve. Change the proposal so it stays below the limit, or attach the vendor curve's shutoff head (the estimate is conservative), then save it again in the Margin panel.",
+    "next": "Do not approve. Change the proposal so it stays below the limit, or attach the vendor curve's shutoff head (this verdict rests on an estimate), then save it again in the Margin panel.",
     "history": [
      {
       "id": "MOC-23-1",
@@ -1724,7 +1724,7 @@
      ],
      "line": "P-101 at shutoff can reach 10.80 barg (estimate); E-101 is rated 10.00 barg. PSV-101's relief basis does not list a blocked outlet from P-101."
     },
-    "next": "Do not approve. Change the proposal so it stays below the limit, or attach the vendor curve's shutoff head (the estimate is conservative), then save it again in the Margin panel.",
+    "next": "Do not approve. Change the proposal so it stays below the limit, or attach the vendor curve's shutoff head (this verdict rests on an estimate), then save it again in the Margin panel.",
     "history": [
      {
       "id": "MOC-23-1",
