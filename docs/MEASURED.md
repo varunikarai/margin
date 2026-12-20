@@ -141,22 +141,22 @@ The suite (`apps/forge/redteam/`) runs each attack against the real approval val
 
 ## Mutation testing
 
-The engine run is from 2026-12-15, the gate's from 2026-12-13. `npm run mutation` plants one small bug at a time in a copy of the code (a `>` turned into `>=`, a condition forced true, a BLOCK turned into a PASS, a number moved by 1%) and runs the tests. A bug no test notices is a gap in the tests.
+Both runs are from 2026-12-21, on main `e51cbd3`. `npm run mutation` plants one small bug at a time in a copy of the code (a `>` turned into `>=`, a condition forced true, a BLOCK turned into a PASS, a number moved by 1%) and runs the tests. A bug no test notices is a gap in the tests.
 
 | Code | Bugs planted | Caught before | Caught now | Left |
 |---|---|---|---|---|
-| Engine, its own tests | 1,445 | 945 of 1,341 | 1,353 | 92 |
-| Engine, with the differentials against the Python verifiers | 1,445 | 1,011 of 1,341 | 1,379 | 66 |
-| Approval gate (`npm run mutation -- --gate`): the Approve and Close validators, the in-force ledger and what they call | 467 | 292 of 360 | 443 | 24 |
+| Engine, its own tests | 1,458 | 945 of 1,341 | 1,362 | 96 |
+| Engine, with the differentials against the Python verifiers | 1,458 | 1,011 of 1,341 | 1,387 | 71 |
+| Approval gate (`npm run mutation -- --gate`): the Approve and Close validators, the in-force ledger and what they call | 510 | 292 of 360 | 476 | 34 |
 
-"Before" is 2026-12-12, before the tests these runs asked for: 1,341 planted bugs in the engine then, and 360 in the approval gate, which did not have the ledger yet. The last full engine run caught 1,375; four more, all in the rule that a flow typed below the record is not credited (C5-1.2.1), are caught by tests it led to, checked by running the relief files again. The last gate run caught 440; three more are caught by tests it led to, each checked by planting that one bug again.
+"Before" is 2026-12-12, before the tests these runs asked for: 1,341 planted bugs in the engine then, and 360 in the approval gate, which did not have the ledger yet. The code grew between 2026-12-15 and 2026-12-21 (the fixes of 12-17 to 12-21), so more bugs are planted than on 12-15 (1,445 in the engine, 467 in the gate). Of what is left, 15 are new since then, all in code those fixes added: 5 in the engine (`magnitude.ts`, the relief input check) and 10 in the gate (the near-miss field names in `change.ts`, the next-step wording in `verdict.ts`). They are in the survivor lists but have not yet been read one by one; the other 90 were.
 
 **What it found in the code, now fixed:**
 - Two setpoints proposed on two items of one pressure path were each checked alone, never together. The Python mirror had the same gap, so comparing the two could not show it. The app does not store setpoints in that form, so no approval was affected.
 - A change written over REST with a value under a name Margin does not read had it dropped, and the rest could be approved without it.
 - With no check to run on a known item, the engine suggested the tag already given ("Did you mean P-1?"). The app cannot reach this either, since C1 runs on every known item.
 
-**What is left.** Every one was read. The list is in `packages/engine/mutation/` (`survivors-engine.json`, `survivors-gate.json`). They are of five kinds:
+**What is left.** Every one up to 2026-12-15 was read. The list is in `packages/engine/mutation/` (`survivors-engine.json`, `survivors-gate.json`). They are of five kinds:
 - **The code around it gives the same answer** (most of them): a missing input is already refused a line earlier, two equal statuses are swapped, or an hour is compared with 23.23 instead of 23.
 - **Only the last part in 10^9 differs.** The tolerance on a limit moved by 1%, or exactly at its edge. The tests do not pin a value that close, in either direction.
 - **Only an empty field differs:** a key with no value where there was no key. It is gone once stored as JSON.
