@@ -1,8 +1,9 @@
 # Architecture
 
 Margin is one pure engine and several Jira surfaces that call it the same way.
-Every surface goes through `checkRaw` (parse the change, run the engine, word
-the verdict), so given the same change, plant data and time, the validator,
+Every verdict on a recorded change is made by `assessRaw` (refuse a highest
+liquid temperature below the closed-in one, then `checkRaw`: parse the change,
+run the engine, word the verdict), so given the same change, plant data and time, the validator,
 the panel, Rovo and MCP give the same verdict.
 
 ```mermaid
@@ -31,7 +32,7 @@ flowchart LR
   MCP --> CK
   PS[(Plant data<br/>bundled demo plant, or<br/>Forge SQL register)] --> CK
   SU[Setup on install or upgrade<br/>trigger → queue → consumer] --> WI
-  CK[check.ts<br/>checkRaw] --> E{{Engine<br/>evaluate, pure}}
+  CK[check.ts<br/>assessRaw] --> E{{Engine<br/>evaluate, pure}}
   E --> AS[Assessment<br/>verdict, limits, arithmetic, maths]
   AS --> H[(Verdict history<br/>Jira app properties)]
   AS --> PKG[MOC package<br/>Confluence page]
@@ -85,7 +86,7 @@ also checked together with the approved changes on the same pressure path (B7).
    `parseChange`. The Rovo actions and MCP tools read it by work item key (MOC
    keys only), or check values given to them directly without writing anything.
 2. `check.ts` reads it, loads the plant through `getPlant()` and calls
-   `checkRaw`, which returns an `Assessment`: status, whether approval may
+   `assessRaw`, which returns an `Assessment`: status, whether approval may
    proceed, a headline, the limits for the gauges, and one line per check.
 3. The run is stored as a verdict record, with hashes of the change and the
    plant data, the engine and formula versions, so it can be replayed later
@@ -136,7 +137,7 @@ on; setup deletes nothing, so a reinstall reuses what is there. See
   only what that person may see.
 - The plant explorer searches the MOC project and reads each change as the
   viewing user, so it lists only items that person may browse. It computes
-  every verdict through `checkRaw` and records none.
+  every verdict through `assessRaw` and records none.
 - The daily C4 clock has no user: it searches the open items of the MOC
   project and stores its flags as the app. Its run is not a verdict record.
 - The MOC package is written as the user, and as the app only when

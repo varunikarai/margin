@@ -304,8 +304,8 @@ flowchart TD
 
 ## Architecture
 
-One pure engine, and every surface calls it the same way, through `checkRaw`
-(parse, evaluate, word the verdict). Given the same change, plant data and
+One pure engine, and every verdict on a recorded change is made the same way,
+through `assessRaw` (parse, evaluate, word the verdict). Given the same change, plant data and
 time, the validator, the panel, Rovo and MCP give the same verdict.
 
 ```mermaid
@@ -321,7 +321,7 @@ flowchart LR
     RV[Rovo agent<br/>and skill]
     MCP[MCP tools]
   end
-  WV & PN & GP & CL & RV & MCP --> CK[checkRaw]
+  WV & PN & GP & CL & RV & MCP --> CK[assessRaw]
   PS[(Plant data<br/>demo plant or<br/>Forge SQL register)] --> CK
   AP -->|CSV import| PS
   CK --> E{{Engine<br/>evaluate, pure}}
