@@ -174,7 +174,8 @@ about 3 minutes, then 1 to 2 minutes while setup creates the **Plant Changes**
 project, its MOC workflow and eight sample changes):
 
 1. Open **Plant Changes** and the work item *P-101: replace impeller 240 mm →
-   260 mm*. The Margin panel already shows **BLOCK** and the arithmetic.
+   260 mm*. In the right-hand column, open **Apps** → **Margin**: the panel
+   already shows **BLOCK** and the arithmetic.
 2. Move it to *Technical review*, then *Hazard review*, then choose
    **Approve**. Jira refuses it: 10.80 barg at shutoff against E-101's
    10.00 barg.
