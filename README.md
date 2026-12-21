@@ -174,7 +174,8 @@ about 3 minutes, then 1 to 2 minutes while setup creates the **Plant Changes**
 project, its MOC workflow and eight sample changes):
 
 1. Open **Plant Changes** and the work item *P-101: replace impeller 240 mm →
-   260 mm*. The Margin panel already shows **BLOCK** and the arithmetic.
+   260 mm*. In the right-hand column, open **Apps** → **Margin**: the panel
+   already shows **BLOCK** and the arithmetic.
 2. Move it to *Technical review*, then *Hazard review*, then choose
    **Approve**. Jira refuses it: 10.80 barg at shutoff against E-101's
    10.00 barg.
@@ -304,8 +305,8 @@ flowchart TD
 
 ## Architecture
 
-One pure engine, and every surface calls it the same way, through `checkRaw`
-(parse, evaluate, word the verdict). Given the same change, plant data and
+One pure engine, and every verdict on a recorded change is made the same way,
+through `assessRaw` (parse, evaluate, word the verdict). Given the same change, plant data and
 time, the validator, the panel, Rovo and MCP give the same verdict.
 
 ```mermaid
@@ -321,7 +322,7 @@ flowchart LR
     RV[Rovo agent<br/>and skill]
     MCP[MCP tools]
   end
-  WV & PN & GP & CL & RV & MCP --> CK[checkRaw]
+  WV & PN & GP & CL & RV & MCP --> CK[assessRaw]
   PS[(Plant data<br/>demo plant or<br/>Forge SQL register)] --> CK
   AP -->|CSV import| PS
   CK --> E{{Engine<br/>evaluate, pure}}

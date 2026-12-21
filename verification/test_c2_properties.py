@@ -369,7 +369,7 @@ def test_a_speed_on_record_per_second_is_the_same_pump_as_in_rpm():
     assert b.shutoff_pressure_barg == pytest.approx(a.shutoff_pressure_barg)
 
 
-# The basis's verdict table and E2, case by case (H-1217 §4.6).
+# The basis's verdict table and E2, case by case.
 
 def test_new_impeller_with_none_on_record_is_needs_data():
     v = make_vector(d_new=300.0, design_p=12.0)
