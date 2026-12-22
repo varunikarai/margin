@@ -11,6 +11,7 @@ import {
   type Mode,
   type State,
   approvedFor,
+  bounded,
   changeOf,
   defaultsOf,
   demoFor,
@@ -113,8 +114,19 @@ function editorHtml(s: State): string {
   );
 }
 
+/** How to find a control again after the editor is redrawn, so a keyboard user keeps their place. */
+function controlOf(el: Element | null): string | null {
+  if (!(el instanceof HTMLElement) || !$("editor").contains(el)) return null;
+  if (el.id) return `#${CSS.escape(el.id)}`;
+  if (el.dataset["flag"]) return `[data-flag="${CSS.escape(el.dataset["flag"])}"]`;
+  const name = el.getAttribute("name");
+  return name ? `input[name="${CSS.escape(name)}"]:checked` : null;
+}
+
 function drawEditor(): void {
+  const focused = controlOf(document.activeElement);
   $("editor").innerHTML = editorHtml(state);
+  if (focused) $("editor").querySelector<HTMLElement>(focused)?.focus({ preventScroll: true });
   for (const r of document.querySelectorAll<HTMLInputElement>('input[name="mode"]')) r.checked = r.value === state.mode;
 }
 
@@ -128,6 +140,7 @@ function drawResult(): void {
   $("change-json").textContent = JSON.stringify(changeOf(state), null, 2);
   if (view === "change") history.replaceState(null, "", hash);
   $<HTMLAnchorElement>("permalink").href = hash;
+  keepChangeLink();
   const line = announcement(a);
   if (line !== lastAnnounced) {
     $("announce").textContent = line;
@@ -135,9 +148,15 @@ function drawResult(): void {
   }
 }
 
+/** "Try a change" goes back to the change being edited, not to the first one. */
+function keepChangeLink(): void {
+  $("views").querySelector("a.view")?.setAttribute("href", toHash(state));
+}
+
 /** Show one of the three views. The change view keeps its state while another is open. */
 function drawView(): void {
   $("views").innerHTML = viewsNav(view);
+  keepChangeLink();
   for (const v of ["change", "test", "accidents"] as const) $(`view-${v}`).hidden = v !== view;
   if (view === "accidents" && !$("view-accidents").innerHTML) $("view-accidents").innerHTML = accidentsBlock(runPublished());
   if (view === "test" && !$("view-test").innerHTML) $("view-test").innerHTML = testBlock(proof);
@@ -165,7 +184,7 @@ document.addEventListener("input", (ev) => {
   if (t.dataset["field"] && e) {
     const v = t.value.trim() === "" ? null : Number(t.value);
     if (v !== null && !Number.isFinite(v)) return;
-    setEdit({ ...e, values: { ...e.values, [t.dataset["field"]]: v } });
+    setEdit({ ...e, values: { ...e.values, [t.dataset["field"]]: v === null ? null : bounded(v) } });
     // Keep the slider and the number box for the same field in step.
     for (const other of document.querySelectorAll<HTMLInputElement>(`[data-field="${t.dataset["field"]}"]`)) {
       if (other !== t && v !== null) other.value = String(v);
@@ -204,6 +223,8 @@ document.addEventListener("change", (ev) => {
 
 document.addEventListener("click", (ev) => {
   const t = ev.target as HTMLElement;
+  // On a phone the verdict sits below the form, so a tour step has to bring it into view.
+  if (t.closest("a.step") && matchMedia("(max-width: 52rem)").matches) setTimeout(() => $("verdict").scrollIntoView({ block: "start" }), 60);
   if (t.id === "skip") {
     const target = view === "change" ? $("verdict") : $(`view-${view}`);
     target.tabIndex = -1;
@@ -215,6 +236,7 @@ document.addEventListener("click", (ev) => {
     if (!row) return;
     $("case-detail").innerHTML = caseDetail(row);
     for (const b of document.querySelectorAll<HTMLElement>("[data-case]")) b.classList.toggle("is-picked", b.dataset["case"] === row.c.id);
+    $("case-detail").scrollIntoView({ block: "nearest" });
   } else if (t.id === "reset" && state.mode !== "demo") {
     setEdit(defaultsOf(state.mode, state[state.mode].tag));
     drawEditor();
