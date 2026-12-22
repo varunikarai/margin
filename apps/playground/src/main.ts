@@ -5,10 +5,12 @@
  */
 
 import {
+  APPROVABLE,
   DEMO_CHANGES,
   type Edit,
   type Mode,
   type State,
+  approvedFor,
   changeOf,
   defaultsOf,
   demoFor,
@@ -22,7 +24,7 @@ import {
   VENDOR_CURVE,
   BLOCKABLE,
 } from "./model.ts";
-import { announcement, checksBlock, esc, footer, verdictBlock } from "./view.ts";
+import { announcement, checksBlock, esc, footer, stepsNav, togetherNote, verdictBlock } from "./view.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -34,13 +36,27 @@ const FLAG_LABELS: Record<string, string> = {
   [BLOCKABLE]: "Can be closed in at both ends while full of liquid",
 };
 
+/** "Already approved": one seeded change to put in force first. Not offered for the change it is itself. */
+function approvedHtml(s: State): string {
+  const opts = APPROVABLE.filter((a) => !(s.mode === "demo" && s.demo === a.slot));
+  const radio = (slot: string, text: string, on: boolean) =>
+    `<label class="demo-opt"><input type="radio" name="approved" value="${esc(slot)}"${on ? " checked" : ""}> ${esc(text)}</label>`;
+  const now = approvedFor(s)?.slot;
+  return (
+    `<fieldset class="approved"><legend>Already approved on P-101</legend>` +
+    radio("", "Nothing yet", now === undefined) +
+    opts.map((a) => radio(a.slot, demoFor(a.slot).summary, a.slot === now)).join("") +
+    `</fieldset>`
+  );
+}
+
 function editorHtml(s: State): string {
   if (s.mode === "demo") {
     const d = demoFor(s.demo);
     const opts = DEMO_CHANGES.map(
       (x) => `<label class="demo-opt"><input type="radio" name="demo" value="${esc(x.slot)}"${x.slot === s.demo ? " checked" : ""}> ${esc(x.summary)}</label>`,
     ).join("");
-    return `<fieldset class="demos"><legend>Eight seeded changes</legend>${opts}</fieldset><p class="demo-desc">${esc(d.description)}</p>`;
+    return `<fieldset class="demos"><legend>Eight seeded changes</legend>${opts}</fieldset><p class="demo-desc">${esc(d.description)}</p>${approvedHtml(s)}`;
   }
   const mode = s.mode;
   const e = s[mode];
@@ -75,6 +91,7 @@ function editorHtml(s: State): string {
     `<div class="field"><label for="item">Item</label><select id="item">${items}</select></div>` +
     flags +
     fields +
+    (mode === "pump" ? approvedHtml(s) : "") +
     `<button type="button" id="reset">Back to the record</button>`
   );
 }
@@ -86,11 +103,12 @@ function drawEditor(): void {
 
 function drawResult(): void {
   const a = run(state);
-  $("result").innerHTML = verdictBlock(a);
+  const hash = toHash(state);
+  $("steps").innerHTML = stepsNav(hash);
+  $("result").innerHTML = verdictBlock(a) + togetherNote(a, approvedFor(state)?.name);
   $("checks").innerHTML = checksBlock(a);
   $("footer").innerHTML = footer(a);
   $("change-json").textContent = JSON.stringify(changeOf(state), null, 2);
-  const hash = toHash(state);
   history.replaceState(null, "", hash);
   $<HTMLAnchorElement>("permalink").href = hash;
   const line = announcement(a);
@@ -133,6 +151,9 @@ document.addEventListener("change", (ev) => {
   } else if (t.getAttribute("name") === "demo") {
     state = { ...state, demo: t.value };
     drawEditor();
+    drawResult();
+  } else if (t.getAttribute("name") === "approved") {
+    state = { ...state, approved: t.value || null };
     drawResult();
   } else if (t.id === "item" && state.mode !== "demo") {
     setEdit(defaultsOf(state.mode, t.value));

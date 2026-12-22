@@ -111,6 +111,35 @@ export function verdictBlock(a: Assessment): string {
   );
 }
 
+/** The four steps of the short tour: each is a link to a state of this page, so it can be shared or gone back to. */
+export const STEPS: { hash: string; title: string; text: string }[] = [
+  { hash: "#demo=change-1", title: "A bigger pump part", text: "20 mm more, and the exchanger's limit is broken. Refused." },
+  { hash: "#demo=change-2", title: "Same part, next pump", text: "A stronger exchanger downstream. Allowed on to review." },
+  { hash: "#demo=change-8&approved=change-4", title: "Two safe changes", text: "Each one is allowed alone. Together they are refused." },
+  { hash: "#pump=P-101&impellerDiameter=245&speed=2950&shutoffHead=95&vendorCurve=0", title: "Now try to beat it", text: "Drag the impeller and watch the verdict move." },
+];
+
+export function stepsNav(current: string): string {
+  const pump = current.startsWith("#pump=");
+  return STEPS.map((s, i) => {
+    const on = s.hash === current || (pump && s.hash.startsWith("#pump="));
+    return `<li><a class="step${on ? " is-on" : ""}" href="${esc(s.hash)}"${on ? ' aria-current="step"' : ""}><strong>${i + 1}. ${esc(s.title)}</strong><span>${esc(s.text)}</span></a></li>`;
+  }).join("");
+}
+
+/** What the approved change did to this verdict, in one line; empty when none is in force. */
+export function togetherNote(a: Assessment, approved: string | undefined): string {
+  if (!approved) return "";
+  const text = a.together?.length
+    ? a.allowed
+      ? `Checked together with ${approved}, already approved: still allowed.`
+      : `Checked together with ${approved}, already approved. Set "Already approved" to "Nothing yet" to see this change alone.`
+    : a.allowed
+      ? `${approved[0]!.toUpperCase()}${approved.slice(1)} is approved, but it is not on this change's pressure path, so it does not count.`
+      : "This change is refused alone, so the approved one makes no difference.";
+  return `<p class="together-note">${esc(text)}</p>`;
+}
+
 /** Every check the engine ran, in report order, with the full working. */
 export function checksBlock(a: Assessment): string {
   return a.checks.map(checkCard).join("");

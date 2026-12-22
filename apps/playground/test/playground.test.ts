@@ -4,6 +4,7 @@ import {
   DEMO_CHANGES,
   PLANT,
   type State,
+  approvedFor,
   changeOf,
   fromHash,
   initialState,
@@ -13,7 +14,7 @@ import {
   setpointDefaults,
   toHash,
 } from "../src/model.ts";
-import { checksBlock, esc, statusKey, verdictBlock } from "../src/view.ts";
+import { STEPS, checksBlock, esc, statusKey, stepsNav, togetherNote, verdictBlock } from "../src/view.ts";
 
 const now = new Date("2026-12-10T00:00:00Z");
 
@@ -171,5 +172,51 @@ describe("the verdict block", () => {
 
   it("escapes what it shows", () => {
     expect(esc(`<img src=x onerror="a">&'`)).toBe("&lt;img src=x onerror=&quot;a&quot;&gt;&amp;&#39;");
+  });
+});
+
+describe("a change already approved (B7)", () => {
+  const pair = (demoSlot: string, approved: string | null): State => ({ ...demo(demoSlot), approved });
+
+  it("two changes allowed alone are refused together, in either order, at 10.24 against 10.00 barg", () => {
+    for (const [mine, other] of [["change-8", "change-4"], ["change-4", "change-8"]] as const) {
+      expect(run(pair(mine, null), now).allowed).toBe(true);
+      const both = run(pair(mine, other), now);
+      expect(both.status).toBe("BLOCK");
+      expect(both.allowed).toBe(false);
+      expect(both.headline).toContain("already approved: C2 10.24 barg ≥ E-101 design pressure 10.00 barg");
+      expect(both.checks.at(-1)!.checkId).toBe("B7");
+    }
+  });
+
+  it("an approved change off the pressure path is not counted, and the page says so", () => {
+    const s = pair("change-2", "change-4");
+    const a = run(s, now);
+    expect(a.status).toBe("NEEDS_MOC");
+    expect(a.together).toBeUndefined();
+    expect(togetherNote(a, approvedFor(s)?.name)).toContain("does not count");
+  });
+
+  it("a change is never its own approved change, and the setpoint and line modes offer none", () => {
+    expect(approvedFor(pair("change-4", "change-4"))).toBeUndefined();
+    expect(approvedFor({ ...initialState(), mode: "line", approved: "change-4" })).toBeUndefined();
+  });
+
+  it("travels in the link; an unknown one is ignored", () => {
+    const s = pair("change-8", "change-4");
+    expect(fromHash(toHash(s))).toEqual(s);
+    expect(fromHash("#demo=change-8&approved=change-1").approved).toBeNull();
+  });
+});
+
+describe("the four steps", () => {
+  it("each link opens the state it describes, with the verdict it promises", () => {
+    const verdicts = STEPS.map((x) => run(fromHash(x.hash), now));
+    expect(verdicts.map((a) => a.status)).toEqual(["BLOCK", "NEEDS_MOC", "BLOCK", "NEEDS_DATA"]);
+    expect(verdicts.map((a) => a.allowed)).toEqual([false, true, false, false]);
+    for (const x of STEPS) {
+      expect(toHash(fromHash(x.hash))).toBe(x.hash);
+      expect(stepsNav(x.hash).match(/aria-current/g)).toHaveLength(1);
+    }
   });
 });
