@@ -575,5 +575,5 @@ requests are not taken yet: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Team
 
-Aeshvarya Awasthi (Chemical Engineering) and Varunika Rai (Physics), IIT
-Jodhpur.
+Aeshvarya Awasthi (Chemical Engineering) and Varunika Rai (Engineering
+Physics), IIT Jodhpur.
