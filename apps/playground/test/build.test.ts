@@ -30,9 +30,11 @@ describe("the built page", () => {
     expect(html).not.toContain("//__JS__");
   });
 
-  it("makes no network calls and names no address", () => {
+  it("makes no network calls, and the only address it names is a link to this repository", () => {
     for (const api of ["fetch(", "XMLHttpRequest", "WebSocket", "EventSource", "sendBeacon", "import("]) expect(html).not.toContain(api);
-    expect(html).not.toMatch(/https?:\/\//);
+    const links = /<a href="https:\/\/github\.com\/varunikarai\/margin[^"]*">/g;
+    expect(html.match(links)).toHaveLength(2);
+    expect(html.replace(links, "")).not.toMatch(/https?:\/\//);
     expect(html).toContain("default-src 'none'");
   });
 
