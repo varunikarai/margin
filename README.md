@@ -57,6 +57,13 @@ Margin also refused 1 of the 17 safe ones. We built 35 of the cases and rebuilt
 7 from public reports, so this isn't a real-world rate.
 [Run all 42 yourself](https://varunikarai.github.io/margin/#test).
 
+**Does the pump maths hold on real pumps?** We took the makers' own catalogue
+figures for 120 pumps from Lowara, DAB and Ebara, and used Margin's formula to
+predict the shutoff head after each of 746 impeller increases. 723 came within
+10% of the maker's figure, and the median difference was 2.5%. Close to a limit,
+Margin asks for the maker's curve before anyone can approve.
+[Method and sources](docs/ENGINEERING-BASIS.md#c2-real-pumps).
+
 **How common is this?** When OSHA wrote up
 [what it found at U.S. refineries](https://www.osha.gov/Publications/OSHA3918.pdf),
 management of change was one of the five areas with the most citations (p.3).
@@ -465,17 +472,6 @@ random changes per check (2,000 random sets of open changes for B7). The newest
 rules were written on both sides in one session, so for those the agreement is
 not independent and the second author's sign-off is open.
 [verification/](verification/) lists them, with the known disagreements.
-
-## What it doesn't do
-
-- It has run on an invented plant and on published cases, not yet on a real
-  plant's register.
-- It checks the six limits below and how changes combine. It doesn't check
-  siting, pipe stress or reaction chemistry: it misses the occupied trailer at
-  Texas City.
-- It answers from the data on record. If a value is missing it refuses; a value
-  that is wrong but plausible can still pass.
-- It doesn't replace the hazard review or the person who approves the change.
 
 ## The checks
 

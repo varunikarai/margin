@@ -157,8 +157,9 @@ image that was not read, and the per-head-band split (secondary summaries say
 ±10%, ±8% or ±5% by rated head) has not been checked against API 610 itself,
 which was not read. So C2 takes the upper end, **±10% of H₀**, for every pump.
 This is a shop-test acceptance band for a vendor curve. It says nothing
-about how far an affinity-law estimate can be from the truth: for that no
-measured figure has been read (the trim-law papers below are unread).
+about how far an affinity-law estimate can be from the truth: for that see
+[Checked against real pumps](#c2-real-pumps) (the trim-law papers below are
+unread).
 
 **Error model.** The true shutoff head is H₀(1 + e), with e uniform on
 [−0.10, +0.10]: the source gives a bound, not a spread, so every value inside
@@ -185,8 +186,34 @@ limit only from 1/1.10 = 90.9% of it, above the 90% band edge. So a 10% band
 covers a ±10% head tolerance with 0.9 points to spare, and every estimate
 that passes has P(exceed) = 0 (tested). It covers a tolerance up to 1/0.9 − 1
 = 11.1%, and it does not hold for a suction below 0 barg (a vacuum), where
-ρgH₀ is larger than gauge p_max. The band does not cover the affinity law's
-own error, for which no number has been read.
+ρgH₀ is larger than gauge p_max. The band does not fully cover the affinity
+law's own error: [23 of 746 catalogue increases](#c2-real-pumps) differed by
+more than 10%.
+
+<a id="c2-real-pumps"></a>
+**Checked against real pumps (2026-12-23).** H₂ = H₁ × (D₂/D₁)² was compared
+with the zero-flow heads that pump makers print for one pump, at one speed, with
+different impeller diameters. The set is every such pump at about 2,900 rpm in
+four catalogues: 120 pumps (Lowara 51, DAB 54, Ebara 15) and 746 increases,
+each smaller diameter to each larger one.
+
+| | Impeller increases |
+|---|---|
+| Within 10% of the maker's figure | 723 of 746 |
+| Within 10%, for increases of up to 5% in diameter | 113 of 113 |
+| Median difference | 2.5% |
+
+Every maker's figure was also inside the 25% cross-check above, so none of them
+would have been questioned as a wrong curve. These are catalogue values, not
+shop tests, and tables only: nothing was read off a curve. For Ebara the
+diameters come from each size's own page. Sources, by PDF page: Lowara
+[e-NSC](https://siurbliai.lt/wp-content/uploads/2023/06/191002951_nsc-50hz_en.pdf)
+p.42 to 44 and
+[e-SH](https://www.lenntech.com/data-sheets/Lowara-eSH-50Hz-EN-L.pdf) p.29 and 30;
+DAB [KDN and NKP-G](https://uk.dabpumps.com/sites/default/files/catalogs/06_60171419_CENTRIFUGAL%20PUMPS_ENG.pdf)
+p.74, 75, 139 to 143, 183 and 184;
+Ebara [3 Series](https://www.anglianpumping.com/app/uploads/2023/03/3s-2pole.pdf) p.9.
+No verdict changes: C2 is as it was.
 
 **On the demo plant** (E-101 at 10.0 barg): the 260 mm swap (estimate,
 10.80 barg, BLOCK) shows 92.9%; the 240 mm replacement (the pump on record, 9.42 barg, PASS)
