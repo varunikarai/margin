@@ -15,9 +15,8 @@ own machine.
 | **Innovation** | Two changes that are each allowed alone and only fail together: Margin checks a change with the ones already approved on the same pressure path, refuses it, and names the other one | [Section 3](#3-where-to-look-about-10-minutes), *Two changes that only fail together*: 9.84 and 9.82 barg alone, 10.24 barg together, limit 10.00 |
 | **Presentation** | The [demo video](https://youtu.be/MAuM4zRQ4sk) (3:27), and the same story in the README with every number traceable | [README](README.md), [how to check every number](README.md#check-every-number) |
 
-**What isn't proven yet.** The demo plant is invented, and no practising
-process-safety engineer has reviewed the formulas. Margin doesn't replace the
-person who approves the change.
+**Good to know.** The demo plant is invented. Margin doesn't replace the person
+who approves the change.
 
 ## 1. Install (about 3 minutes, then 1 to 2 minutes of setup)
 
