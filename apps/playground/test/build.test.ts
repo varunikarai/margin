@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -30,11 +31,17 @@ describe("the built page", () => {
     expect(html).not.toContain("//__JS__");
   });
 
-  it("makes no network calls, and the only address it names is a link to this repository", () => {
+  it("makes no network calls, and links only to this repository and the public reports the cases cite", () => {
     for (const api of ["fetch(", "XMLHttpRequest", "WebSocket", "EventSource", "sendBeacon", "import("]) expect(html).not.toContain(api);
     const links = /<a href="https:\/\/github\.com\/varunikarai\/margin[^"]*">/g;
-    expect(html.match(links)).toHaveLength(2);
-    expect(html.replace(links, "")).not.toMatch(/https?:\/\//);
+    expect(html.match(links)).toHaveLength(4);
+    const read = (f: string) => JSON.parse(readFileSync(new URL(`../../../${f}`, import.meta.url), "utf8"));
+    const cited = new Set<string>([
+      ...read("benchmark/cases.json").cases.flatMap((c: { source?: { url: string } }) => (c.source ? [c.source.url] : [])),
+      ...Object.values(read("replay/real-cases.json").sources as Record<string, { url: string }>).map((s) => s.url),
+    ]);
+    const others = html.replace(links, "").match(/https?:\/\/[^\s"'`<>\\)]+/g) ?? [];
+    expect(others.filter((u) => !cited.has(u))).toEqual([]);
     expect(html).toContain("default-src 'none'");
   });
 

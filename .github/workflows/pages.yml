@@ -13,6 +13,8 @@ on:
       - "apps/forge/src/frontend/**"
       - "packages/engine/**"
       - "demo-plant/plant.json"
+      - "benchmark/**"
+      - "replay/**"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 

@@ -11,6 +11,9 @@
 import { CHECK_NAMES, gauge } from "../../forge/src/frontend/gauge.ts";
 import { SOURCE_LOOK, STATUS, STATUS_ORDER, approvalText, type Status } from "../../forge/src/frontend/look.ts";
 import type { Assessment } from "./model.ts";
+import { PLANT } from "./model.ts";
+import { plainWords } from "./plain.ts";
+import { type GateId, type Proof, type ProofRow, type Published, GATE_WORDS, GROUPS, caseTitle, matchesPublished } from "./proof.ts";
 
 type Check = Assessment["checks"][number];
 
@@ -48,6 +51,7 @@ function limitBars(a: Assessment): string {
       `<div class="gauge-track" role="img" aria-label="${esc(g.ariaLabel)}">` +
       `<div class="gauge-fill gz-${g.color}" style="width:${fill}%"></div>` +
       `<div class="gauge-tick" style="left:${tick}%"></div></div>` +
+      `<p class="gauge-limit" aria-hidden="true" style="--at:${tick}%"><span>Built for ${esc(l.limit.toFixed(2))}</span></p>` +
       `<p class="gauge-reading">${esc(g.reading)} · ${esc(g.margin)}</p></div>`
     );
   });
@@ -103,11 +107,13 @@ export function verdictBlock(a: Assessment): string {
   return (
     `<div class="verdict verdict-${a.status}">` +
     `<p class="verdict-status">${lozenge(a.status)}<span class="verdict-meaning">${esc(STATUS[a.status].meaning)}</span></p>` +
-    `<p class="headline">${esc(a.headline)}</p>` +
+    `<p class="plain">${esc(plainWords(a, PLANT)).replace(/[A-Z]+-\d+/g, (tag) => `<span class="tag">${tag}</span>`)}</p>` +
     `<p class="approve ${a.allowed ? "approve-yes" : "approve-no"}"><span class="approve-label">Jira's Approve transition:</span> ` +
     `<strong>${esc(approvalText(a.allowed))}</strong></p>` +
-    `${statusKey(a.status)}</div>` +
-    limitBars(a)
+    `${limitBars(a)}` +
+    `<p class="headline"><span class="headline-label">On the Jira work item:</span> ${esc(a.headline)}</p>` +
+    `${a.limits.length ? '<p class="muted unit-note">barg is bar above the air pressure around us, as a tyre gauge reads.</p>' : ""}` +
+    `${statusKey(a.status)}</div>`
   );
 }
 
@@ -125,6 +131,132 @@ export function stepsNav(current: string): string {
     const on = s.hash === current || (pump && s.hash.startsWith("#pump="));
     return `<li><a class="step${on ? " is-on" : ""}" href="${esc(s.hash)}"${on ? ' aria-current="step"' : ""}><strong>${i + 1}. ${esc(s.title)}</strong><span>${esc(s.text)}</span></a></li>`;
   }).join("");
+}
+
+// ---------------------------------------------------------------- the three views
+
+export type View = "change" | "test" | "accidents";
+export const VIEWS: { id: View; hash: string; title: string; text: string }[] = [
+  { id: "change", hash: "#demo=change-1", title: "Try a change", text: "Drag a pump part and watch the verdict move" },
+  { id: "test", hash: "#test", title: "Run our whole test", text: "42 changes, three ways to approve them" },
+  { id: "accidents", hash: "#accidents", title: "Real accidents", text: "Four published changes, and the one we miss" },
+];
+
+export const viewOf = (hash: string): View => (hash === "#test" ? "test" : hash === "#accidents" ? "accidents" : "change");
+
+export function viewsNav(current: View): string {
+  return VIEWS.map(
+    (v) =>
+      `<li><a class="view${v.id === current ? " is-on" : ""}" href="${v.hash}"${v.id === current ? ' aria-current="page"' : ""}>` +
+      `<strong>${esc(v.title)}</strong><span>${esc(v.text)}</span></a></li>`,
+  ).join("");
+}
+
+// ---------------------------------------------------------------- the 42-case test
+
+const GATE_IDS: readonly GateId[] = ["status-only", "checklist", "margin"];
+
+/** Why a gate answered as it did; Margin's checks by name, worst first, not by code. */
+const answerReason = (r: ProofRow, id: GateId): string => {
+  const a = r.answers[id];
+  const checks = Object.entries(a.checks ?? {}).sort((x, y) => STATUS_ORDER.indexOf(x[1]) - STATUS_ORDER.indexOf(y[1]));
+  if (checks.length === 0) return a.reason[0]!.toUpperCase() + a.reason.slice(1);
+  return checks.map(([c, s]) => `${CHECK_NAMES[c] ?? c}: ${STATUS[s].meaning}`).join("; ");
+};
+
+const answerWords = (r: ProofRow, id: GateId): string => {
+  const a = r.answers[id];
+  if (a.right) return a.allowed ? "Lets it through, correctly" : "Stops it, correctly";
+  return a.allowed ? "Lets it through, and should not" : "Stops it, and need not";
+};
+
+/** One gate: its headline count, and a mark for every case. */
+function gateRow(p: Proof, id: GateId, done: boolean): string {
+  const s = p.scores[id];
+  let n = 0;
+  const groups = GROUPS.map((g) => {
+    const marks = p.rows
+      .filter((r) => r.group === g.id)
+      .map((r) => {
+        const ok = r.answers[id].right;
+        const at = n++;
+        return (
+          `<button type="button" class="mark ${done ? (ok ? "is-right" : "is-wrong") : "is-blank"}" style="--at:${at}" data-case="${esc(r.c.id)}"${done ? "" : " disabled"}` +
+          ` aria-label="${esc(`${r.c.id}, ${caseTitle(r.c)}${done ? `: ${answerWords(r, id)}` : ""}`)}">${done && !ok ? "×" : ""}</button>`
+        );
+      })
+      .join("");
+    return `<div class="mark-group"><span class="mark-title">${esc(g.title)} (${p.sizes[g.id]})</span><div class="marks">${marks}</div></div>`;
+  }).join("");
+  const count = done
+    ? `<p class="gate-count"><strong>${s.wronglyApproved}</strong><span>of ${p.sizes.refuse} changes that must be refused get approved</span></p>`
+    : `<p class="gate-count is-waiting"><strong>?</strong><span>of ${p.sizes.refuse} changes that must be refused get approved</span></p>`;
+  return (
+    `<article class="gate gate-${id}" aria-labelledby="gate-${id}"><div class="gate-head"><h3 id="gate-${id}">${esc(GATE_WORDS[id].name)}</h3>` +
+    `<p>${esc(GATE_WORDS[id].text)}</p>${count}</div><div class="gate-marks">${groups}</div></article>`
+  );
+}
+
+/** What every gate did with one case, and what was expected of it. */
+export function caseDetail(r: ProofRow): string {
+  const rows = GATE_IDS.map((id) => {
+    const a = r.answers[id];
+    return `<tr><th scope="row">${esc(GATE_WORDS[id].name)}</th><td>${esc(answerWords(r, id))}</td><td>${a.verdict ? `${lozenge(a.verdict)} ` : ""}${esc(answerReason(r, id))}</td></tr>`;
+  }).join("");
+  return (
+    `<h3>${esc(r.c.id)}: ${esc(caseTitle(r.c))}</h3>` +
+    `<p><strong>Expected:</strong> ${lozenge(r.c.expected.verdict)} ${esc(r.c.expected.rationale)}</p>` +
+    `<table class="maths-table"><thead><tr><th scope="col">Way to approve</th><th scope="col">Result</th><th scope="col">Why</th></tr></thead><tbody>${rows}</tbody></table>`
+  );
+}
+
+/** The test view before (`ms` undefined) and after a run. */
+export function testBlock(p: Proof, ms?: number): string {
+  const done = ms !== undefined;
+  const wrong = p.rows.filter((r) => !r.answers.margin.right);
+  const m = p.scores.margin;
+  return (
+    `<div class="proof-head"><div><h2 id="test-h">Don't take our word for it</h2>` +
+    `<p>We wrote down the right answer for ${p.rows.length} plant changes before we wrote the test that checks them. ` +
+    `Press the button and your browser decides every one of them, three ways.</p></div>` +
+    `<button type="button" id="run-test" class="primary">${done ? "Run it again" : `Run all ${p.rows.length}`}</button></div>` +
+    `<div class="gates${done ? " is-done" : ""}">${GATE_IDS.map((id) => gateRow(p, id, done)).join("")}</div>` +
+    (done
+      ? `<p class="proof-note" role="status"><strong>Margin made the right decision on ${m.right} of ${p.rows.length}.</strong> ` +
+        `${p.rows.length * GATE_IDS.length} decisions, worked out on your device in ${ms < 1 ? "under 1" : Math.round(ms)} ms. ` +
+        `${matchesPublished(p) ? "Every count matches our published results." : "These counts differ from our published results."}</p>` +
+        `<section id="case-detail" class="case-detail" aria-live="polite"><p class="muted">Pick any square to see that change.</p></section>` +
+        `<section class="misses"><h3>Where Margin is wrong</h3>${wrong.map((r) => `<div class="miss">${caseDetail(r)}</div>`).join("")}</section>`
+      : "") +
+    `<p class="muted">This is not a rate from a real plant. We built 7 of the changes from public accident reports, with assumed values marked, and made up the other 35 to try each check and its edges. ` +
+    `<a href="https://github.com/varunikarai/margin/blob/main/benchmark/README.md">How the test was set up</a></p>`
+  );
+}
+
+// ---------------------------------------------------------------- published changes
+
+export function accidentsBlock(list: readonly Published[]): string {
+  const cards = list
+    .map(
+      (x) =>
+        `<article class="story story-${x.status}" aria-labelledby="${esc(x.id)}"><header><h3 id="${esc(x.id)}">${esc(x.place)}</h3><p class="story-years">Changed in ${esc(x.year)}<span>${esc(x.after)}</span></p></header>` +
+        `<p>${esc(x.change)}</p>` +
+        `<div class="story-verdict">${lozenge(x.status)}<strong>${x.status === "PASS" ? "Missed" : x.allowed ? "Sent to review" : "Approval refused"}</strong></div>` +
+        `<p>${esc(x.says)}</p>` +
+        `<details class="maths"><summary>Show the working</summary>${x.results
+          .map((r) => `<h4>${esc(checkTitle(r.checkId))} ${lozenge(r.status)}</h4><ol class="arithmetic">${r.arithmetic.map((l) => `<li>${esc(l)}</li>`).join("")}</ol>`)
+          .join("")}</details>` +
+        `<p class="muted">Source: <a href="${esc(x.report.url)}">${esc(x.report.title)}</a>, ${esc(x.pages)}</p></article>`,
+    )
+    .join("");
+  return (
+    `<div class="proof-head"><div><h2 id="accidents-h">Changes that really happened</h2>` +
+    `<p>We gave Margin four changes from public accident reports, using only the values those reports print. It stops one, sends two to review and misses one.</p></div></div>` +
+    `<div class="stories">${cards}</div>` +
+    `<p class="muted">This shows what Margin says about each change as the report describes it. It does not show that any accident would have gone differently. The report authors have no part in Margin. ` +
+    `Our test of 42 changes also uses these, with some missing values assumed and marked, so a verdict there can differ. ` +
+    `<a href="https://github.com/varunikarai/margin/blob/main/docs/REAL-CASE-REPLAY.md">Every input, with its page</a></p>`
+  );
 }
 
 /** What the approved change did to this verdict, in one line; empty when none is in force. */
