@@ -175,8 +175,11 @@ the key, any key it passed over and why ("MOC belongs to another project
 How long it takes, measured: on the development site, an uninstall and
 install (Jira and Confluence) with app 8.9.0 on 2026-12-06 queued the job in
 0.6 s and finished setup in 20.6 s, reusing the project, demo items, records
-and workflow already there. A first install on a site with none of them
-creates everything and has not been timed yet.
+and workflow already there. On a second test site, also with
+the project already there, app 4.1.0 took 28.5 s into Jira alone (2026-12-21) and
+16.5 s into Jira and Confluence from the installation link (2026-12-22). A first
+install on a site with none of them creates everything and has not been timed
+yet.
 
 ### The plant explorer
 
