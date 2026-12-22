@@ -21,8 +21,13 @@ person who approves the change.
 
 Use the [installation link](https://developer.atlassian.com/console/install/36fdee43-6895-4bb2-a518-7bd076fcc4b7?signature=AYABeMpuekTvG9wz9Rw3nOpoMIQAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBQpnastQwU%2FFGNOaTJWsNMQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDJEIfFptjUDDSFQEIAIBEIA7UGhgg7MmQaguaF7aSkdHs9tjWTz4%2B5aC2yYI73W%2FZmdpFrea1ChRWTi6QeyC%2FEkFH7zWTPXXsdQDj%2BMAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgEmKDvQJmgwPjeERzuxRbkZAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMctNLpjsC4%2FYk9bd6AgEQgDv%2Bo1Pxa5D6rcomRnwIwnfgpSsvVb%2BFw07IVNzUv3Gskx1uaFnkg2lJz96L5ujdZ1zQjwb3bP8Sc9pA2gAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEATFFEdp4JhZKGyEHSXjb0pQAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAytJwI1P7Jv8oen%2F0UCARCAO9K7p1vMRsgrgeLL1ll39NZZkNyR89%2Ba2wHHU0R%2FnSGkCgpuxixONz71vpy6nkfSnpvN7e%2BnrHrXhTI3AgAAAAAMAAAQAAAAAAAAAAAAAAAAAKw1ywtUUaL8zkDK2LxJcVn%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADKdjP4nDPGi8rm3QP%2FeKAZm6Gdnpb9M%2B2pwtO4HxQtkW2sZDXWsmcBxYvWTbOUAJP7AqxY39N59WXGnsueXz2bZ8rE%3D&product=jira&product=confluence)
 (steps in [apps/forge/INSTALL.md](apps/forge/INSTALL.md#1-install)).
-Install in Jira, then in Confluence on the same site. You need the Administer
-Jira permission.
+Choose **Get app**, pick your site, and leave **Jira and Confluence both
+ticked** so they install together. You need the Administer Jira permission.
+
+No **Plant Engineering** space in Confluence after two minutes? Setup ran before
+Confluence was ready. Open Jira settings → **Marketplace apps** → **Margin
+equipment register** → *Sample data* → **Re-create sample data**. It keeps the
+work items and adds the datasheets.
 
 Setup then creates, as the app:
 
