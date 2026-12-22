@@ -1,0 +1,71 @@
+name: playground
+
+# Publishes the playground (one static page, no server) to GitHub Pages.
+# Until Pages is turned on for the repository (Settings > Pages > Source:
+# GitHub Actions) the job builds and tests the page and skips the publish.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/playground/**"
+      - "apps/forge/backend/core/**"
+      - "apps/forge/src/frontend/**"
+      - "packages/engine/**"
+      - "demo-plant/plant.json"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: read
+    outputs:
+      enabled: ${{ steps.pages.outputs.enabled }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm test --workspace @margin/playground
+      - run: npm run build:playground
+      - name: Is Pages turned on for this repository?
+        id: pages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/$GITHUB_REPOSITORY/pages" --silent 2>/dev/null; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Pages is off, so nothing was published."
+          fi
+      - if: steps.pages.outputs.enabled == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/playground/dist
+
+  publish:
+    needs: build
+    if: needs.build.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
