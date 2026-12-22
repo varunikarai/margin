@@ -1,5 +1,7 @@
 # Trying Margin: a short path
 
+Short on time? [Watch the demo](https://youtu.be/MAuM4zRQ4sk) (3:27).
+
 About 15 minutes in Jira, plus 1 minute to re-run every number below on your
 own machine.
 
@@ -12,9 +14,9 @@ steps, nothing to install. Step 3 is the two changes that only fail together.
 |---|---|---|
 | **Technological Implementation** | Jira itself refuses *Approve*. Setup creates the workflow with Margin's check already on it, so there is nothing to wire up. One deterministic engine sits behind the gate, the panel, the Rovo agent and the five MCP tools; no language model decides a verdict | [Section 3](#3-where-to-look-about-10-minutes), *The refusal*. Then type your own impeller size in the panel: it isn't a fixed path. Code: [`packages/engine`](packages/engine). Tests: 424 engine, 1,098 Forge app and 401 Python, re-run in [section 5](#5-re-run-every-number-about-1-minute-after-npm-ci) |
 | **Design** | One verdict, one reason and one next step, then the pressure path, the gauge and every step of the arithmetic below it. The same verdict wording in the panel, the refusal, the explorer and the Confluence page | [Section 3](#3-where-to-look-about-10-minutes), *The maths* and *The plant explorer*. Pictures: [README, "What it looks like"](README.md#what-it-looks-like) |
-| **Potential Impact** | For the engineers who approve plant changes in Jira. Four changes from published accident reports, run through the checks with page numbers, one miss included. On 42 cases fixed before Margin was run on them, 17 of them unsafe, a checklist let 14 through and Margin let 1 through; Margin also refused 1 of 17 safe changes. We built 35 of the cases and rebuilt 7 from public reports, so this is not a real-world rate | [docs/REAL-CASE-REPLAY.md](docs/REAL-CASE-REPLAY.md), [benchmark/RESULTS.md](benchmark/RESULTS.md) |
+| **Potential Impact** | For the engineers who approve plant changes in Jira. Four changes from published accident reports, run through the checks with the page or paragraph for every input, one miss included. On 42 cases fixed before Margin was run on them, 17 of them unsafe, a checklist let 14 through and Margin let 1 through; Margin also refused 1 of 17 safe changes. We built 35 of the cases and rebuilt 7 from public reports, so this is not a real-world rate | [docs/REAL-CASE-REPLAY.md](docs/REAL-CASE-REPLAY.md), [benchmark/RESULTS.md](benchmark/RESULTS.md) |
 | **Innovation** | Two changes that are each allowed alone and only fail together: Margin checks a change with the ones already approved on the same pressure path, refuses it, and names the other one | [Section 3](#3-where-to-look-about-10-minutes), *Two changes that only fail together*: 9.84 and 9.82 barg alone, 10.24 barg together, limit 10.00 |
-| **Presentation** | The demo video, and the same story in the README with every number traceable | [README](README.md), [how to check every number](README.md#check-every-number) |
+| **Presentation** | The [demo video](https://youtu.be/MAuM4zRQ4sk) (3:27), and the same story in the README with every number traceable | [README](README.md), [how to check every number](README.md#check-every-number) |
 
 **What isn't proven yet.** The demo plant is invented, and no practising
 process-safety engineer has reviewed the formulas. Margin doesn't replace the
@@ -22,10 +24,15 @@ person who approves the change.
 
 ## 1. Install (about 3 minutes, then 1 to 2 minutes of setup)
 
-Use the installation link given with the Codegeist submission (steps in
-[apps/forge/INSTALL.md](apps/forge/INSTALL.md#1-install)).
-Install in Jira, then in Confluence on the same site. You need the Administer
-Jira permission.
+Use the [installation link](https://developer.atlassian.com/console/install/36fdee43-6895-4bb2-a518-7bd076fcc4b7?signature=AYABeMpuekTvG9wz9Rw3nOpoMIQAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBQpnastQwU%2FFGNOaTJWsNMQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDJEIfFptjUDDSFQEIAIBEIA7UGhgg7MmQaguaF7aSkdHs9tjWTz4%2B5aC2yYI73W%2FZmdpFrea1ChRWTi6QeyC%2FEkFH7zWTPXXsdQDj%2BMAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgEmKDvQJmgwPjeERzuxRbkZAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMctNLpjsC4%2FYk9bd6AgEQgDv%2Bo1Pxa5D6rcomRnwIwnfgpSsvVb%2BFw07IVNzUv3Gskx1uaFnkg2lJz96L5ujdZ1zQjwb3bP8Sc9pA2gAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEATFFEdp4JhZKGyEHSXjb0pQAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAytJwI1P7Jv8oen%2F0UCARCAO9K7p1vMRsgrgeLL1ll39NZZkNyR89%2Ba2wHHU0R%2FnSGkCgpuxixONz71vpy6nkfSnpvN7e%2BnrHrXhTI3AgAAAAAMAAAQAAAAAAAAAAAAAAAAAKw1ywtUUaL8zkDK2LxJcVn%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADKdjP4nDPGi8rm3QP%2FeKAZm6Gdnpb9M%2B2pwtO4HxQtkW2sZDXWsmcBxYvWTbOUAJP7AqxY39N59WXGnsueXz2bZ8rE%3D&product=jira&product=confluence)
+(steps in [apps/forge/INSTALL.md](apps/forge/INSTALL.md#1-install)).
+Choose **Get app**, pick your site, and leave **Jira and Confluence both
+ticked** so they install together. You need the Administer Jira permission.
+
+No **Plant Engineering** space in Confluence after two minutes? Setup ran before
+Confluence was ready. Open Jira settings → **Marketplace apps** → **Margin
+equipment register** → *Sample data* → **Re-create sample data**. It keeps the
+work items and adds the datasheets.
 
 Setup then creates, as the app:
 
