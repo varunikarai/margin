@@ -448,7 +448,7 @@ engine decides on a realistic mix, not a real-world rate. Every change and
 its verdict: [docs/MEASURED.md](docs/MEASURED.md).
 
 **Tests.** 424 engine, 1,098 Forge app and 401 Python verifier tests, plus the
-playground's 42 and the benchmark's 11. Every check has a second implementation
+playground's 47 and the benchmark's 11. Every check has a second implementation
 in Python, written from the engineering basis; both run the shared vectors in
 [`test-vectors/`](test-vectors/), and a differential test feeds both 3,000
 random changes per check (2,000 random sets of open changes for B7). The newest
@@ -566,7 +566,7 @@ After `npm ci` at the root:
 | Benchmark: false approvals 16 / 14 / 1 of 17; Margin 1 false refusal of 17 safe (CON-10) | measured on 42 pre-registered cases, 35 constructed and 7 rebuilt from public reports with assumed values marked; not a real-world rate | `npm run benchmark -- --check` (fails if [benchmark/RESULTS.md](benchmark/RESULTS.md) or the sentence under "Measured" drifts) |
 | Red team: 120 attacks across 8 categories, 0 got past | measured on an in-memory site against the real validators and tools | `npm run redteam` (fails if the line in [docs/MEASURED.md](docs/MEASURED.md#red-team) drifts) |
 | Mutation testing: 1,387 of 1,458 planted bugs caught in the engine, 476 of 510 in the approval gate | measured on main `e51cbd3`, 2026-12-21 | `npm run mutation` and `npm run mutation -- --gate` (about 20 and 10 minutes on 10 cores; `MUTATION_WORKERS=3` runs fewer at once); what is left is listed in [docs/MEASURED.md](docs/MEASURED.md#mutation-testing) |
-| Test counts | measured on 2026-12-21; playground on 2026-12-22 | `npm test` prints the engine, Forge app, playground and benchmark counts; `pytest -q verification` the Python count. CI runs all of them on every PR |
+| Test counts | measured on 2026-12-21; playground on 2026-12-23 | `npm test` prints the engine, Forge app, playground and benchmark counts; `pytest -q verification` the Python count. CI runs all of them on every PR |
 | 3,000 and 2,000 random cases per differential test | a parameter in the tests | `N_CASES` in `verification/test_*_differential.py` |
 | Newest 200 work items (plant explorer, daily clock) | a limit in the code | `MAX_ITEMS` in `apps/forge/backend/project.ts` |
 | App 4.1.0 in production, 9.22.0 on the development site | as deployed, 2026-12-21, built from main `e51cbd3` | not reproducible from a clone: `forge deploy` prints it for the deployer |
