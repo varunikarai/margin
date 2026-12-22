@@ -23,8 +23,20 @@
   <a href="#check-every-number">Re-run every number</a>
 </p>
 
-On an invented demo plant, Ravi logs a bigger impeller on pump P-101 as
-like-for-like. Margin does the arithmetic: at shutoff (outlet blocked, no flow)
+**In 2001 a plant in Geismar, Louisiana, fitted valves that could trap liquid
+in a heat exchanger. The change review was done only after the plant was
+operating. In 2013 that exchanger was closed off and heated until it
+failed. Two people were killed.**
+([US Chemical Safety Board case study](https://www.csb.gov/assets/1/6/Williams_Case_Study_2016-10-19.pdf);
+the CSB has not reviewed or endorsed Margin.)
+
+A change form records who approved a change. It doesn't work out what the
+change does to the pressure. Margin is for the process, mechanical and safety
+engineers who approve plant changes in Jira: it does that calculation before
+anyone can press *Approve*, and shows every step.
+
+**What that looks like.** On an invented demo plant, Ravi logs a bigger
+impeller (the spinning part inside a pump) on pump P-101 as like-for-like. Margin does the arithmetic: at shutoff (outlet blocked, no flow)
 the pump can now reach **10.80 barg** (bar above atmospheric), above the
 **10.00 barg** design pressure of exchanger E-101, a case its relief study
 never covered. **Jira refuses the change.** The same swap on P-102, whose
@@ -192,6 +204,8 @@ package, the agents, removing the sample) is in [JUDGES.md](JUDGES.md).
 in the browser, with no server and no network calls:
 `npm ci && npm run playground`, then http://localhost:5180. Drag P-101's
 impeller: 240 mm is PASS, 240.5 to 248.5 mm NEEDS_DATA, 249 mm and up BLOCK.
+Its third step puts two changes in force that are each allowed alone: together,
+refused.
 
 ## What it looks like
 
@@ -406,7 +420,7 @@ engine decides on a realistic mix, not a real-world rate. Every change and
 its verdict: [docs/MEASURED.md](docs/MEASURED.md).
 
 **Tests.** 424 engine, 1,098 Forge app and 401 Python verifier tests, plus the
-playground's 25 and the benchmark's 11. Every check has a second implementation
+playground's 30 and the benchmark's 11. Every check has a second implementation
 in Python, written from the engineering basis; both run the shared vectors in
 [`test-vectors/`](test-vectors/), and a differential test feeds both 3,000
 random changes per check (2,000 random sets of open changes for B7). The newest
