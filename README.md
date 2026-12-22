@@ -57,6 +57,16 @@ Margin also refused 1 of the 17 safe ones. We built 35 of the cases and rebuilt
 7 from public reports, so this isn't a real-world rate.
 [Run all 42 yourself](https://varunikarai.github.io/margin/#test).
 
+**How common is this?** When OSHA wrote up
+[what it found at U.S. refineries](https://www.osha.gov/Publications/OSHA3918.pdf),
+management of change was one of the five areas with the most citations (p.3).
+Four of Margin's checks look for failures on that list: alarm set points changed
+with no review (C3, p.25), construction materials changed with no review (C1,
+p.25), temporary changes with no time limit or kept past it (C4, p.27), and no
+design basis on file for the relief system (C5, p.8, for a pump's closed outlet
+only). OSHA has not reviewed or endorsed Margin.
+[Where each check covers the list, and where only partly](docs/ENGINEERING-BASIS.md).
+
 Margin is a Forge app for chemical plants that run Management of Change (MOC)
 in Jira. A deterministic engine (checks C1 to C6, plus B7 for changes that
 only fail together) answers **PASS**, **NEEDS_MOC**, **NEEDS_DATA** or
