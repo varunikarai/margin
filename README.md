@@ -216,6 +216,8 @@ refused through, a completed form 14, Margin 1. It lists both cases Margin gets
 wrong. [Real accidents](https://varunikarai.github.io/margin/#accidents) runs four changes from published
 accident reports, including the one Margin misses.
 
+[<img src="docs/img/playground-test-light.png" width="760" alt="The live test after a run: an approver's name lets 16 of the 17 changes that must be refused through, a completed form 14, Margin 1. Margin made the right decision on 40 of 42.">](https://varunikarai.github.io/margin/#test)
+
 ## What it looks like
 
 **The plant explorer.** One Jira page: every change in the project (the newest
@@ -283,7 +285,8 @@ and `marginOverdue`.
 [two changes refused together](docs/img/playground-together-light.png),
 [NEEDS_DATA](docs/img/playground-pump-needs-data-light.png),
 [BLOCK, dark](docs/img/playground-pump-block-dark.png),
-[L-101 closed in](docs/img/playground-line-block-light.png).
+[L-101 closed in](docs/img/playground-line-block-light.png),
+[four published changes](docs/img/playground-accidents-light.png).
 </details>
 
 ## The MOC workflow
