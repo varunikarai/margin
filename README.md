@@ -18,6 +18,7 @@
   <b>Judging?</b>
   <a href="https://youtu.be/MAuM4zRQ4sk"><b>Watch the demo</b></a> (3:27) ·
   <a href="https://varunikarai.github.io/margin/"><b>Try it in your browser</b></a> (1 minute, nothing to install) ·
+  <a href="https://varunikarai.github.io/margin/#test"><b>Run our whole test yourself</b></a> (one click) ·
   <a href="JUDGES.md">JUDGES.md</a> ·
   <a href="#try-it-in-3-minutes">Try it in 3 minutes</a> ·
   <a href="https://developer.atlassian.com/console/install/36fdee43-6895-4bb2-a518-7bd076fcc4b7?signature=AYABeMpuekTvG9wz9Rw3nOpoMIQAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucBQpnastQwU%2FFGNOaTJWsNMQAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDJEIfFptjUDDSFQEIAIBEIA7UGhgg7MmQaguaF7aSkdHs9tjWTz4%2B5aC2yYI73W%2FZmdpFrea1ChRWTi6QeyC%2FEkFH7zWTPXXsdQDj%2BMAB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgEmKDvQJmgwPjeERzuxRbkZAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMctNLpjsC4%2FYk9bd6AgEQgDv%2Bo1Pxa5D6rcomRnwIwnfgpSsvVb%2BFw07IVNzUv3Gskx1uaFnkg2lJz96L5ujdZ1zQjwb3bP8Sc9pA2gAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEATFFEdp4JhZKGyEHSXjb0pQAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAytJwI1P7Jv8oen%2F0UCARCAO9K7p1vMRsgrgeLL1ll39NZZkNyR89%2Ba2wHHU0R%2FnSGkCgpuxixONz71vpy6nkfSnpvN7e%2BnrHrXhTI3AgAAAAAMAAAQAAAAAAAAAAAAAAAAAKw1ywtUUaL8zkDK2LxJcVn%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADKdjP4nDPGi8rm3QP%2FeKAZm6Gdnpb9M%2B2pwtO4HxQtkW2sZDXWsmcBxYvWTbOUAJP7AqxY39N59WXGnsueXz2bZ8rE%3D&amp;product=jira&amp;product=confluence"><b>Install in Jira</b></a> (<a href="apps/forge/INSTALL.md">steps</a>) ·
@@ -208,6 +209,12 @@ clone: `npm ci && npm run playground`, then http://localhost:5180. Drag P-101's
 impeller: 240 mm is PASS, 240.5 to 248.5 mm NEEDS_DATA, 249 mm and up BLOCK.
 Its third step puts two changes in force that are each allowed alone: together,
 refused.
+
+**Don't take our word for it.** [Run our whole test](https://varunikarai.github.io/margin/#test) decides all 42
+benchmark cases on your device: an approver's name lets 16 of the 17 changes that must be
+refused through, a completed form 14, Margin 1. It lists both cases Margin gets
+wrong. [Real accidents](https://varunikarai.github.io/margin/#accidents) runs four changes from published
+accident reports, including the one Margin misses.
 
 ## What it looks like
 
@@ -423,7 +430,7 @@ engine decides on a realistic mix, not a real-world rate. Every change and
 its verdict: [docs/MEASURED.md](docs/MEASURED.md).
 
 **Tests.** 424 engine, 1,098 Forge app and 401 Python verifier tests, plus the
-playground's 30 and the benchmark's 11. Every check has a second implementation
+playground's 42 and the benchmark's 11. Every check has a second implementation
 in Python, written from the engineering basis; both run the shared vectors in
 [`test-vectors/`](test-vectors/), and a differential test feeds both 3,000
 random changes per check (2,000 random sets of open changes for B7). The newest
@@ -530,7 +537,7 @@ After `npm ci` at the root:
 | Benchmark: false approvals 16 / 14 / 1 of 17; Margin 1 false refusal of 17 safe (CON-10) | measured on 42 pre-registered cases, 35 constructed and 7 rebuilt from public reports with assumed values marked; not a real-world rate | `npm run benchmark -- --check` (fails if [benchmark/RESULTS.md](benchmark/RESULTS.md) or the sentence under "Measured" drifts) |
 | Red team: 120 attacks across 8 categories, 0 got past | measured on an in-memory site against the real validators and tools | `npm run redteam` (fails if the line in [docs/MEASURED.md](docs/MEASURED.md#red-team) drifts) |
 | Mutation testing: 1,387 of 1,458 planted bugs caught in the engine, 476 of 510 in the approval gate | measured on main `e51cbd3`, 2026-12-21 | `npm run mutation` and `npm run mutation -- --gate` (about 20 and 10 minutes on 10 cores; `MUTATION_WORKERS=3` runs fewer at once); what is left is listed in [docs/MEASURED.md](docs/MEASURED.md#mutation-testing) |
-| Test counts | measured on 2026-12-21 | `npm test` prints the engine, Forge app, playground and benchmark counts; `pytest -q verification` the Python count. CI runs all of them on every PR |
+| Test counts | measured on 2026-12-21; playground on 2026-12-22 | `npm test` prints the engine, Forge app, playground and benchmark counts; `pytest -q verification` the Python count. CI runs all of them on every PR |
 | 3,000 and 2,000 random cases per differential test | a parameter in the tests | `N_CASES` in `verification/test_*_differential.py` |
 | Newest 200 work items (plant explorer, daily clock) | a limit in the code | `MAX_ITEMS` in `apps/forge/backend/project.ts` |
 | App 4.1.0 in production, 9.22.0 on the development site | as deployed, 2026-12-21, built from main `e51cbd3` | not reproducible from a clone: `forge deploy` prints it for the deployer |

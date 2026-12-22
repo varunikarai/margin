@@ -24,12 +24,29 @@ import {
   VENDOR_CURVE,
   BLOCKABLE,
 } from "./model.ts";
-import { announcement, checksBlock, esc, footer, stepsNav, togetherNote, verdictBlock } from "./view.ts";
+import { type Proof, runProof, runPublished } from "./proof.ts";
+import {
+  type View,
+  accidentsBlock,
+  announcement,
+  caseDetail,
+  checksBlock,
+  esc,
+  footer,
+  stepsNav,
+  testBlock,
+  togetherNote,
+  verdictBlock,
+  viewOf,
+  viewsNav,
+} from "./view.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 let state: State = fromHash(location.hash, initialState());
 let lastAnnounced = "";
+let view: View = viewOf(location.hash);
+let proof: Proof = runProof();
 
 const FLAG_LABELS: Record<string, string> = {
   [VENDOR_CURVE]: "Vendor curve attached for the new impeller (otherwise C2 estimates the head)",
@@ -109,13 +126,28 @@ function drawResult(): void {
   $("checks").innerHTML = checksBlock(a);
   $("footer").innerHTML = footer(a);
   $("change-json").textContent = JSON.stringify(changeOf(state), null, 2);
-  history.replaceState(null, "", hash);
+  if (view === "change") history.replaceState(null, "", hash);
   $<HTMLAnchorElement>("permalink").href = hash;
   const line = announcement(a);
   if (line !== lastAnnounced) {
     $("announce").textContent = line;
     lastAnnounced = line;
   }
+}
+
+/** Show one of the three views. The change view keeps its state while another is open. */
+function drawView(): void {
+  $("views").innerHTML = viewsNav(view);
+  for (const v of ["change", "test", "accidents"] as const) $(`view-${v}`).hidden = v !== view;
+  if (view === "accidents" && !$("view-accidents").innerHTML) $("view-accidents").innerHTML = accidentsBlock(runPublished());
+  if (view === "test" && !$("view-test").innerHTML) $("view-test").innerHTML = testBlock(proof);
+}
+
+function runTest(): void {
+  const t0 = performance.now();
+  proof = runProof();
+  $("view-test").innerHTML = testBlock(proof, performance.now() - t0);
+  $("run-test").focus({ preventScroll: true });
 }
 
 function currentEdit(): Edit | undefined {
@@ -172,7 +204,18 @@ document.addEventListener("change", (ev) => {
 
 document.addEventListener("click", (ev) => {
   const t = ev.target as HTMLElement;
-  if (t.id === "reset" && state.mode !== "demo") {
+  if (t.id === "skip") {
+    const target = view === "change" ? $("verdict") : $(`view-${view}`);
+    target.tabIndex = -1;
+    target.focus();
+  } else if (t.id === "run-test") {
+    runTest();
+  } else if (t.dataset["case"]) {
+    const row = proof.rows.find((r) => r.c.id === t.dataset["case"]);
+    if (!row) return;
+    $("case-detail").innerHTML = caseDetail(row);
+    for (const b of document.querySelectorAll<HTMLElement>("[data-case]")) b.classList.toggle("is-picked", b.dataset["case"] === row.c.id);
+  } else if (t.id === "reset" && state.mode !== "demo") {
     setEdit(defaultsOf(state.mode, state[state.mode].tag));
     drawEditor();
     drawResult();
@@ -180,7 +223,13 @@ document.addEventListener("click", (ev) => {
 });
 
 window.addEventListener("hashchange", () => {
-  if (location.hash === toHash(state)) return;
+  const next = viewOf(location.hash);
+  if (next !== view) {
+    view = next;
+    drawView();
+    window.scrollTo(0, 0);
+  }
+  if (view !== "change" || location.hash === toHash(state)) return;
   state = fromHash(location.hash, state);
   drawEditor();
   drawResult();
@@ -206,3 +255,4 @@ $<HTMLSelectElement>("theme").value = saved;
 applyTheme(saved);
 drawEditor();
 drawResult();
+drawView();
