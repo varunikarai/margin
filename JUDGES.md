@@ -3,6 +3,9 @@
 About 15 minutes in Jira, plus 1 minute to re-run every number below on your
 own machine.
 
+**Only have a minute?** [Try it in your browser](https://varunikarai.github.io/margin/): the same engine, four
+steps, nothing to install. Step 3 is the two changes that only fail together.
+
 ## The five criteria, and where to check each
 
 | Criterion | What to look at | Check it |

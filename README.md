@@ -16,6 +16,7 @@
 
 <p align="center">
   <b>Judging?</b>
+  <a href="https://varunikarai.github.io/margin/"><b>Try it in your browser</b></a> (1 minute, nothing to install) ·
   <a href="JUDGES.md">JUDGES.md</a> ·
   <a href="#try-it-in-3-minutes">Try it in 3 minutes</a> ·
   <a href="apps/forge/INSTALL.md">Install</a> ·
@@ -200,9 +201,9 @@ project, its MOC workflow and eight sample changes):
 The full path (all eight sample verdicts, the history and replay, the MOC
 package, the agents, removing the sample) is in [JUDGES.md](JUDGES.md).
 
-**No Jira site?** The playground runs the same engine in one static page,
-in the browser, with no server and no network calls:
-`npm ci && npm run playground`, then http://localhost:5180. Drag P-101's
+**No Jira site?** [The playground](https://varunikarai.github.io/margin/) runs the same engine in one static
+page, in your browser, with no server and no network calls. To run it from a
+clone: `npm ci && npm run playground`, then http://localhost:5180. Drag P-101's
 impeller: 240 mm is PASS, 240.5 to 248.5 mm NEEDS_DATA, 249 mm and up BLOCK.
 Its third step puts two changes in force that are each allowed alone: together,
 refused.
@@ -270,7 +271,8 @@ and `marginOverdue`.
 
 <img src="docs/img/agents/8-jql-verdict-block.jpg" width="640" alt="Jira search with JQL project = MOC AND issue.property[margin].verdict = BLOCK, listing the three blocked changes: L-101 isolation valves, E-101 temporary hose bypass, P-101 impeller 260 mm">
 
-**The playground**, no install:
+**[The playground](https://varunikarai.github.io/margin/)**, no install:
+[two changes refused together](docs/img/playground-together-light.png),
 [NEEDS_DATA](docs/img/playground-pump-needs-data-light.png),
 [BLOCK, dark](docs/img/playground-pump-block-dark.png),
 [L-101 closed in](docs/img/playground-line-block-light.png).
