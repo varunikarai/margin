@@ -5,13 +5,15 @@
  * The verdict comes from `checkRaw`, the function the Jira panel, the Approve
  * validator and replay call: the change JSON is parsed by the app's own
  * parseChange, run through the engine's evaluate(), and worded by the app's
- * assess() and mathsOf(). Nothing here decides anything.
+ * assess() and mathsOf(). With a change already approved, the joint check is
+ * the app's own withApproved(), as on Approve. Nothing here decides anything.
  */
 
 import { type Equipment, type Measured, units } from "@margin/engine";
 import plantFile from "../../../demo-plant/plant.json" with { type: "json" };
 import { DEMO_CHANGES } from "../../forge/backend/core/demo.ts";
 import { checkRaw } from "../../forge/backend/core/run.ts";
+import { withApproved } from "../../forge/backend/core/together.ts";
 import type { Assessment } from "../../forge/backend/core/verdict.ts";
 
 export type { Assessment };
@@ -50,6 +52,8 @@ export interface State {
   pump: Edit;
   setpoint: Edit;
   line: Edit;
+  /** The slot of a seeded change that is already approved and in force, or null: the joint check (B7) counts it. */
+  approved: string | null;
 }
 
 const item = (tag: string): Equipment | undefined => PLANT.find((e) => e.tag === tag);
@@ -193,6 +197,7 @@ export function initialState(): State {
     pump: { ...pumpDefaults("P-101"), values: { ...pumpDefaults("P-101").values, impellerDiameter: 260 } },
     setpoint: { ...setpointDefaults("V-201"), values: { ...setpointDefaults("V-201").values, tripHighHigh: 13.6 } },
     line: lineDefaults("L-101"),
+    approved: null,
   };
 }
 
@@ -227,21 +232,42 @@ export function itemsOf(mode: Exclude<Mode, "demo">): string[] {
 
 export const changeId = (s: State) => (s.mode === "demo" ? demoFor(s.demo).slot : "This change");
 
-/** Run the app's own check path on the state. Bad input is a NEEDS_DATA answer, as in Jira. */
+/** The seeded changes that can be put in force first: the two on P-101 that Approve lets through and that change a pressure. */
+export const APPROVABLE: { slot: string; name: string }[] = [
+  { slot: "change-4", name: "the 260 mm impeller on its vendor curve" },
+  { slot: "change-8", name: "the suction rise to 1.9 barg" },
+];
+
+/** The approved change that applies to the state: none in the setpoint and line modes, and never the change itself. */
+export function approvedFor(s: State): { slot: string; name: string } | undefined {
+  if (s.mode !== "demo" && s.mode !== "pump") return undefined;
+  if (s.mode === "demo" && s.demo === s.approved) return undefined;
+  return APPROVABLE.find((a) => a.slot === s.approved);
+}
+
+/**
+ * Run the app's own check path on the state. Bad input is a NEEDS_DATA answer,
+ * as in Jira. An approved change is counted as Approve counts it.
+ */
 export function run(s: State, now: Date = new Date()): Assessment {
-  return checkRaw(changeId(s), changeOf(s), PLANT, now);
+  const alone = checkRaw(changeId(s), changeOf(s), PLANT, now);
+  const approved = approvedFor(s);
+  if (!approved) return alone;
+  return withApproved(alone, changeOf(s), [{ id: approved.name, change: demoFor(approved.slot).change }], PLANT).assessment;
 }
 
 // ---------------------------------------------------------------- URL
 
 /** The state as a URL fragment, so a verdict can be linked to: "#pump=P-101&impellerDiameter=260". */
 export function toHash(s: State): string {
-  if (s.mode === "demo") return `#demo=${encodeURIComponent(s.demo)}`;
+  const first = approvedFor(s);
+  if (s.mode === "demo") return `#demo=${encodeURIComponent(s.demo)}${first ? `&approved=${first.slot}` : ""}`;
   const e = s[s.mode];
   const p = new URLSearchParams();
   p.set(s.mode, e.tag);
   for (const [k, v] of Object.entries(e.values)) if (v !== null) p.set(k, String(v));
   for (const [k, v] of Object.entries(e.flags)) p.set(k, v ? "1" : "0");
+  if (first) p.set("approved", first.slot);
   return `#${p.toString()}`;
 }
 
@@ -249,7 +275,8 @@ export function toHash(s: State): string {
 export function fromHash(hash: string, base: State = initialState()): State {
   const p = new URLSearchParams(hash.replace(/^#/, ""));
   const demo = p.get("demo");
-  if (demo !== null) return DEMO_CHANGES.some((d) => d.slot === demo) ? { ...base, mode: "demo", demo } : base;
+  const approved = APPROVABLE.find((a) => a.slot === p.get("approved"))?.slot ?? null;
+  if (demo !== null) return DEMO_CHANGES.some((d) => d.slot === demo) ? { ...base, mode: "demo", demo, approved } : base;
   for (const mode of ["pump", "setpoint", "line"] as const) {
     const tag = p.get(mode);
     if (tag === null || !itemsOf(mode).includes(tag)) continue;
@@ -264,7 +291,7 @@ export function fromHash(hash: string, base: State = initialState()): State {
       const raw = p.get(k);
       if (raw === "1" || raw === "0") e.flags[k] = raw === "1";
     }
-    return { ...base, mode, [mode]: e };
+    return { ...base, mode, approved, [mode]: e };
   }
   return base;
 }
