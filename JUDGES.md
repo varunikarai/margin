@@ -1,6 +1,6 @@
 # Trying Margin: a short path
 
-Short on time? [Watch the demo](https://youtu.be/zGCT-eo2zZ4) (3:27).
+Short on time? [Watch the demo](https://youtu.be/MAuM4zRQ4sk) (3:27).
 
 About 15 minutes in Jira, plus 1 minute to re-run every number below on your
 own machine.
@@ -13,7 +13,7 @@ own machine.
 | **Design** | One verdict, one reason and one next step, then the pressure path, the gauge and every step of the arithmetic below it. The same verdict wording in the panel, the refusal, the explorer and the Confluence page | [Section 3](#3-where-to-look-about-10-minutes), *The maths* and *The plant explorer*. Pictures: [README, "What it looks like"](README.md#what-it-looks-like) |
 | **Potential Impact** | For the engineers who approve plant changes in Jira. Four changes from published accident reports, run through the checks with the page or paragraph for every input, one miss included. On 42 cases fixed before Margin was run on them, 17 of them unsafe, a checklist let 14 through and Margin let 1 through; Margin also refused 1 of 17 safe changes. We built 35 of the cases and rebuilt 7 from public reports, so this is not a real-world rate | [docs/REAL-CASE-REPLAY.md](docs/REAL-CASE-REPLAY.md), [benchmark/RESULTS.md](benchmark/RESULTS.md) |
 | **Innovation** | Two changes that are each allowed alone and only fail together: Margin checks a change with the ones already approved on the same pressure path, refuses it, and names the other one | [Section 3](#3-where-to-look-about-10-minutes), *Two changes that only fail together*: 9.84 and 9.82 barg alone, 10.24 barg together, limit 10.00 |
-| **Presentation** | The [demo video](https://youtu.be/zGCT-eo2zZ4) (3:27), and the same story in the README with every number traceable | [README](README.md), [how to check every number](README.md#check-every-number) |
+| **Presentation** | The [demo video](https://youtu.be/MAuM4zRQ4sk) (3:27), and the same story in the README with every number traceable | [README](README.md), [how to check every number](README.md#check-every-number) |
 
 **What isn't proven yet.** The demo plant is invented, and no practising
 process-safety engineer has reviewed the formulas. Margin doesn't replace the
