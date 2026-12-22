@@ -14,7 +14,7 @@ import plantFile from "../../../demo-plant/plant.json" with { type: "json" };
 import { DEMO_CHANGES } from "../../forge/backend/core/demo.ts";
 import { checkRaw } from "../../forge/backend/core/run.ts";
 import { withApproved } from "../../forge/backend/core/together.ts";
-import type { Assessment } from "../../forge/backend/core/verdict.ts";
+import { type Assessment, inputProblem } from "../../forge/backend/core/verdict.ts";
 
 export type { Assessment };
 export { DEMO_CHANGES };
@@ -246,15 +246,37 @@ export function approvedFor(s: State): { slot: string; name: string } | undefine
 }
 
 /**
+ * The app's temperatureOrderError (proposal.ts) for this page's one case: a
+ * highest temperature typed below the one on record for closing the line in.
+ * That file needs Node, so the rule is repeated here; a test holds it to the
+ * app's own answer.
+ */
+function lineOrderProblem(s: State): string | null {
+  const t1 = s.mode === "line" ? s.line.values["maxTemperature"] : null;
+  const t0 = recorded(s.line.tag, "blockedInTemperature", "degC");
+  if (t1 === null || t1 === undefined || t0 === null || t1 >= t0) return null;
+  return (
+    `${s.line.tag}: highest liquid temperature ${t1} °C is below the temperature it is closed in at (${t0} °C on record). ` +
+    "The highest temperature includes that one, so the check would read no warming. " +
+    "Correct the value, or the closed-in temperature in the register"
+  );
+}
+
+/**
  * Run the app's own check path on the state. Bad input is a NEEDS_DATA answer,
  * as in Jira. An approved change is counted as Approve counts it.
  */
 export function run(s: State, now: Date = new Date()): Assessment {
+  const order = lineOrderProblem(s);
+  if (order) return inputProblem(changeId(s), s.line.tag, order, now);
   const alone = checkRaw(changeId(s), changeOf(s), PLANT, now);
   const approved = approvedFor(s);
   if (!approved) return alone;
   return withApproved(alone, changeOf(s), [{ id: approved.name, change: demoFor(approved.slot).change }], PLANT).assessment;
 }
+
+/** Numbers far past any plant value overflow the arithmetic; the engine refuses this bound as it does them. */
+export const bounded = (v: number): number => Math.max(-1e9, Math.min(1e9, v));
 
 // ---------------------------------------------------------------- URL
 
@@ -285,7 +307,7 @@ export function fromHash(hash: string, base: State = initialState()): State {
       const raw = p.get(f.field);
       if (raw === null) continue;
       const v = raw.trim() === "" ? NaN : Number(raw);
-      if (Number.isFinite(v)) e.values[f.field] = v;
+      if (Number.isFinite(v)) e.values[f.field] = bounded(v);
     }
     for (const k of Object.keys(e.flags)) {
       const raw = p.get(k);

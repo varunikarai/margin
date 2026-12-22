@@ -279,7 +279,7 @@ export function checksBlock(a: Assessment): string {
 
 /** One line for screen readers when the verdict changes. */
 export function announcement(a: Assessment): string {
-  return `${a.status}: ${a.headline} Approve ${approvalText(a.allowed)}.`;
+  return `${a.status}: ${a.headline} Jira's Approve transition: ${approvalText(a.allowed)}.`;
 }
 
 export function footer(a: Assessment): string {
