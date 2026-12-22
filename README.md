@@ -33,6 +33,12 @@ failed. Two people were killed.**
 ([US Chemical Safety Board case study](https://www.csb.gov/assets/1/6/Williams_Case_Study_2016-10-19.pdf);
 the CSB has not reviewed or endorsed Margin.)
 
+Given only the values that report prints, Margin answers *not enough data*, and
+Jira refuses *Approve* until two properties of the trapped liquid, or a relief
+path for it, are on record.
+[Run it, and three more published changes](https://varunikarai.github.io/margin/#accidents):
+one refused, two sent to review, one missed.
+
 A change form records who approved a change. It doesn't work out what the
 change does to the pressure. Margin is for the process, mechanical and safety
 engineers who approve plant changes in Jira: it does that calculation before
@@ -44,6 +50,12 @@ the pump can now reach **10.80 barg** (bar above atmospheric), above the
 **10.00 barg** design pressure of exchanger E-101, a case its relief study
 never covered. **Jira refuses the change.** The same swap on P-102, whose
 exchanger is rated 16 barg, goes through.
+
+**Does it work?** On 42 cases with the answers fixed first, 17 of the changes
+had to be refused. A completed checklist let 14 of them through, Margin 1.
+Margin also refused 1 of the 17 safe ones. We built 35 of the cases and rebuilt
+7 from public reports, so this isn't a real-world rate.
+[Run all 42 yourself](https://varunikarai.github.io/margin/#test).
 
 Margin is a Forge app for chemical plants that run Management of Change (MOC)
 in Jira. A deterministic engine (checks C1 to C6, plus B7 for changes that
@@ -334,7 +346,10 @@ flowchart TD
 
 One pure engine, and every verdict on a recorded change is made the same way,
 through `assessRaw` (parse, evaluate, word the verdict). Given the same change, plant data and
-time, the validator, the panel, Rovo and MCP give the same verdict.
+time, the validator, the panel, Rovo and MCP give the same verdict. Rovo and
+MCP can also check a proposal by equipment tag, before there is a work item: that
+answer covers the proposal alone, and the check with other approved changes runs
+on the work item.
 
 ```mermaid
 flowchart LR
@@ -376,7 +391,7 @@ The full diagram, where every piece of data lives and who acts as whom:
 | **Rovo skill** | `review-plant-change`: which tool to call for what ([SKILL.md](apps/forge/skills/review-plant-change/SKILL.md)) |
 | **MCP** | `rovo:mcp` exposes five tools: `check_change`, `check_pressure_change`, `check_line_change`, `explain_verdict`, `draft_moc_package`. MOC keys only, verdicts unchanged ([connect a client](apps/forge/INSTALL.md#4-let-mcp-clients-use-margin-optional)) |
 | **Teamwork Graph** | The equipment's past incidents, other changes and datasheet page, read as the viewing user, under the verdict and in the MOC package ([queries](docs/TEAMWORK-GRAPH.md)) |
-| **Confluence** | One datasheet page per item of equipment, and the MOC package page per change |
+| **Confluence** | Datasheet pages for P-101, E-101 and P-102, and the MOC package page per change |
 | **Marketplace** | Prepared for a listing: a second app id with its logo, banner and screenshots ([apps/forge/listing](apps/forge/listing/README.md)), a [privacy policy](PRIVACY.md), [support](SUPPORT.md), and sample data that can be removed and re-created from the admin page |
 
 ## Measured
@@ -433,13 +448,24 @@ engine decides on a realistic mix, not a real-world rate. Every change and
 its verdict: [docs/MEASURED.md](docs/MEASURED.md).
 
 **Tests.** 424 engine, 1,098 Forge app and 401 Python verifier tests, plus the
-playground's 42 and the benchmark's 11. Every check has a second implementation
+playground's 47 and the benchmark's 11. Every check has a second implementation
 in Python, written from the engineering basis; both run the shared vectors in
 [`test-vectors/`](test-vectors/), and a differential test feeds both 3,000
 random changes per check (2,000 random sets of open changes for B7). The newest
 rules were written on both sides in one session, so for those the agreement is
 not independent and the second author's sign-off is open.
 [verification/](verification/) lists them, with the known disagreements.
+
+## What it doesn't do
+
+- It has run on an invented plant and on published cases, not yet on a real
+  plant's register.
+- It checks the six limits below and how changes combine. It doesn't check
+  siting, pipe stress or reaction chemistry: it misses the occupied trailer at
+  Texas City.
+- It answers from the data on record. If a value is missing it refuses; a value
+  that is wrong but plausible can still pass.
+- It doesn't replace the hazard review or the person who approves the change.
 
 ## The checks
 
@@ -540,7 +566,7 @@ After `npm ci` at the root:
 | Benchmark: false approvals 16 / 14 / 1 of 17; Margin 1 false refusal of 17 safe (CON-10) | measured on 42 pre-registered cases, 35 constructed and 7 rebuilt from public reports with assumed values marked; not a real-world rate | `npm run benchmark -- --check` (fails if [benchmark/RESULTS.md](benchmark/RESULTS.md) or the sentence under "Measured" drifts) |
 | Red team: 120 attacks across 8 categories, 0 got past | measured on an in-memory site against the real validators and tools | `npm run redteam` (fails if the line in [docs/MEASURED.md](docs/MEASURED.md#red-team) drifts) |
 | Mutation testing: 1,387 of 1,458 planted bugs caught in the engine, 476 of 510 in the approval gate | measured on main `e51cbd3`, 2026-12-21 | `npm run mutation` and `npm run mutation -- --gate` (about 20 and 10 minutes on 10 cores; `MUTATION_WORKERS=3` runs fewer at once); what is left is listed in [docs/MEASURED.md](docs/MEASURED.md#mutation-testing) |
-| Test counts | measured on 2026-12-21; playground on 2026-12-22 | `npm test` prints the engine, Forge app, playground and benchmark counts; `pytest -q verification` the Python count. CI runs all of them on every PR |
+| Test counts | measured on 2026-12-21; playground on 2026-12-23 | `npm test` prints the engine, Forge app, playground and benchmark counts; `pytest -q verification` the Python count. CI runs all of them on every PR |
 | 3,000 and 2,000 random cases per differential test | a parameter in the tests | `N_CASES` in `verification/test_*_differential.py` |
 | Newest 200 work items (plant explorer, daily clock) | a limit in the code | `MAX_ITEMS` in `apps/forge/backend/project.ts` |
 | App 4.1.0 in production, 9.22.0 on the development site | as deployed, 2026-12-21, built from main `e51cbd3` | not reproducible from a clone: `forge deploy` prints it for the deployer |
@@ -554,7 +580,7 @@ npm run redteam
 npm run benchmark -- --check
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r verification/requirements.txt
-pytest -q verification         # independent Python verifiers
+pytest -q verification         # the second implementation, in Python
 ```
 
 Node 22 or newer (`.nvmrc`) and Python 3.12 or newer. Run `npm ci` before
@@ -569,7 +595,7 @@ without it.
 | [`packages/engine`](packages/engine) | Engine: contracts, units, checks |
 | [`apps/forge`](apps/forge) | Atlassian Forge app ([install](apps/forge/INSTALL.md)) |
 | [`apps/playground`](apps/playground) | The engine in one static page |
-| [`verification`](verification) | Independent Python verifiers |
+| [`verification`](verification) | The second implementation of every check, in Python |
 | [`test-vectors`](test-vectors) | Shared test vectors |
 | [`demo-plant`](demo-plant) | The 50-item demo plant, its generator, 40 demo changes and the measurement |
 | [`benchmark`](benchmark) | 42 pre-registered cases against three gates |

@@ -20,7 +20,8 @@ device and lists the two Margin gets wrong.
 | **Innovation** | Two changes that are each allowed alone and only fail together: Margin checks a change with the ones already approved on the same pressure path, refuses it, and names the other one | [Section 3](#3-where-to-look-about-10-minutes), *Two changes that only fail together*: 9.84 and 9.82 barg alone, 10.24 barg together, limit 10.00 |
 | **Presentation** | The [demo video](https://youtu.be/MAuM4zRQ4sk) (3:27), and the same story in the README with every number traceable | [README](README.md), [how to check every number](README.md#check-every-number) |
 
-**Good to know.** The demo plant is invented. Margin doesn't replace the person
+**Good to know.** The demo plant is invented, and the README lists
+[what Margin doesn't do](README.md#what-it-doesnt-do). Margin doesn't replace the person
 who approves the change.
 
 ## 1. Install (about 3 minutes, then 1 to 2 minutes of setup)
@@ -43,7 +44,7 @@ Setup then creates, as the app:
 - the **Margin MOC workflow** on that project, with Margin's check on
   *Approve* and *Close*
 - eight sample changes, three past incidents and the links between them
-- one datasheet page per piece of equipment in a Confluence space **Plant
+- datasheet pages for P-101, E-101 and P-102 in a Confluence space **Plant
   Engineering** (key `PLANT`, or `MGNPLANT` if your site has another `PLANT`)
 
 To see which key it used: Jira settings → **Apps** → **Margin equipment
@@ -155,5 +156,5 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install -r verification/requirements.txt
 pytest -q verification
 ```
-About 20 s. Expected: `401 passed`. An independent Python version of each
-check, compared with the engine on shared vectors.
+About 20 s. Expected: `401 passed`. A second version of each check,
+in Python, compared with the engine on shared vectors.

@@ -27,6 +27,9 @@ const f2 = (x: number) => x.toFixed(2);
 export const deciding = (a: Assessment) => a.limits.find((l) => l.exceeded && !l.carriedBy) ?? a.limits[0];
 
 export function plainWords(a: Assessment, plant: readonly Equipment[]): string {
+  if (a.checks.some((c) => c.checkId === "INPUT")) {
+    return "Margin can't use these numbers: one is missing or impossible, or nothing has changed. It refuses until that is put right.";
+  }
   const l = deciding(a);
   const end =
     a.status === "BLOCK"
@@ -47,7 +50,10 @@ export function plainWords(a: Assessment, plant: readonly Equipment[]): string {
           : "The pump could push";
     const reach = l.checkId === "C6" ? `${f2(l.value)} bar in ${where}` : `${f2(l.value)} bar into ${where}`;
     const estimate = a.checks.find((c) => c.checkId === l.checkId)?.estimate ? "By Margin's estimate, " : "";
-    const first = estimate ? `${estimate}${cause[0]!.toLowerCase()}${cause.slice(1)}` : cause;
+    // With another change in force, a limit other than the joint one is this change's own.
+    const alone = a.together?.length && l.checkId !== "B7" ? "On its own, " : "";
+    const lead = `${alone}${alone ? estimate.toLowerCase().replace("margin", "Margin") : estimate}`;
+    const first = lead ? `${lead}${cause[0]!.toLowerCase()}${cause.slice(1)}` : cause;
     const relief = l.carriedBy ? ` The relief valve ${l.carriedBy} is sized to carry that.` : "";
     return `${first} ${reach}, which is built for ${f2(l.limit)}.${relief} ${end}`;
   }
